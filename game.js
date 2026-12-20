@@ -108,7 +108,7 @@
         totalLength: 1000
       };
 
-      const SAMPLE_COUNT = 340;
+      const SAMPLE_COUNT = isMobileDevice ? 220 : 340;
 
       /* =========================================================
          2. THREE.JS SCENE, RENDERER, NIGHT SKY DOME & LIGHTING
@@ -118,23 +118,24 @@
       scene.background = new THREE.Color(0x0D1322);
       scene.fog = new THREE.FogExp2(0x111726, 0.00010);
 
-      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, 4200);
-      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'default' });
+      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, isMobileDevice ? 2900 : 4200);
+      const renderer = new THREE.WebGLRenderer({ antialias: !isMobileDevice, powerPreference: 'default' });
       renderer.setSize(window.innerWidth, window.innerHeight);
-      // Cap DPR at 1.35 to dramatically cut GPU fill-rate & fan noise while keeping crisp AA
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.35));
-      renderer.shadowMap.enabled = true;
+      // Mobile: 1.0 DPR + no MSAA + no shadow pass for locked 60fps; Desktop: capped at 1.35 DPR
+      let mobileDpr = 1.0;
+      renderer.setPixelRatio(isMobileDevice ? mobileDpr : Math.min(window.devicePixelRatio, 1.35));
+      renderer.shadowMap.enabled = !isMobileDevice;
       renderer.shadowMap.type = THREE.PCFShadowMap;
       renderer.shadowMap.autoUpdate = false;
-      renderer.shadowMap.needsUpdate = true;
+      renderer.shadowMap.needsUpdate = !isMobileDevice;
       container.appendChild(renderer.domElement);
 
-      const hemiLight = new THREE.HemisphereLight(0x88A8E8, 0x1A2228, 0.52);
+      const hemiLight = new THREE.HemisphereLight(0x88A8E8, 0x1A2228, isMobileDevice ? 0.62 : 0.52);
       scene.add(hemiLight);
 
-      const dirLight = new THREE.DirectionalLight(0xB4CCFF, 0.62);
+      const dirLight = new THREE.DirectionalLight(0xB4CCFF, isMobileDevice ? 0.72 : 0.62);
       dirLight.position.set(320, 520, 260);
-      dirLight.castShadow = true;
+      dirLight.castShadow = !isMobileDevice;
       dirLight.shadow.mapSize.set(1024, 1024);
       dirLight.shadow.camera.near = 50;
       dirLight.shadow.camera.far = 1800;
@@ -250,7 +251,7 @@
         const tex = new THREE.CanvasTexture(c);
         tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
         tex.repeat.set(48, 48);
-        tex.anisotropy = 4;
+        tex.anisotropy = isMobileDevice ? 1 : 4;
         return tex;
       }
 
@@ -299,7 +300,7 @@
         const tex = new THREE.CanvasTexture(c);
         tex.wrapS = THREE.ClampToEdgeWrapping;
         tex.wrapT = THREE.RepeatWrapping;
-        tex.anisotropy = 8;
+        tex.anisotropy = isMobileDevice ? 2 : 8;
         return tex;
       }
 
@@ -692,8 +693,8 @@
         sprite: createSoftSpriteTexture()
       };
 
-      // Volumetric Smoke & Spark Pools (for NOS purge, ERS arcs & bespoke drift effects)
-      const MAX_APEX_SMOKE = 96;
+      // Volumetric Smoke & Spark Pools (scaled on mobile to eliminate transparent overdraw drops)
+      const MAX_APEX_SMOKE = isMobileDevice ? 36 : 96;
       const apexSmokePool = [];
       for (let i = 0; i < MAX_APEX_SMOKE; i++) {
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: APEX_TEX.sprite, color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
@@ -702,7 +703,7 @@
         apexSmokePool.push({ mesh: sp, life: 0, maxLife: 1, vel: new THREE.Vector3(), grow: 1, rise: 0.6 });
       }
 
-      const MAX_APEX_SPARKS = 72;
+      const MAX_APEX_SPARKS = isMobileDevice ? 28 : 72;
       const apexSparkPool = [];
       const apexSparkGeo = new THREE.BoxGeometry(0.032, 0.032, 0.28);
       for (let i = 0; i < MAX_APEX_SPARKS; i++) {
@@ -1850,7 +1851,7 @@
           });
 
           // Glowing floating fireflies
-          const ffCount = 240;
+          const ffCount = isMobileDevice ? 90 : 240;
           const ffPos = new Float32Array(ffCount * 3);
           for (let i = 0; i < ffCount; i++) {
             ffPos[i * 3] = (Math.random() - 0.5) * 1250;
@@ -2747,7 +2748,7 @@
       }
 
       const camState = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 62 };
-      const MAX_SKIDS = 240;
+      const MAX_SKIDS = isMobileDevice ? 100 : 240;
       const skidGeo = new THREE.PlaneGeometry(0.55, 1.35);
       skidGeo.rotateX(-Math.PI / 2);
       const skidMat = new THREE.MeshBasicMaterial({ color: 0x101216, transparent: true, opacity: 0.48, depthWrite: false, side: THREE.DoubleSide });
@@ -3737,23 +3738,24 @@
           const smokeSizes = [1.0, 1.2, 0.9, 1.65, 0.7, 1.55, 0.8, 1.6, 1.15, 1.5];
           const sparkColors = [0xfde047, 0x22d3ee, 0x93c5fd, 0xffaa33, 0xfacc15, 0xff5500, 0x22d3ee, 0xf97316, 0xfde047, 0xf59e0b];
           const isCountry = state.track.themeType === 'countryside';
+          const pMult = isMobileDevice ? 0.52 : 1.0;
           [-1.08, 1.08].forEach(sx => {
             const rx = car.x + cosY * sx - sinY * 1.45;
             const rz = car.z - sinY * sx - cosY * 1.45;
-            if (selectedCarIdx !== 6) spawnSkid(rx, car.y, rz, visualYaw, car.pitch);
+            if (selectedCarIdx !== 6 && (!isMobileDevice || Math.random() < 0.6)) spawnSkid(rx, car.y, rz, visualYaw, car.pitch);
             _driftPos.set(rx, car.y + 0.25, rz);
             if (selectedCarIdx === 6) {
-              if (Math.random() < 0.65) {
+              if (Math.random() < 0.65 * pMult) {
                 _driftVel.set(-car.driftDir * 2.2, 0.25, -sinY * 1.2);
                 spawnSmoke(_driftPos, _driftVel, 0x22d3ee, 0.85, 0.52, 0.2);
               }
             } else {
-              if (Math.random() < 0.72) {
+              if (Math.random() < 0.72 * pMult) {
                 const dustColor = isCountry ? 0xc29b61 : smokeColors[selectedCarIdx];
                 _driftVel.set(-cosY * car.driftDir * (1.8 + Math.random() * 1.6), 0.55 + Math.random() * 0.65, sinY * car.driftDir * (1.8 + Math.random() * 1.6));
                 spawnSmoke(_driftPos, _driftVel, dustColor, smokeSizes[selectedCarIdx] * 1.05, 0.52, 0.68);
               }
-              const sparkChance = selectedCarIdx === 4 ? 0.85 : 0.42;
+              const sparkChance = (selectedCarIdx === 4 ? 0.85 : 0.42) * pMult;
               if (Math.random() < sparkChance) {
                 _driftVel.set(-cosY * car.driftDir * (2.6 + Math.random() * 2.4) - sinY * 1.5, 1.5 + Math.random() * 1.8, sinY * car.driftDir * (2.6 + Math.random() * 2.4) - cosY * 1.5);
                 spawnSpark(_driftPos, _driftVel, sparkColors[selectedCarIdx]);
@@ -3855,8 +3857,13 @@
         mmBgCtx.fill();
       }
 
+      let lastMinimapTs = 0;
       function drawMinimap() {
         if (!state.samples.length) return;
+        const now = performance.now();
+        const minGap = isMobileDevice ? 58 : 32;
+        if (!mmMetrics.dirty && (now - lastMinimapTs) < minGap) return;
+        lastMinimapTs = now;
         if (mmMetrics.dirty) rebuildMinimapCache();
         mmCtx.clearRect(0, 0, mmCanvas.width, mmCanvas.height);
         mmCtx.drawImage(mmBgCanvas, 0, 0);
@@ -6954,6 +6961,7 @@
       let prevTime = performance.now();
       let lastRenderTs = 0;
       let shadowTick = 0;
+      let mobFpsAcc = 0, mobFpsFrames = 0;
       function animate(now) {
         requestAnimationFrame(animate);
         if (document.hidden) { prevTime = now; return; }
@@ -6969,7 +6977,7 @@
           return;
         }
 
-        // Gentle 30fps cap on calm menu screens to keep laptop fans quiet (always full speed in race & garage drag!)
+        // Gentle 30fps cap on calm menu screens to keep laptop/mobile cool (always full 60fps in race & garage drag!)
         const isCalmMenu = gameScreen === 'title' || gameScreen === 'map' ||
           (gameScreen === 'car' && !garageDragging && !garagePreviewBoost && Math.abs(garageDistTarget - garageDist) < 0.03);
         if (isCalmMenu && (now - lastRenderTs) < 32) return;
@@ -6987,9 +6995,26 @@
           updateMultiplayerRace(dt, tSec);
           updateObstacles(tSec, dt);
           updateApexParticles(dt);
-          // Update shadow map every 2nd frame during race (cuts GPU shadow work in half!)
-          if ((shadowTick++ & 1) === 0) renderer.shadowMap.needsUpdate = true;
+          if (!isMobileDevice && (shadowTick++ & 1) === 0) renderer.shadowMap.needsUpdate = true;
           renderer.render(scene, camera);
+
+          // Mobile auto-scaler: keep locked 60fps even on older phones
+          if (isMobileDevice) {
+            mobFpsAcc += dt;
+            mobFpsFrames++;
+            if (mobFpsAcc >= 1.5) {
+              const fps = mobFpsFrames / mobFpsAcc;
+              if (fps < 48 && mobileDpr > 0.78) {
+                mobileDpr = 0.78;
+                renderer.setPixelRatio(mobileDpr);
+              } else if (fps >= 57 && mobileDpr < 1.0) {
+                mobileDpr = 1.0;
+                renderer.setPixelRatio(mobileDpr);
+              }
+              mobFpsAcc = 0;
+              mobFpsFrames = 0;
+            }
+          }
           return;
         }
 

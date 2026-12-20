@@ -3542,3 +3542,31 @@
     justify-content: flex-end;
   }
 }
+
+
+/* Mobile 60fps Compositor Optimization (removes expensive live backdrop-blur over WebGL on touch devices; SVG animations untouched) */
+@media (pointer: coarse) {
+  .liquid-glass,
+  .pill-btn,
+  #global-utils .pill-btn.icon-btn,
+  .title-menu-btn,
+  .login-input,
+  .login-btn,
+  .btn-arcade.secondary,
+  .car-left-panel,
+  .car-stage-info,
+  .car-points-bar,
+  .gift-form-card,
+  .howto-item,
+  #touch-steer-pad,
+  .touch-btn {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .car-left-panel,
+  .car-stage-info,
+  .title-menu-btn,
+  #touch-steer-pad {
+    background: rgba(10, 16, 30, 0.84);
+  }
+}
