@@ -58,20 +58,25 @@
         <button id="btn-title-start" class="title-menu-btn primary">
           <span class="tmb-idx">01</span>
           <span class="tmb-label">시작하기</span>
-          <span class="tmb-sub">RACE</span>
+          <span class="tmb-sub">SOLO RACE</span>
+        </button>
+        <button id="btn-title-multi" class="title-menu-btn multi">
+          <span class="tmb-idx">02</span>
+          <span class="tmb-label">멀티플레이</span>
+          <span class="tmb-sub">2P / FRIENDS</span>
         </button>
         <button id="btn-title-garage" class="title-menu-btn garage">
-          <span class="tmb-idx">02</span>
+          <span class="tmb-idx">03</span>
           <span class="tmb-label">차량 보기</span>
           <span class="tmb-sub">GARAGE</span>
         </button>
         <button id="btn-title-gift" class="title-menu-btn gift">
-          <span class="tmb-idx">03</span>
+          <span class="tmb-idx">04</span>
           <span class="tmb-label">선물하기</span>
           <span class="tmb-sub">GIFT / SHOP</span>
         </button>
         <button id="btn-title-howto" class="title-menu-btn info">
-          <span class="tmb-idx">04</span>
+          <span class="tmb-idx">05</span>
           <span class="tmb-label">설명보기</span>
           <span class="tmb-sub">GUIDE</span>
         </button>
@@ -87,9 +92,9 @@
      ========================================================= -->
   <section id="screen-map" class="game-screen">
     <div class="screen-header">
-      <div class="screen-step">STEP 01 / 02</div>
+      <div class="screen-step">SOLO RACE</div>
       <h2 class="screen-title">맵 선택</h2>
-      <p class="screen-sub">달릴 나이트 서킷을 선택하세요</p>
+      <p class="screen-sub">서킷을 고르면 현재 차량으로 바로 레이스가 시작됩니다</p>
     </div>
 
     <div class="map-cards">
@@ -341,6 +346,145 @@
   </section>
 
   <!-- =========================================================
+     SCREEN 6: FULL-SCREEN 2P MULTIPLAYER & FRIENDS LOBBY
+     ========================================================= -->
+  <section id="screen-multi" class="game-screen">
+    <div class="gift-topbar">
+      <button id="btn-multi-back" class="pill-btn">타이틀로</button>
+      <div style="text-align:center;">
+        <div class="screen-step">ONLINE 2P ARENA</div>
+        <div style="font-size:20px; font-weight:900; color:#fff;">멀티플레이 및 친구</div>
+      </div>
+      <div class="mp-presence-pill" id="mp-presence-pill">OFFLINE</div>
+    </div>
+
+    <div class="gift-tabs">
+      <button class="mp-tab active" data-tab="room">멀티 방</button>
+      <button class="mp-tab" data-tab="friends">친구 목록 <span id="mp-online-count" class="inbox-badge" style="background:#00F5D4; color:#08121E;">0</span></button>
+    </div>
+
+    <!-- TAB 1: MULTIPLAYER ROOM -->
+    <div class="mp-panel active" id="mp-panel-room">
+      <div class="gift-login-warn" id="mp-login-warn" style="display:none;">멀티플레이와 친구 기능은 타이틀 화면에서 닉네임으로 로그인 후 사용할 수 있습니다.</div>
+
+      <!-- Not in a room yet -->
+      <div class="mp-entry-grid" id="mp-entry-view">
+        <div class="mp-card">
+          <div class="mp-card-title">새 방 만들기</div>
+          <p class="mp-card-desc">맵과 차량 등급(COMMON / RARE / EPIC / MYTHIC 전용)을 정하고 친구를 초대해 한 도로에서 2인 레이스를 시작하세요.</p>
+          <button type="button" id="btn-mp-create" class="btn-arcade start" style="width:100%;">방 만들기</button>
+        </div>
+        <div class="mp-card">
+          <div class="mp-card-title">방 코드로 참가</div>
+          <p class="mp-card-desc">친구가 만든 6자리 방 코드를 입력해 바로 입장합니다.</p>
+          <div style="display:flex; gap:8px;">
+            <input id="mp-join-code" class="gift-input" type="text" maxlength="8" placeholder="방 코드 입력" autocomplete="off" style="text-transform:uppercase;">
+            <button type="button" id="btn-mp-join" class="btn-arcade gacha" style="min-width:110px; height:48px; padding:0 18px; font-size:14px;">참가</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active room lobby -->
+      <div class="mp-room-view" id="mp-room-view" style="display:none;">
+        <div class="mp-room-header">
+          <div>
+            <div class="mp-room-label">ROOM CODE</div>
+            <div class="mp-room-code" id="mp-room-code">------</div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" id="btn-mp-copy" class="pill-btn">코드 복사</button>
+            <button type="button" id="btn-mp-leave" class="pill-btn" style="border-color:rgba(244,63,94,0.6); color:#FDA4AF;">방 나가기</button>
+          </div>
+        </div>
+
+        <div class="mp-room-grid">
+          <!-- Left: Players & Settings -->
+          <div class="mp-card" style="gap:14px;">
+            <div class="mp-card-title">참가자 (2인 대전)</div>
+            <div class="mp-slots">
+              <div class="mp-slot" id="mp-slot-host">
+                <span class="tier-badge tier-mythic">HOST</span>
+                <strong id="mp-host-nick">-</strong>
+                <span class="mp-slot-car" id="mp-host-car">-</span>
+              </div>
+              <div class="mp-slot" id="mp-slot-guest">
+                <span class="tier-badge tier-rare">GUEST</span>
+                <strong id="mp-guest-nick">대기 중...</strong>
+                <span class="mp-slot-car" id="mp-guest-car">초대하여 참가</span>
+              </div>
+            </div>
+
+            <div class="gift-field">
+              <label>맵 선택 (호스트 전용)</label>
+              <div class="gift-type-row">
+                <button type="button" class="mp-opt-btn mp-map-btn active" data-map="city">도시 나이트</button>
+                <button type="button" class="mp-opt-btn mp-map-btn" data-map="countryside">시골 나이트</button>
+              </div>
+            </div>
+
+            <div class="gift-field">
+              <label>차량 등급 제한 (호스트 전용)</label>
+              <div class="gift-type-row">
+                <button type="button" class="mp-opt-btn mp-tier-btn active" data-tier="1">COMMON 만</button>
+                <button type="button" class="mp-opt-btn mp-tier-btn" data-tier="2">RARE 만</button>
+                <button type="button" class="mp-opt-btn mp-tier-btn" data-tier="3">EPIC 만</button>
+                <button type="button" class="mp-opt-btn mp-tier-btn" data-tier="4">MYTHIC 만</button>
+              </div>
+            </div>
+
+            <div class="gift-field">
+              <label id="mp-car-pick-label">출전 차량 선택</label>
+              <div class="mp-car-pick-grid" id="mp-car-pick-grid"></div>
+            </div>
+          </div>
+
+          <!-- Right: Invite Online Friends / Direct Nickname Invite + Instant Start -->
+          <div class="mp-card" style="gap:14px;">
+            <div class="mp-card-title">플레이어 초대</div>
+            <div style="display:flex; gap:8px;">
+              <input id="mp-invite-nick" class="gift-input" type="text" maxlength="20" placeholder="닉네임으로 바로 초대" autocomplete="off">
+              <button type="button" id="btn-mp-invite-nick" class="btn-arcade gacha" style="min-width:96px; height:46px; padding:0 14px; font-size:13px;">초대</button>
+            </div>
+            <div class="gift-field">
+              <label>온라인 친구 빠른 초대</label>
+              <div class="mp-online-friends" id="mp-room-friends"></div>
+            </div>
+
+            <div style="margin-top:auto; display:flex; flex-direction:column; gap:8px;">
+              <div class="mp-start-hint" id="mp-start-hint">상대방이 참가하면 호스트가 즉시 시작할 수 있습니다.</div>
+              <button type="button" id="btn-mp-start" class="btn-arcade start" style="width:100%;">즉시 레이스 시작 (0초 딜레이)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: FRIENDS LIST -->
+    <div class="mp-panel" id="mp-panel-friends">
+      <div class="mp-card" style="max-width:720px; width:100%; margin:0 auto;">
+        <div class="mp-card-title">친구 추가</div>
+        <div style="display:flex; gap:8px;">
+          <input id="friend-add-input" class="gift-input" type="text" maxlength="20" placeholder="추가할 사용자 닉네임 입력" autocomplete="off">
+          <button type="button" id="btn-friend-add" class="btn-arcade start" style="min-width:118px; height:46px; padding:0 18px; font-size:14px;">친구 추가</button>
+        </div>
+        <div class="mp-friends-list" id="mp-friends-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Global Non-Blocking Invite Notification Banner (Works on ANY screen, even mid-race!) -->
+  <div id="mp-invite-banner" role="alert" aria-live="assertive">
+    <div class="mp-inv-text">
+      <span class="tier-badge tier-epic">INVITE</span>
+      <span id="mp-inv-msg">초대가 도착했습니다</span>
+    </div>
+    <div class="mp-inv-actions">
+      <button type="button" id="btn-mp-inv-accept" class="mp-inv-btn accept">바로 참가</button>
+      <button type="button" id="btn-mp-inv-decline" class="mp-inv-btn decline">닫기</button>
+    </div>
+  </div>
+
+  <!-- =========================================================
      IN-GAME DRIVING HUD (PURE FLOATING TEXT, NO CAR SELECT)
      ========================================================= -->
   <div id="drive-hud">
@@ -350,6 +494,7 @@
       <div class="lap-row"><span>BEST</span><span id="val-best" class="lap-val">--:--.--</span></div>
       <div class="lap-row"><span>CP</span><span id="val-cp" class="lap-val">0 / 4</span></div>
       <div class="lap-row"><span>PTS</span><span id="val-pts" class="lap-val" style="color:#FFE66D;">0</span></div>
+      <div class="lap-row" id="hud-mp-row" style="display:none;"><span id="val-mp-pos" style="color:#E879F9;">1ST</span><span id="val-mp-rival" class="lap-val" style="color:#7CEEFF;">VS -</span></div>
       <div class="hud-top-actions">
         <button id="btn-reset-car" class="hud-text-btn">복귀(R)</button>
         <button id="btn-race-menu" class="hud-text-btn">메뉴(ESC)</button>
