@@ -5457,13 +5457,37 @@
         if (loggedIn) {
           const best = getBestForMap(state.presetKey);
           const bestTxt = best ? ` / BEST ${formatTime(best)}` : '';
-          status.textContent = `PLAYER: ${player.nickname} / ${player.points}P / LAPS ${player.totalLaps}${bestTxt}`;
+          const vcTxt = player.vCurrency > 0 ? ` / ${player.vCurrency.toLocaleString('ko-KR')} VC` : '';
+          status.textContent = `PLAYER: ${player.nickname} / ${player.points.toLocaleString('ko-KR')}P${vcTxt} / LAPS ${player.totalLaps}${bestTxt}`;
         }
         syncEconomyUI();
       }
 
-      function getProfileStorageKey() {
-        return player.nickname ? `apex_profile_${player.nickname}` : 'apex_guest_profile';
+      function getProfileStorageKey(nickOpt) {
+        const n = nickOpt !== undefined ? nickOpt : player.nickname;
+        return n ? `apex_profile_${String(n).trim().toLowerCase()}` : 'apex_guest_profile';
+      }
+
+      function extractVcFromData(data) {
+        if (!data) return 0;
+        const colVc = Number(data.v_currency);
+        const metaVc = data.car_counts && typeof data.car_counts === 'object' ? Number(data.car_counts._vc) : NaN;
+        const a = Number.isFinite(colVc) && colVc > 0 ? Math.floor(colVc) : 0;
+        const b = Number.isFinite(metaVc) && metaVc > 0 ? Math.floor(metaVc) : 0;
+        return Math.max(a, b);
+      }
+
+      function extractMultiUnlock(data) {
+        if (!data) return false;
+        if (data.multi_draw_unlocked) return true;
+        return !!(data.car_counts && typeof data.car_counts === 'object' && data.car_counts._md);
+      }
+
+      function extractFriendsFromData(data) {
+        if (!data) return [];
+        const colF = Array.isArray(data.friends) ? data.friends : [];
+        const metaF = data.car_counts && Array.isArray(data.car_counts._fr) ? data.car_counts._fr : [];
+        return normalizeFriends([...colF, ...metaF]);
       }
 
       function saveLocalBackup() {
@@ -5490,11 +5514,21 @@
         } catch (e) {}
       }
 
+      const missingSbCols = new Set();
+      let vcInt32Clamped = false;
+
       async function saveProfile() {
         // Always persist locally first (even for guest players!)
         saveLocalBackup();
         if (!player.nickname || !sbClient) return;
-        const basePayload = {
+
+        const countsWithMeta = {
+          ...player.carCounts,
+          _vc: player.vCurrency,
+          _md: player.multiDrawUnlocked ? 1 : 0,
+          _fr: player.friends
+        };
+        const payload = {
           nickname: player.nickname,
           selected_car: selectedCarIdx,
           selected_map: state.presetKey,
@@ -5503,42 +5537,56 @@
           total_laps: player.totalLaps,
           points: player.points,
           owned_cars: player.ownedCars,
+          v_currency: vcInt32Clamped ? Math.min(2147483647, player.vCurrency) : player.vCurrency,
+          multi_draw_unlocked: player.multiDrawUnlocked,
+          car_counts: countsWithMeta,
+          friends: player.friends,
           best_city_sec: player.bestCity,
           best_country_sec: player.bestCountry,
           updated_at: new Date().toISOString()
         };
-        const fullPayload = {
-          ...basePayload,
-          v_currency: player.vCurrency,
-          multi_draw_unlocked: player.multiDrawUnlocked,
-          car_counts: player.carCounts,
-          friends: player.friends
-        };
+        missingSbCols.forEach(c => delete payload[c]);
+
+        const optionalCols = ['friends', 'v_currency', 'multi_draw_unlocked', 'car_counts', 'points', 'owned_cars'];
         try {
-          const { error } = await sbClient
-            .from('racing_profiles')
-            .upsert(fullPayload, { onConflict: 'nickname' });
-          if (error) {
-            console.error('[Supabase saveProfile error]', error);
-            if (/friends|v_currency|multi_draw_unlocked|car_counts|points|owned_cars|column/i.test(error.message || '')) {
-              // Fallback without newly added columns
-              const { error: err2 } = await sbClient.from('racing_profiles').upsert(basePayload, { onConflict: 'nickname' });
-              if (err2 && /points|owned_cars|column/i.test(err2.message || '')) {
-                await sbClient.from('racing_profiles').upsert({
-                  nickname: player.nickname,
-                  selected_car: selectedCarIdx,
-                  selected_map: state.presetKey,
-                  dark_mode: state.dark,
-                  sound_on: state.soundOn,
-                  total_laps: player.totalLaps,
-                  best_city_sec: player.bestCity,
-                  best_country_sec: player.bestCountry,
-                  updated_at: new Date().toISOString()
-                }, { onConflict: 'nickname' });
-              }
-            } else {
-              showToast('클라우드 저장 실패 (로컬 저장됨)');
+          for (let attempt = 0; attempt < optionalCols.length + 2; attempt++) {
+            const { error } = await sbClient
+              .from('racing_profiles')
+              .upsert(payload, { onConflict: 'nickname' });
+            if (!error) return;
+
+            const msg = String(error.message || '') + ' ' + String(error.details || '');
+            console.warn('[Supabase saveProfile retry]', msg);
+
+            // Handle 32-bit integer overflow on v_currency (exact 64-bit value still saved in car_counts._vc!)
+            if (/out of range for type integer/i.test(msg) && 'v_currency' in payload && payload.v_currency > 2147483647) {
+              vcInt32Clamped = true;
+              payload.v_currency = 2147483647;
+              continue;
             }
+
+            // Strip ONLY the specific missing column reported by Postgres/PostgREST
+            let stripped = false;
+            for (const col of optionalCols) {
+              if (col in payload && new RegExp(`['"\\b]${col}['"\\b]`, 'i').test(msg)) {
+                missingSbCols.add(col);
+                delete payload[col];
+                stripped = true;
+                break;
+              }
+            }
+            if (stripped) continue;
+
+            // If generic column error without naming a column, strip optional columns one by one
+            if (/column|schema cache/i.test(msg)) {
+              const nextCol = optionalCols.find(c => c in payload);
+              if (nextCol) {
+                missingSbCols.add(nextCol);
+                delete payload[nextCol];
+                continue;
+              }
+            }
+            break;
           }
         } catch (e) {
           console.error('[Supabase saveProfile exception]', e);
@@ -5986,11 +6034,11 @@
         if (!data) return;
         player.totalLaps = Number(data.total_laps) || 0;
         player.points = Math.max(0, Number(data.points) || 0);
-        player.vCurrency = Math.max(0, Number(data.v_currency) || 0);
-        player.multiDrawUnlocked = !!data.multi_draw_unlocked;
+        player.vCurrency = extractVcFromData(data);
+        player.multiDrawUnlocked = extractMultiUnlock(data);
         player.carCounts = normalizeCarCounts(data.car_counts, data.owned_cars);
         syncOwnedFromCounts();
-        player.friends = normalizeFriends(data.friends);
+        player.friends = extractFriendsFromData(data);
         player.bestCity = data.best_city_sec != null ? Number(data.best_city_sec) : null;
         player.bestCountry = data.best_country_sec != null ? Number(data.best_country_sec) : null;
         if (typeof data.dark_mode === 'boolean' && data.dark_mode !== state.dark) {
@@ -6029,6 +6077,15 @@
           if (maxC > 0) mergedCounts[i] = maxC;
         }
         const mergedOwned = Object.keys(mergedCounts).map(Number).sort((a, b) => a - b);
+        const rVc = extractVcFromData(remote);
+        const lVc = extractVcFromData(local);
+        const rTs = Date.parse(remote.updated_at || '') || 0;
+        const lTs = Date.parse(local.updated_at || '') || 0;
+        // Prefer newer timestamp when both have VC (so spending persists), while never losing VC if remote column was 0
+        let mergedVc = Math.max(rVc, lVc);
+        if (rVc > 0 && lVc > 0) {
+          mergedVc = lTs >= rTs ? lVc : rVc;
+        }
         return {
           nickname: remote.nickname || local.nickname,
           selected_car: typeof remote.selected_car === 'number' ? remote.selected_car : local.selected_car,
@@ -6037,11 +6094,11 @@
           sound_on: typeof remote.sound_on === 'boolean' ? remote.sound_on : local.sound_on,
           total_laps: Math.max(Number(remote.total_laps) || 0, Number(local.total_laps) || 0),
           points: Math.max(Number(remote.points) || 0, Number(local.points) || 0),
-          v_currency: Math.max(Number(remote.v_currency) || 0, Number(local.v_currency) || 0),
-          multi_draw_unlocked: !!(remote.multi_draw_unlocked || local.multi_draw_unlocked),
+          v_currency: mergedVc,
+          multi_draw_unlocked: !!(extractMultiUnlock(remote) || extractMultiUnlock(local)),
           car_counts: mergedCounts,
           owned_cars: mergedOwned.length ? mergedOwned : [0],
-          friends: normalizeFriends([...(remote.friends || []), ...(local.friends || [])]),
+          friends: normalizeFriends([...extractFriendsFromData(remote), ...extractFriendsFromData(local)]),
           best_city_sec: minValid(remote.best_city_sec, local.best_city_sec),
           best_country_sec: minValid(remote.best_country_sec, local.best_country_sec)
         };
@@ -6390,13 +6447,15 @@
           if (triggeredSecret) {
             player.vCurrency += MASON_SECRET_VC_REWARD;
           }
+          // Save locally IMMEDIATELY before network awaits so VC is never lost!
+          saveLocalBackup();
+          syncLoginUI();
           const res = await createGiftRecord({
             from_nick: player.nickname,
             to_nick: target,
             gift_type: 'points',
             amount: amt
           });
-          syncLoginUI();
           await saveProfile();
           if (triggeredSecret) {
             playGachaRevealFanfare(4);
@@ -6449,13 +6508,14 @@
             return;
           }
           player.vCurrency -= amt;
+          saveLocalBackup();
+          syncLoginUI();
           const res = await createGiftRecord({
             from_nick: player.nickname,
             to_nick: target,
             gift_type: 'vc',
             amount: amt
           });
-          syncLoginUI();
           await saveProfile();
           playGachaRevealFanfare(3);
           showToast(`${target}에게 가상 재화 ${amt.toLocaleString('ko-KR')} VC 선물 완료${res.cloud ? '' : ' (로컬 저장)'}`);
@@ -6495,10 +6555,10 @@
         localStorage.setItem(STORAGE_NICK_KEY, nick);
         if (pwInput) { pwInput.style.display = 'none'; pwInput.value = ''; }
 
-        // Load local backup first
+        // Load local backup first (check case-insensitive key + legacy exact-case key)
         let localData = null;
         try {
-          const cached = localStorage.getItem(`apex_profile_${nick}`);
+          const cached = localStorage.getItem(getProfileStorageKey(nick)) || localStorage.getItem(`apex_profile_${nick}`);
           if (cached) {
             localData = JSON.parse(cached);
             applyLoadedProfile(localData);
@@ -6521,11 +6581,11 @@
               const merged = mergeProfiles(data, localData);
               if (isMason && merged.points < 14062800) merged.points = 14062800;
               applyLoadedProfile(merged);
-              // Push back up if local had newer points/cars
+              // Push back up if local had newer points/VC/cars
               if (
                 merged.points > (Number(data.points) || 0) ||
-                merged.v_currency > (Number(data.v_currency) || 0) ||
-                (merged.multi_draw_unlocked && !data.multi_draw_unlocked) ||
+                merged.v_currency !== extractVcFromData(data) ||
+                (merged.multi_draw_unlocked && !extractMultiUnlock(data)) ||
                 merged.owned_cars.length > normalizeOwnedCars(data.owned_cars).length ||
                 merged.total_laps > (Number(data.total_laps) || 0)
               ) {
