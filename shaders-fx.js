@@ -683,38 +683,37 @@
             float nMid   = gFbm(wp * 0.014 + vec2(4.2, 9.1));
             float nFine  = gNoise(wp * 0.075);
 
-            // Real geographic GTA 6 Vice City ground biomes (ZERO repeating grid!)
+            // Real geographic GTA 6 Vice City ground biomes in linear PBR space (ZERO repeating grid!)
             // 1) Urban weathered concrete / asphalt district base
-            vec3 urbanBase = mix(vec3(0.24, 0.25, 0.27), vec3(0.38, 0.37, 0.35), nMacro);
-            urbanBase = mix(urbanBase, vec3(0.18, 0.19, 0.21), smoothstep(0.45, 0.72, nMid));
+            vec3 urbanBase = mix(vec3(0.14, 0.15, 0.16), vec3(0.27, 0.26, 0.24), nMacro);
+            urbanBase = mix(urbanBase, vec3(0.10, 0.11, 0.12), smoothstep(0.45, 0.72, nMid));
 
             // 2) Golden Miami Beach Sand along Ocean Drive east coast (x > 740)
             float beachMask = smoothstep(715.0, 865.0, wp.x + (nMacro - 0.5) * 140.0) * smoothstep(-620.0, -340.0, wp.z) * smoothstep(660.0, 440.0, wp.z);
-            vec3 sandCol = mix(vec3(0.76, 0.66, 0.49), vec3(0.86, 0.77, 0.58), nMid);
+            vec3 sandCol = mix(vec3(0.50, 0.38, 0.20), vec3(0.66, 0.52, 0.29), nMid);
 
-            // 3) Lush Tropical City Park Grass & Pathways in Central Park & Sunset Hills
+            // 3) Lush Tropical City Park Grass & Winding Walking Paths in Central Park & Sunset Hills
             float parkDist = length(wp - vec2(140.0, 40.0));
             float parkMask = smoothstep(430.0, 210.0, parkDist + (nMacro - 0.5) * 150.0);
             float hillsMask = smoothstep(320.0, 140.0, length(wp - vec2(-290.0, 290.0)) + (nMacro - 0.5) * 110.0);
             float grassMask = clamp(max(parkMask, hillsMask) + smoothstep(0.68, 0.84, nMacro) * 0.45, 0.0, 1.0) * (1.0 - beachMask);
-            vec3 grassCol = mix(vec3(0.16, 0.30, 0.14), vec3(0.29, 0.45, 0.20), nMid);
-            // Subtle park dirt/gravel walking trails
-            float trail = smoothstep(0.47, 0.50, abs(nMid - 0.5));
-            grassCol = mix(vec3(0.48, 0.44, 0.37), grassCol, smoothstep(0.0, 0.08, abs(nMacro - 0.52)));
+            vec3 grassCol = mix(vec3(0.06, 0.18, 0.04), vec3(0.14, 0.30, 0.07), nMid);
+            float trailMask = smoothstep(0.0, 0.065, abs(nMacro - 0.52) + abs(nMid - 0.5) * 0.18);
+            grassCol = mix(vec3(0.32, 0.26, 0.18), grassCol, trailMask);
 
             // 4) Industrial Port Vice concrete & oil-stained dock apron (x < -590)
             float portMask = smoothstep(-540.0, -720.0, wp.x + (nMacro - 0.5) * 110.0);
-            vec3 portCol = mix(vec3(0.28, 0.29, 0.30), vec3(0.19, 0.20, 0.21), smoothstep(0.35, 0.72, nMid));
+            vec3 portCol = mix(vec3(0.18, 0.19, 0.20), vec3(0.11, 0.12, 0.13), smoothstep(0.35, 0.72, nMid));
 
             vec3 biome = mix(urbanBase, portCol, portMask);
             biome = mix(biome, grassCol, grassMask);
             biome = mix(biome, sandCol, beachMask);
 
-            // Subtle micro-variation from fine noise + sampled grain
-            biome *= (0.88 + nFine * 0.24);
-            // Night attenuation so ground looks naturally shaded at night while vibrant in Sunset & Day
-            float dayLit = mix(0.46, 1.0, clamp(uTimeOfDay, 0.0, 1.0));
-            diffuseColor.rgb = diffuseColor.rgb * biome * 1.42 * dayLit;
+            // Preserve crisp close-up aggregate grain from the non-grid micro texture without darkening biomes
+            float microGrain = clamp(dot(diffuseColor.rgb, vec3(0.333)) * 2.85, 0.72, 1.28);
+            biome *= microGrain * (0.90 + nFine * 0.20);
+            float dayLit = mix(0.50, 1.05, clamp(uTimeOfDay * 0.65, 0.0, 1.0));
+            diffuseColor.rgb = biome * dayLit;
           }
         `);
     };
