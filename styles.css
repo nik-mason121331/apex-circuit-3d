@@ -1509,6 +1509,12 @@
       max-width: 780px;
     }
 
+    .map-cards.single-hero {
+      grid-template-columns: minmax(300px, 560px);
+      justify-content: center;
+      max-width: 580px;
+    }
+
     .map-card {
       position: relative;
       display: flex;

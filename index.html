@@ -22,7 +22,7 @@
   <div id="global-utils">
     <button id="btn-gfx-toggle" class="pill-btn icon-btn" title="그래픽 품질 전환">GFX ULTRA</button>
     <button id="btn-sound-toggle" class="pill-btn icon-btn" title="사운드 토글">SFX ON</button>
-    <button id="btn-theme-toggle" class="pill-btn icon-btn" title="테마 전환">NIGHT</button>
+    <button id="btn-theme-toggle" class="pill-btn icon-btn" title="시간대 전환 (노을 / 낮 / 밤)">SUNSET</button>
   </div>
 
   <!-- =========================================================
@@ -89,47 +89,30 @@
   </section>
 
   <!-- =========================================================
-     SCREEN 2: MAP SELECT (2 NIGHT CIRCUITS)
+     SCREEN 2: MAP SELECT (VICE METROPOLIS 2X FLAGSHIP CIRCUIT)
      ========================================================= -->
   <section id="screen-map" class="game-screen">
     <div class="screen-header">
-      <div class="screen-step">SOLO RACE</div>
-      <h2 class="screen-title">맵 선택</h2>
-      <p class="screen-sub">서킷을 고르면 현재 차량으로 바로 레이스가 시작됩니다</p>
+      <div class="screen-step">SOLO RACE · GRAND PRIX</div>
+      <h2 class="screen-title">도시 나이트 — VICE METROPOLIS</h2>
+      <p class="screen-sub">6개 도시 구역 · 50개 고유 랜드마크가 펼쳐지는 6.4km 초대형 스트리트 서킷</p>
     </div>
 
-    <div class="map-cards">
+    <div class="map-cards single-hero">
       <button class="map-card city" data-map="city">
         <div class="map-preview-wrap">
-          <canvas id="map-preview-city" class="map-preview-canvas" width="420" height="260"></canvas>
-          <span class="map-diff-badge">DRIFT CITY</span>
+          <canvas id="map-preview-city" class="map-preview-canvas" width="560" height="320"></canvas>
+          <span class="map-diff-badge">6 DISTRICTS · 50 LANDMARKS</span>
         </div>
         <div class="map-card-title">
-          <span>도시 나이트</span>
-          <span style="font-size:14px; color:#00F5D4;">선택</span>
+          <span>도시 나이트 — GRAND LOOP</span>
+          <span style="font-size:14px; color:#00F5D4;">레이스 출발 →</span>
         </div>
-        <p class="map-card-desc">연속 헤어핀과 S자 시케인으로 구성된 네온 시티 서킷. 전 구간 가드레일이 완비되어 있습니다.</p>
+        <p class="map-card-desc">다운타운 금융가 고속 직선, 오션 드라이브 해안 커브, 해상 사장교 스카이웨이, 사이버 시부야 네온 터널, 포트 바이스 항만 부두, 아레나 스타디움까지 이어지는 초대형 스트리트 코스.</p>
         <div class="map-stats-row">
-          <span class="map-stat-pill">코너: 많음</span>
-          <span class="map-stat-pill">코스: 정규 루프</span>
+          <span class="map-stat-pill">길이: 6.4km (2× 확장)</span>
+          <span class="map-stat-pill">구조물: 50종 고유</span>
           <span class="map-stat-pill" id="map-best-city">BEST --:--.--</span>
-        </div>
-      </button>
-
-      <button class="map-card country" data-map="countryside">
-        <div class="map-preview-wrap country">
-          <canvas id="map-preview-countryside" class="map-preview-canvas" width="420" height="260"></canvas>
-          <span class="map-diff-badge">TOUGE RUN</span>
-        </div>
-        <div class="map-card-title">
-          <span>시골 나이트</span>
-          <span style="font-size:14px; color:#FFB703;">선택</span>
-        </div>
-        <p class="map-card-desc">고갯길 스위치백과 급커브가 이어지는 테크니컬 코스. 전 구간 가드레일이 완비되어 있습니다.</p>
-        <div class="map-stats-row">
-          <span class="map-stat-pill">코너: 매우 많음</span>
-          <span class="map-stat-pill">코스: 정규 루프</span>
-          <span class="map-stat-pill" id="map-best-countryside">BEST --:--.--</span>
         </div>
       </button>
     </div>
@@ -418,10 +401,9 @@
             </div>
 
             <div class="gift-field">
-              <label>맵 선택 (호스트 전용)</label>
+              <label>맵 (도시 나이트 전용 · 6.4km)</label>
               <div class="gift-type-row">
-                <button type="button" class="mp-opt-btn mp-map-btn active" data-map="city">도시 나이트</button>
-                <button type="button" class="mp-opt-btn mp-map-btn" data-map="countryside">시골 나이트</button>
+                <button type="button" class="mp-opt-btn mp-map-btn active" data-map="city">도시 나이트 — VICE METROPOLIS</button>
               </div>
             </div>
 
@@ -720,6 +702,7 @@
   <script src="shaders-fx.js"></script>
   <script src="cars-hd.js"></script>
   <script src="world-hd.js"></script>
+  <script src="landmarks-hd.js"></script>
   <script src="game.js"></script>
 </body>
 

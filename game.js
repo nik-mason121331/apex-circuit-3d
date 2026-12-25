@@ -25,79 +25,73 @@
       }
 
       /* =========================================================
-         1. TWO DARK NIGHT PRESETS
+         1. VICE METROPOLIS — 2X ORGANIC 6-DISTRICT GRAND CIRCUIT
          ========================================================= */
       const PRESETS = {
         city: {
-          name: '도시 나이트',
+          name: '도시 나이트 — VICE METROPOLIS',
           themeType: 'city',
-          width: 30,
+          width: 32,
           startU: 0.0,
           points: [
-            { x: 0, y: 0, z: 270 },
-            { x: 230, y: 4, z: 265 },
-            { x: 400, y: 18, z: 160 },
-            { x: 250, y: 22, z: 65 },
-            { x: 410, y: 26, z: -60 },
-            { x: 310, y: 16, z: -230 },
-            { x: 110, y: 12, z: -155 },
-            { x: -10, y: 4, z: -280 },
-            { x: -210, y: 14, z: -250 },
-            { x: -170, y: 18, z: -90 },
-            { x: -395, y: 22, z: -115 },
-            { x: -415, y: 10, z: 105 },
-            { x: -245, y: 2, z: 250 }
+            // 1. Downtown Financial Expressway (600m flat-out straight -> fast sweep)
+            { x:    0, y:  0.8, z:  610 },
+            { x:  280, y:  0.8, z:  615 },
+            { x:  560, y:  3.0, z:  590 },
+            { x:  765, y:  6.0, z:  495 },
+            // 2. Ocean Drive Coastal Boulevard (flowing oceanfront crescent bends)
+            { x:  885, y:  8.0, z:  325 },
+            { x:  890, y:  6.0, z:  110 },
+            { x:  805, y:  8.0, z: -105 },
+            { x:  845, y: 12.0, z: -335 },
+            { x:  750, y: 18.0, z: -535 },
+            // 3. Bayside Cable-Stayed Suspension Bridge & Skyway Plunge (38m peak!)
+            { x:  545, y: 30.0, z: -640 },
+            { x:  285, y: 38.0, z: -670 },
+            { x:   20, y: 34.0, z: -635 },
+            { x: -215, y: 20.0, z: -545 },
+            { x: -355, y:  8.0, z: -645 },
+            // 4. Cyber Shibuya / Neon Downtown Street District
+            { x: -595, y:  4.0, z: -630 },
+            { x: -775, y:  4.0, z: -500 },
+            { x: -735, y:  6.0, z: -295 },
+            { x: -510, y: 10.0, z: -210 },
+            { x: -565, y:  8.0, z:  -30 },
+            { x: -815, y:  4.0, z:  -15 },
+            // 5. Port Vice Industrial Docks & Waterfront Drift Boulevard
+            { x: -905, y:  2.0, z:  185 },
+            { x: -830, y:  2.0, z:  405 },
+            { x: -670, y:  4.0, z:  545 },
+            { x: -480, y: 12.0, z:  435 },
+            // 6. Sunset Hills Overlook & Apex Arena Final S-Run
+            { x: -405, y: 22.0, z:  255 },
+            { x: -230, y: 18.0, z:  205 },
+            { x: -195, y:  8.0, z:  415 },
+            { x: -240, y:  2.0, z:  585 }
           ],
           pads: [
-            { type: 'boost', u: 0.08 },
-            { type: 'jump', u: 0.36 },
-            { type: 'boost', u: 0.72 }
-          ],
-        },
-        countryside: {
-          name: '시골 나이트',
-          themeType: 'countryside',
-          width: 28,
-          startU: 0.0,
-          points: [
-            { x: 0, y: 0, z: 370 },
-            { x: 245, y: 6, z: 360 },
-            { x: 490, y: 24, z: 265 },
-            { x: 345, y: 32, z: 125 },
-            { x: 545, y: 38, z: 20 },
-            { x: 340, y: 24, z: -95 },
-            { x: 475, y: 12, z: -295 },
-            { x: 250, y: 28, z: -435 },
-            { x: 105, y: 34, z: -255 },
-            { x: -75, y: 38, z: -390 },
-            { x: -275, y: 28, z: -290 },
-            { x: -165, y: 16, z: -130 },
-            { x: -495, y: 26, z: -185 },
-            { x: -375, y: 12, z: 25 },
-            { x: -530, y: 22, z: 225 },
-            { x: -300, y: 6, z: 355 }
-          ],
-          pads: [
-            { type: 'boost', u: 0.06 },
-            { type: 'jump', u: 0.25 },
-            { type: 'boost', u: 0.45 },
-            { type: 'jump', u: 0.66 },
-            { type: 'boost', u: 0.89 }
-          ],
+            { type: 'boost', u: 0.04 },
+            { type: 'boost', u: 0.21 },
+            { type: 'jump',  u: 0.365 },
+            { type: 'boost', u: 0.50 },
+            { type: 'jump',  u: 0.72 },
+            { type: 'boost', u: 0.91 }
+          ]
         }
       };
 
       const state = {
         mode: 'editor', // 'editor' | 'drive'
-        dark: true,     // Dark mode DEFAULT ON
+        timeMode: 'sunset', // 'sunset' (GTA 6 Golden Hour default) | 'day' | 'night'
+        dark: false,
         soundOn: true,
         touchUI: isMobileDevice,
 
         presetKey: 'city',
         track: {
-          name: '도시 나이트',
+          name: 'VICE METROPOLIS — 6.4KM CITY LOOP',
           themeType: 'city',
-          width: 30,
+          width: 32,
           startU: 0.0,
           points: [],
           pads: [],
@@ -105,10 +99,10 @@
         },
         samples: [],
         curve: null,
-        totalLength: 1000
+        totalLength: 6400
       };
 
-      const SAMPLE_COUNT = isMobileDevice ? 220 : 340;
+      const SAMPLE_COUNT = isMobileDevice ? 420 : 640;
 
       /* =========================================================
          2. THREE.JS SCENE, RENDERER, NIGHT SKY DOME & LIGHTING
@@ -118,7 +112,7 @@
       scene.background = new THREE.Color(0x0D1322);
       scene.fog = new THREE.FogExp2(0x111726, 0.00010);
 
-      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, isMobileDevice ? 3000 : 4500);
+      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, isMobileDevice ? 4200 : 5800);
       const renderer = new THREE.WebGLRenderer({ antialias: !isMobileDevice, powerPreference: 'high-performance' });
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -158,13 +152,16 @@
 
       const _sunOffsetNight = new THREE.Vector3(145, 225, -185);
       const _sunOffsetDusk = new THREE.Vector3(210, 96, -245);
+      const _sunOffsetDay = new THREE.Vector3(155, 270, -185);
       function updateShadowFollow(tx, ty, tz) {
         if (!dirLight.castShadow) return;
         // Snap target to shadow texel grid so shadows stay razor-sharp with zero swimming!
         const texel = (dCam * 2) / shadowRes;
         const sx = Math.round(tx / texel) * texel;
         const sz = Math.round(tz / texel) * texel;
-        const off = state.dark ? _sunOffsetNight : _sunOffsetDusk;
+        const off = state.timeMode === 'day'
+          ? _sunOffsetDay
+          : (state.timeMode === 'sunset' ? _sunOffsetDusk : _sunOffsetNight);
         dirLight.target.position.set(sx, ty, sz);
         dirLight.position.set(sx + off.x, ty + off.y, sz + off.z);
         dirLight.target.updateMatrixWorld();
@@ -175,17 +172,18 @@
       const skyDome = skyObj.mesh;
       scene.add(skyDome);
 
-      // Photorealistic Ground Texture + Normal Map Suite
-      const initGroundSuite = window.ApexFX.createPhotorealGroundSuite(true, 'city', isMobileDevice ? 2 : 8);
+      // Anti-Tiling Multi-Biome Photorealistic City Ground (Urban Concrete + Miami Beach Sand + Central Park Grass + Port)
+      const initGroundSuite = window.ApexFX.createPhotorealGroundSuite(false, 'city', isMobileDevice ? 2 : 8);
       const groundMat = new THREE.MeshStandardMaterial({
         map: initGroundSuite.map,
         normalMap: initGroundSuite.normalMap,
         normalScale: new THREE.Vector2(0.85, 0.85),
-        roughness: 0.78,
-        metalness: 0.08,
-        envMapIntensity: 0.8
+        roughness: 0.90,
+        metalness: 0.04,
+        envMapIntensity: 0.58
       });
-      const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(4200, 4200), groundMat);
+      const groundUniforms = window.ApexFX.enhanceCityGroundMaterial(groundMat);
+      const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(6400, 6400), groundMat);
       groundMesh.rotation.x = -Math.PI / 2;
       groundMesh.position.y = -0.14;
       groundMesh.receiveShadow = true;
@@ -203,7 +201,8 @@
         dirLight.castShadow = useShadows;
         renderer.shadowMap.needsUpdate = useShadows;
         postFX.enabled = postFX.supported && (q === 'ultra' || (!isMobileDevice && q === 'high'));
-        postFX.bloomStrength = q === 'ultra' ? 0.64 : 0.45;
+        const baseBloom = state.timeMode === 'day' ? 0.28 : (state.timeMode === 'sunset' ? 0.44 : 0.62);
+        postFX.bloomStrength = q === 'ultra' ? baseBloom : baseBloom * 0.72;
         renderer.toneMapping = postFX.enabled ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
         renderer.outputEncoding = postFX.enabled ? THREE.LinearEncoding : THREE.sRGBEncoding;
         postFX.setSize(window.innerWidth, window.innerHeight);
@@ -276,19 +275,22 @@
          ========================================================= */
       const APEX_CAR_SCALE = 1.46;
 
-      // Multi-Mode HDR PMREM Environment Maps (Night Metropolis, Golden-Hour Dusk, Studio Garage)
+      // Multi-Mode HDR PMREM Environment Maps (Golden-Hour Sunset, Bright Tropical Day, Metro Night, Studio Garage)
       const envMaps = {
-        nightCity: window.ApexFX.buildPhotorealEnvMap(renderer, 'nightCity'),
+        day: window.ApexFX.buildPhotorealEnvMap(renderer, 'day'),
         dusk: window.ApexFX.buildPhotorealEnvMap(renderer, 'dusk'),
+        nightCity: window.ApexFX.buildPhotorealEnvMap(renderer, 'nightCity'),
         garage: window.ApexFX.buildPhotorealEnvMap(renderer, 'garage')
       };
       function syncEnvMap() {
-        const chosen = (gameScreen === 'car')
-          ? envMaps.garage
-          : (state.dark ? envMaps.nightCity : envMaps.dusk);
+        let chosen;
+        if (gameScreen === 'car') chosen = envMaps.garage;
+        else if (state.timeMode === 'day') chosen = envMaps.day;
+        else if (state.timeMode === 'sunset') chosen = envMaps.dusk;
+        else chosen = envMaps.nightCity;
         if (chosen && chosen.texture) scene.environment = chosen.texture;
       }
-      if (envMaps.nightCity && envMaps.nightCity.texture) scene.environment = envMaps.nightCity.texture;
+      if (envMaps.dusk && envMaps.dusk.texture) scene.environment = envMaps.dusk.texture;
 
       const TIER_INFO = {
         1: { key: 'common', label: 'COMMON', color: '#CBD5E1', weight: 50 },
@@ -1670,6 +1672,7 @@
          5. WORLD SCENERY (MOUNTAINS, LAKE, FIREFLIES, PIT GARAGE)
          ========================================================= */
       let worldHD = null;
+      let landmarksHD = null;
       let fireflyPoints = null;
 
       function buildWorldScenery() {
@@ -1681,11 +1684,19 @@
             samples: state.samples,
             trackWidth: state.track.width,
             startU: state.track.startU,
-            themeType: state.track.themeType,
+            themeType: 'city',
             isDark: state.dark,
             isPointNearAnyRoad,
             getSampleAtU,
             groundMesh
+          });
+        }
+        if (landmarksHD) {
+          landmarksHD.buildLandmarks({
+            sceneryGroup,
+            trackWidth: state.track.width,
+            getSampleAtU,
+            isPointNearAnyRoad
           });
         }
       }
@@ -1707,6 +1718,11 @@
         isMobileDevice,
         registerSharedMats,
         APEX_PBR
+      });
+      landmarksHD = window.ApexLandmarksHD.createLandmarkSystem({
+        isMobileDevice,
+        registerSharedMats,
+        buildingMats: worldHD.MATS.buildings
       });
       registerSharedMats({ extra: carSystemHD.sharedExtraMats });
 
@@ -1833,98 +1849,112 @@
       function generateAutoDecos() {
         const decos = [];
         const halfW = state.track.width * 0.5;
-        const isCity = state.track.themeType === 'city';
+        const rng = window.ApexFX.mulberry32(9042026);
 
-        for (let i = 0; i < state.samples.length; i += 5) {
+        for (let i = 0; i < state.samples.length; i += 4) {
           const s = state.samples[i];
           const yaw = Math.atan2(s.tan.x, s.tan.z);
+          const isGroundLevel = s.pos.y < 10.2;
 
-          // Streetlights
-          if (i % 15 === 0 && s.pos.y < 5.0) {
-            const side = (i % 30 === 0) ? 1 : -1;
+          // 1) Warm Modern Streetlamps along ground-level urban avenues
+          if (i % 20 === 0 && s.pos.y < 14.0) {
+            const side = (i % 40 === 0) ? 1 : -1;
             const lp = s.pos.clone().addScaledVector(s.right, (halfW + 4.8) * side);
             if (!isPointNearAnyRoad(lp.x, lp.z, 2.8)) {
               decos.push({ type: 'lamp', x: lp.x, y: s.pos.y, z: lp.z, rot: yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2), scale: 1 });
             }
           }
 
-          if (isCity) {
-            // City: Grandstands, Neon Billboards, Tropical Vice-City Palms & Dense Multi-Tier Skyscrapers
-            if (i % 10 === 0 && s.pos.y < 5.0) {
-              const pSide = (i % 20 === 0) ? -1 : 1;
-              const palmPos = s.pos.clone().addScaledVector(s.right, (halfW + 9.2) * pSide);
-              if (!isPointNearAnyRoad(palmPos.x, palmPos.z, 6.2)) {
-                decos.push({
-                  type: 'palm',
-                  x: Math.round(palmPos.x * 10) / 10,
-                  z: Math.round(palmPos.z * 10) / 10,
-                  rot: yaw + (pSide > 0 ? Math.PI * 0.65 : -Math.PI * 0.65) + (Math.random() - 0.5) * 0.5,
-                  scale: 0.92 + Math.random() * 0.36
-                });
-              }
+          // 2) Parked Roadside Sedan Cars lining the outer sidewalk/curb (real GTA street feel!)
+          if (isGroundLevel && i % 16 === 4 && rng() < 0.72) {
+            const side = (i % 32 === 4) ? 1 : -1;
+            const cp = s.pos.clone().addScaledVector(s.right, (halfW + 3.8) * side);
+            if (!isPointNearAnyRoad(cp.x, cp.z, 2.2)) {
+              decos.push({
+                type: 'parkedCar',
+                x: Math.round(cp.x * 10) / 10,
+                y: s.pos.y + 0.24,
+                z: Math.round(cp.z * 10) / 10,
+                rot: yaw + (side < 0 ? Math.PI : 0) + (rng() - 0.5) * 0.05,
+                scale: 1.18 + rng() * 0.14
+              });
             }
-            if (i % 30 === 0) {
-              const side = (i % 60 === 0) ? 1 : -1;
-              const gp = s.pos.clone().addScaledVector(s.right, (halfW + 19) * side);
-              if (!isPointNearAnyRoad(gp.x, gp.z, 13.5)) {
-                decos.push({
-                  type: i % 60 === 0 ? 'stand' : 'billboard',
-                  x: gp.x, z: gp.z,
-                  rot: yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2),
-                  scale: 1
-                });
-              }
+          }
+
+          // 3) Sidewalk Street Furniture (Red Fire Hydrants & Wooden Benches)
+          if (isGroundLevel && i % 24 === 8) {
+            const side = (i % 48 === 8) ? -1 : 1;
+            const sp = s.pos.clone().addScaledVector(s.right, (halfW + 5.8) * side);
+            if (!isPointNearAnyRoad(sp.x, sp.z, 3.0)) {
+              decos.push({
+                type: 'streetProp',
+                x: Math.round(sp.x * 10) / 10,
+                y: s.pos.y + 0.24,
+                z: Math.round(sp.z * 10) / 10,
+                rot: yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2),
+                scale: 1
+              });
             }
+          }
+
+          // 4) Mix of Miami Palm Trees (east/coast) and Broadleaf Urban Shade Trees along avenues
+          if (isGroundLevel && i % 12 === 0) {
+            const pSide = (i % 24 === 0) ? -1 : 1;
+            const treePos = s.pos.clone().addScaledVector(s.right, (halfW + 9.4) * pSide);
+            if (!isPointNearAnyRoad(treePos.x, treePos.z, 6.2)) {
+              const coastalBias = treePos.x > 120 ? 0.78 : 0.48;
+              decos.push({
+                type: rng() < coastalBias ? 'palm' : 'tree',
+                x: Math.round(treePos.x * 10) / 10,
+                y: Math.max(0, s.pos.y - 0.1),
+                z: Math.round(treePos.z * 10) / 10,
+                rot: yaw + (pSide > 0 ? Math.PI * 0.65 : -Math.PI * 0.65) + (rng() - 0.5) * 0.6,
+                scale: 0.90 + rng() * 0.42
+              });
+            }
+          }
+
+          // 5) Tasteful Grandstands & Commercial Billboards spaced sparingly
+          if (i % 68 === 0 && s.pos.y < 14.0) {
+            const side = (i % 136 === 0) ? 1 : -1;
+            const gp = s.pos.clone().addScaledVector(s.right, (halfW + 22) * side);
+            if (!isPointNearAnyRoad(gp.x, gp.z, 14.5)) {
+              decos.push({
+                type: i % 136 === 0 ? 'stand' : 'billboard',
+                x: gp.x, z: gp.z,
+                rot: yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2),
+                scale: 1
+              });
+            }
+          }
+
+          // 6) Layered 10-Archetype City Architecture (Near-Block Mid-Rise + Deep Downtown Skyline)
+          if (i % 12 === 0) {
             [-1, 1].forEach(side => {
-              const dist = halfW + 24 + Math.random() * 75;
-              const p = s.pos.clone().addScaledVector(s.right, dist * side);
-              if (!isPointNearAnyRoad(p.x, p.z, 16)) {
+              // Mid-distance street-block buildings framing the 50 unique landmarks
+              const distMid = halfW + 56 + rng() * 44;
+              const pMid = s.pos.clone().addScaledVector(s.right, distMid * side);
+              if (!isPointNearAnyRoad(pMid.x, pMid.z, 26)) {
                 decos.push({
-                  type: Math.random() < 0.76 ? 'building' : 'palm',
-                  x: Math.round(p.x * 10) / 10,
-                  z: Math.round(p.z * 10) / 10,
-                  rot: yaw + (Math.random() > 0.5 ? 0 : Math.PI / 2),
-                  scale: 0.9 + Math.random() * 0.5
+                  type: rng() < 0.84 ? 'building' : (rng() < 0.5 ? 'palm' : 'tree'),
+                  x: Math.round(pMid.x * 10) / 10,
+                  z: Math.round(pMid.z * 10) / 10,
+                  rot: yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2) + (rng() < 0.25 ? Math.PI : 0),
+                  scale: 0.88 + rng() * 0.44
                 });
               }
-            });
-          } else {
-            // Countryside: Dense Pine Forests, Cozy Cottages & Rocks
-            [-1, 1].forEach(side => {
-              const dist = halfW + 20 + Math.random() * 78;
-              const p = s.pos.clone().addScaledVector(s.right, dist * side);
-              if (!isPointNearAnyRoad(p.x, p.z, 13)) {
-                const r = Math.random();
-                if (r < 0.16) {
+
+              // Deep urban skyline layer behind city blocks
+              if (i % 24 === 0) {
+                const distFar = halfW + 106 + rng() * 88;
+                const pFar = s.pos.clone().addScaledVector(s.right, distFar * side);
+                if (!isPointNearAnyRoad(pFar.x, pFar.z, 28)) {
                   decos.push({
-                    type: 'cottage',
-                    x: Math.round(p.x * 10) / 10,
-                    z: Math.round(p.z * 10) / 10,
-                    rot: yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2),
-                    scale: 1.0 + Math.random() * 0.25
-                  });
-                } else if (r < 0.86) {
-                  const count = 1 + Math.floor(Math.random() * 2);
-                  for (let k = 0; k < count; k++) {
-                    const tx = p.x + (Math.random() - 0.5) * 16;
-                    const tz = p.z + (Math.random() - 0.5) * 16;
-                    if (!isPointNearAnyRoad(tx, tz, 10)) {
-                      decos.push({
-                        type: 'tree',
-                        x: Math.round(tx * 10) / 10,
-                        z: Math.round(tz * 10) / 10,
-                        rot: Math.random() * Math.PI * 2,
-                        scale: 0.85 + Math.random() * 0.75
-                      });
-                    }
-                  }
-                } else {
-                  decos.push({
-                    type: 'rock',
-                    x: Math.round(p.x * 10) / 10,
-                    z: Math.round(p.z * 10) / 10,
-                    rot: Math.random() * Math.PI * 2,
-                    scale: 0.8 + Math.random() * 0.65
+                    type: 'building',
+                    x: Math.round(pFar.x * 10) / 10,
+                    z: Math.round(pFar.z * 10) / 10,
+                    rot: yaw + (rng() > 0.5 ? 0 : Math.PI / 2),
+                    scale: 1.02 + rng() * 0.56
                   });
                 }
               }
@@ -2645,45 +2675,33 @@
 
       function rebuildObstacles(samples, halfW) {
         clearObstacles();
-        const isCountry = state.presetKey === 'countryside';
-        const conePacks = isCountry
-          ? [
-              { u: 0.11, pattern: 'wall',    lat: -0.22 },
-              { u: 0.19, pattern: 'slalom',  lat: 0.10 },
-              { u: 0.35, pattern: 'double',  lat: 0.05 },
-              { u: 0.56, pattern: 'wedge',   lat: 0.25 },
-              { u: 0.65, pattern: 'cluster', lat: -0.28 },
-              { u: 0.80, pattern: 'wall',    lat: 0.18 }
-            ]
-          : [
-              { u: 0.13, pattern: 'wall',    lat: 0.16 },
-              { u: 0.28, pattern: 'double',  lat: -0.10 },
-              { u: 0.49, pattern: 'wedge',   lat: 0.14 },
-              { u: 0.69, pattern: 'slalom',  lat: -0.08 },
-              { u: 0.91, pattern: 'cluster', lat: 0.20 }
-            ];
+        // Organically paced across the 6.4km 6-district Vice Metropolis street circuit
+        const conePacks = [
+          { u: 0.085, pattern: 'wall',    lat:  0.18 },
+          { u: 0.185, pattern: 'double',  lat: -0.14 },
+          { u: 0.295, pattern: 'wedge',   lat:  0.12 },
+          { u: 0.445, pattern: 'slalom',  lat: -0.10 },
+          { u: 0.575, pattern: 'cluster', lat:  0.22 },
+          { u: 0.675, pattern: 'wall',    lat: -0.18 },
+          { u: 0.785, pattern: 'double',  lat:  0.15 },
+          { u: 0.885, pattern: 'wedge',   lat: -0.16 },
+          { u: 0.955, pattern: 'cluster', lat:  0.18 }
+        ];
         conePacks.forEach(p => spawnConePack(samples, p.u, halfW, p.pattern, p.lat));
 
-        const layout = isCountry
-          ? [
-              { u: 0.22, type: 'barrier', lat: 0.38 },
-              { u: 0.31, type: 'slow',    lat: -0.20 },
-              { u: 0.40, type: 'bumper',  lat: 0.0 },
-              { u: 0.50, type: 'sweeper', lat: 0.0, amp: 0.54, spd: 1.55 },
-              { u: 0.69, type: 'barrier', lat: -0.36 },
-              { u: 0.76, type: 'slow',    lat: 0.25 },
-              { u: 0.84, type: 'bumper',  lat: -0.28 },
-              { u: 0.92, type: 'sweeper', lat: 0.0, amp: 0.52, spd: 1.85 }
-            ]
-          : [
-              { u: 0.24, type: 'barrier', lat: -0.36 },
-              { u: 0.33, type: 'bumper',  lat: 0.15 },
-              { u: 0.44, type: 'sweeper', lat: 0.0, amp: 0.52, spd: 1.45 },
-              { u: 0.54, type: 'slow',    lat: -0.22 },
-              { u: 0.63, type: 'barrier', lat: 0.36 },
-              { u: 0.75, type: 'bumper',  lat: -0.20 },
-              { u: 0.86, type: 'sweeper', lat: 0.0, amp: 0.54, spd: 1.75 }
-            ];
+        const layout = [
+          { u: 0.155, type: 'barrier', lat: -0.34 },
+          { u: 0.255, type: 'bumper',  lat:  0.16 },
+          { u: 0.320, type: 'sweeper', lat:  0.0, amp: 0.48, spd: 1.40 },
+          { u: 0.425, type: 'slow',    lat: -0.22 },
+          { u: 0.485, type: 'barrier', lat:  0.34 },
+          { u: 0.555, type: 'bumper',  lat: -0.18 },
+          { u: 0.625, type: 'sweeper', lat:  0.0, amp: 0.50, spd: 1.65 },
+          { u: 0.700, type: 'slow',    lat:  0.24 },
+          { u: 0.815, type: 'barrier', lat: -0.34 },
+          { u: 0.865, type: 'bumper',  lat:  0.18 },
+          { u: 0.935, type: 'sweeper', lat:  0.0, amp: 0.52, spd: 1.75 }
+        ];
 
         layout.forEach((def, idx) => {
           const si = Math.floor(def.u * SAMPLE_COUNT) % SAMPLE_COUNT;
@@ -3916,45 +3934,90 @@
       }
 
       function updateAtmosphere() {
-        const dark = state.dark;
+        const mode = state.timeMode || 'sunset';
+        const isNight = mode === 'night';
+        const isSunset = mode === 'sunset';
+        const isDay = mode === 'day';
         const isDrive = gameScreen === 'race';
-        const isCity = state.track.themeType === 'city';
-        const fogHex = dark ? (isCity ? 0x0d1426 : 0x0b1322) : 0x6b4166;
+
+        const fogHex = isDay ? 0x9ec5e6 : (isSunset ? 0xc97f62 : 0x0e1526);
+        const bgHex  = isDay ? 0x6ea8df : (isSunset ? 0x663e52 : 0x090f1d);
         scene.fog.color.setHex(fogHex);
-        scene.fog.density = dark
-          ? (isDrive ? 0.00032 : (gameScreen === 'car' ? 0.00001 : 0.00016))
-          : (isDrive ? 0.00028 : (gameScreen === 'car' ? 0.00001 : 0.00014));
-        scene.background.setHex(dark ? 0x090f1d : 0x452b4f);
-        skyObj.uniforms.uDusk.value = dark ? 0.0 : 1.0;
-        skyObj.uniforms.uIsCity.value = isCity ? 1.0 : 0.0;
-        postFX.duskFactor = dark ? 0.0 : 1.0;
+        scene.fog.density = gameScreen === 'car'
+          ? 0.00001
+          : (isDay ? (isDrive ? 0.00019 : 0.00011) : (isSunset ? (isDrive ? 0.00024 : 0.00013) : (isDrive ? 0.00031 : 0.00016)));
+        scene.background.setHex(bgHex);
+
+        skyObj.uniforms.uDusk.value = isSunset ? 1.0 : 0.0;
+        skyObj.uniforms.uDay.value = isDay ? 1.0 : 0.0;
+        skyObj.uniforms.uIsCity.value = 1.0;
+
+        if (groundUniforms && groundUniforms.uTimeOfDay) {
+          groundUniforms.uTimeOfDay.value = isDay ? 2.0 : (isSunset ? 1.0 : 0.0);
+        }
+
+        postFX.duskFactor = isSunset ? 1.0 : 0.0;
+        postFX.exposure = isDay ? 0.96 : (isSunset ? 1.06 : 1.12);
+        const baseBloom = isDay ? 0.28 : (isSunset ? 0.44 : 0.62);
+        postFX.bloomStrength = gfxQuality === 'ultra' ? baseBloom : baseBloom * 0.72;
         postFX.garageMode = gameScreen === 'car' ? 1.0 : 0.0;
-        carSystemHD.headlightConeMat.opacity = gameScreen === 'car' ? 0.0 : (dark ? 0.12 : 0.045);
+
+        carSystemHD.headlightConeMat.opacity = (gameScreen === 'car' || isDay) ? 0.0 : (isSunset ? 0.04 : 0.11);
         syncEnvMap();
       }
 
-      function applyTheme(dark) {
-        state.dark = dark;
-        document.body.classList.toggle('dark', dark);
-        document.getElementById('btn-theme-toggle').textContent = dark ? 'NIGHT' : 'DUSK';
+      function applyTimeOfDay(mode, saveLocal = false) {
+        const valid = (mode === 'day' || mode === 'sunset' || mode === 'night') ? mode : 'sunset';
+        state.timeMode = valid;
+        state.dark = (valid === 'night');
+        if (saveLocal) {
+          try { localStorage.setItem('apex_time_mode', valid); } catch (e) {}
+        }
+
+        document.body.classList.toggle('dark', valid !== 'day');
+        const btn = document.getElementById('btn-theme-toggle');
+        if (btn) btn.textContent = valid.toUpperCase();
 
         updateAtmosphere();
 
-        hemiLight.color.setHex(dark ? 0x8BB4F8 : 0xFFBC8E);
-        hemiLight.groundColor.setHex(dark ? 0x161D2A : 0x3A2738);
-        hemiLight.intensity = dark ? 0.62 : 0.92;
-        dirLight.color.setHex(dark ? 0xC2D8FF : 0xFFAC6B);
-        dirLight.intensity = dark ? 0.92 : 1.38;
-        headSpot.intensity = dark ? 4.4 : 1.6;
+        if (valid === 'day') {
+          hemiLight.color.setHex(0xCFE8FF);
+          hemiLight.groundColor.setHex(0x5B5852);
+          hemiLight.intensity = 1.15;
+          dirLight.color.setHex(0xFFF6E3);
+          dirLight.intensity = 1.75;
+          headSpot.intensity = 0.0;
+        } else if (valid === 'sunset') {
+          hemiLight.color.setHex(0xFFCAA0);
+          hemiLight.groundColor.setHex(0x3B2E36);
+          hemiLight.intensity = 0.96;
+          dirLight.color.setHex(0xFFA962);
+          dirLight.intensity = 1.52;
+          headSpot.intensity = 1.35;
+        } else {
+          hemiLight.color.setHex(0x8BB4F8);
+          hemiLight.groundColor.setHex(0x161D2A);
+          hemiLight.intensity = 0.62;
+          dirLight.color.setHex(0xC2D8FF);
+          dirLight.intensity = 0.92;
+          headSpot.intensity = 4.4;
+        }
 
         if (groundMat.map) groundMat.map.dispose();
         if (groundMat.normalMap) groundMat.normalMap.dispose();
-        const gSuite = window.ApexFX.createPhotorealGroundSuite(dark, state.track.themeType, isMobileDevice ? 2 : 8);
+        const gSuite = window.ApexFX.createPhotorealGroundSuite(state.dark, state.track.themeType, isMobileDevice ? 2 : 8);
         groundMat.map = gSuite.map;
         groundMat.normalMap = gSuite.normalMap;
         groundMat.needsUpdate = true;
-        if (worldHD) worldHD.updateTerrainTheme(dark);
+
+        if (worldHD && worldHD.setTimeOfDayVisuals) worldHD.setTimeOfDayVisuals(valid);
+        if (landmarksHD && landmarksHD.setTimeOfDayVisuals) landmarksHD.setTimeOfDayVisuals(valid);
         mmMetrics.dirty = true;
+        renderer.shadowMap.needsUpdate = true;
+      }
+
+      function applyTheme(dark) {
+        applyTimeOfDay(dark ? 'night' : 'sunset', false);
       }
 
       function setGameScreen(name, opts = {}) {
@@ -4039,9 +4102,10 @@
       }
 
       function loadPreset(key, silent = false) {
-        const p = PRESETS[key];
+        const safeKey = PRESETS[key] ? key : 'city';
+        const p = PRESETS[safeKey];
         if (!p) return;
-        state.presetKey = key;
+        state.presetKey = safeKey;
         state.track.name = p.name;
         state.track.themeType = p.themeType;
         state.track.width = p.width;
@@ -4079,7 +4143,11 @@
         });
       }
       document.getElementById('btn-theme-toggle').addEventListener('click', () => {
-        applyTheme(!state.dark);
+        const order = ['sunset', 'day', 'night'];
+        const next = order[(order.indexOf(state.timeMode) + 1) % order.length];
+        applyTimeOfDay(next, true);
+        const labelMap = { sunset: '골든아워 노을 (SUNSET)', day: '한낮 마이애미 (DAY)', night: '도시 야경 (NIGHT)' };
+        showToast(`시간대: ${labelMap[next]}`);
         saveProfile();
       });
       document.getElementById('btn-sound-toggle').addEventListener('click', () => {
@@ -4370,7 +4438,7 @@
         if (!inv || !inv.roomCode || !player.nickname) return;
         if (String(inv.to || '').toLowerCase() !== player.nickname.toLowerCase()) return;
         mp.pendingInvite = inv;
-        const mapName = inv.mapKey === 'countryside' ? '시골 나이트' : '도시 나이트';
+        const mapName = '도시 나이트';
         const tierLabel = (TIER_INFO[inv.tierFilter || 1] || TIER_INFO[1]).label;
         const msgEl = document.getElementById('mp-inv-msg');
         if (msgEl) msgEl.textContent = `${inv.from}님이 멀티 방(${inv.roomCode})에 초대했습니다 (${mapName} / ${tierLabel} 전용)`;
@@ -4467,7 +4535,7 @@
           mp.guestNick = p.guestNick || mp.guestNick;
           const mapChanged = p.mapKey && p.mapKey !== mp.mapKey;
           const tierChanged = p.tierFilter && Number(p.tierFilter) !== mp.tierFilter;
-          mp.mapKey = p.mapKey === 'countryside' ? 'countryside' : 'city';
+          mp.mapKey = 'city';
           mp.tierFilter = Number(p.tierFilter) || 1;
           mp.hostCarIdx = Number(p.hostCarIdx) || 0;
           if (!mp.isHost) {
@@ -4488,7 +4556,7 @@
           renderMultiScreen();
         } else if (event === 'room_start') {
           // ZERO-DELAY INSTANT RACE START FOR GUEST!
-          mp.mapKey = p.mapKey === 'countryside' ? 'countryside' : 'city';
+          mp.mapKey = 'city';
           mp.tierFilter = Number(p.tierFilter) || 1;
           mp.hostCarIdx = Number(p.hostCarIdx) || 0;
           mp.guestCarIdx = Number(p.guestCarIdx) || mp.myCarIdx;
@@ -4596,7 +4664,7 @@
         mp.isHost = false;
         mp.hostNick = (preMeta && preMeta.from) ? preMeta.from : 'HOST';
         mp.guestNick = player.nickname;
-        mp.mapKey = (preMeta && preMeta.mapKey === 'countryside') ? 'countryside' : 'city';
+        mp.mapKey = 'city';
         mp.tierFilter = (preMeta && Number(preMeta.tierFilter)) || 1;
         mp.myCarIdx = pickDefaultCarForTier(mp.tierFilter);
         mp.guestCarIdx = mp.myCarIdx;
@@ -5152,16 +5220,16 @@
       }
 
       function calcLapReward(lapTimeSec) {
-        const safeTime = Math.max(8, Number(lapTimeSec) || 60);
-        const parTime = Math.max(20, state.totalLength / 62);
+        const safeTime = Math.max(12, Number(lapTimeSec) || 105);
+        const parTime = Math.max(35, state.totalLength / 64);
         const ratio = parTime / safeTime;
-        const rawPts = 100 * Math.pow(ratio, 1.35);
-        const pts = Math.round(Math.max(50, Math.min(250, rawPts)) / 5) * 5;
+        const rawPts = 165 * Math.pow(ratio, 1.35);
+        const pts = Math.round(Math.max(85, Math.min(380, rawPts)) / 5) * 5;
         let rank = 'D';
-        if (pts >= 190) rank = 'S';
-        else if (pts >= 145) rank = 'A';
-        else if (pts >= 110) rank = 'B';
-        else if (pts >= 80) rank = 'C';
+        if (pts >= 280) rank = 'S';
+        else if (pts >= 215) rank = 'A';
+        else if (pts >= 165) rank = 'B';
+        else if (pts >= 120) rank = 'C';
         return { pts, rank, parTime };
       }
 
@@ -5640,15 +5708,16 @@
         player.friends = extractFriendsFromData(data);
         player.bestCity = data.best_city_sec != null ? Number(data.best_city_sec) : null;
         player.bestCountry = data.best_country_sec != null ? Number(data.best_country_sec) : null;
-        if (typeof data.dark_mode === 'boolean' && data.dark_mode !== state.dark) {
-          applyTheme(data.dark_mode);
+        const savedTimeMode = localStorage.getItem('apex_time_mode');
+        if (savedTimeMode && ['sunset', 'day', 'night'].includes(savedTimeMode) && savedTimeMode !== state.timeMode) {
+          applyTimeOfDay(savedTimeMode, false);
         }
         if (typeof data.sound_on === 'boolean') {
           state.soundOn = data.sound_on;
           document.getElementById('btn-sound-toggle').textContent = state.soundOn ? 'SFX ON' : 'SFX OFF';
           if (audio.ready) audio.master.gain.value = state.soundOn ? 0.35 : 0;
         }
-        const mapKey = data.selected_map === 'countryside' ? 'countryside' : 'city';
+        const mapKey = 'city';
         if (mapKey !== state.presetKey) loadPreset(mapKey, true);
         const savedCar = typeof data.selected_car === 'number' && isCarOwned(data.selected_car) ? data.selected_car : player.ownedCars[0];
         selectCar(savedCar, false);
@@ -6355,7 +6424,7 @@
       document.querySelectorAll('.mp-map-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           if (!mp.isHost || !mp.roomCode) return;
-          mp.mapKey = btn.dataset.map === 'countryside' ? 'countryside' : 'city';
+          mp.mapKey = 'city';
           if (state.presetKey !== mp.mapKey) loadPreset(mp.mapKey, true);
           broadcastRoom('room_sync', {
             nick: player.nickname, hostNick: mp.hostNick, guestNick: mp.guestNick,
@@ -6600,11 +6669,11 @@
             isBraking: brakingNow,
             boostIntensity: isBoostingNow ? 1.0 : 0.0,
             boostColorHex: APEX_CAR_META[selectedCarIdx].boostColor,
-            isDark: state.dark,
-            isCity: state.track.themeType === 'city',
+            timeMode: state.timeMode,
             fogColor: scene.fog.color,
             fogDensity: scene.fog.density
           });
+          if (landmarksHD) landmarksHD.updateLandmarks(dt, tSec);
           skyDome.position.copy(camera.position);
           if (dirLight.castShadow && (shadowTick++ & 1) === 0) renderer.shadowMap.needsUpdate = true;
           postFX.render(scene, camera);
@@ -6647,21 +6716,23 @@
           worldHD.updateWorld(dt, tSec, {
             carPos: carGroup.position, carHeading: car.heading, carDriftAngle: 0,
             isBraking: false, boostIntensity: 0.25, boostColorHex: APEX_CAR_META[selectedCarIdx].boostColor,
-            isDark: state.dark, isCity: state.track.themeType === 'city',
+            timeMode: state.timeMode,
             fogColor: scene.fog.color, fogDensity: scene.fog.density
           });
+          if (landmarksHD) landmarksHD.updateLandmarks(dt, tSec);
         } else if (gameScreen === 'map') {
-          const ang = tSec * 0.16;
-          const rad = state.presetKey === 'countryside' ? 760 : 580;
-          camera.position.set(Math.sin(ang) * rad, 320, Math.cos(ang) * rad);
+          const ang = tSec * 0.14;
+          const rad = 1020;
+          camera.position.set(Math.sin(ang) * rad, 460, Math.cos(ang) * rad);
           camera.lookAt(0, 0, 0);
           if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
           worldHD.updateWorld(dt, tSec, {
             carPos: carGroup.position, carHeading: car.heading, carDriftAngle: 0,
             isBraking: false, boostIntensity: 0, boostColorHex: 0x00f5d4,
-            isDark: state.dark, isCity: state.track.themeType === 'city',
+            timeMode: state.timeMode,
             fogColor: scene.fog.color, fogDensity: scene.fog.density
           });
+          if (landmarksHD) landmarksHD.updateLandmarks(dt, tSec);
         } else if (gameScreen === 'car') {
           // Live Interactive 3D Luxury Penthouse Garage Showcase
           if (!garageDragging) {
@@ -6708,9 +6779,9 @@
       window.onload = function () {
         applyGraphicsQuality(gfxQuality, true);
         loadPreset('city', true);
-        applyTheme(true);
+        const initMode = localStorage.getItem('apex_time_mode');
+        applyTimeOfDay(['sunset', 'day', 'night'].includes(initMode) ? initMode : 'sunset', false);
         drawMapPreview('city', 'map-preview-city');
-        drawMapPreview('countryside', 'map-preview-countryside');
         generateCarThumbnails();
         buildCarThumbStrip();
         selectCar(0, false);

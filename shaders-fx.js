@@ -432,17 +432,29 @@
     return { map, roughnessMap, normalMap };
   }
 
-  // 1G) 8 ULTRA-DETAILED ARCHITECTURAL SKYSCRAPER FACADE SUITES (Albedo + Emissive + Roughness/Glass + Normal)
+  // 1G) 10 REALISTIC ARCHITECTURAL FACADE SUITES (Limestone, Brick, Art-Deco Stucco, Curtain-Wall Glass, Miami Condos — ZERO cheap neon stripes!)
   function createBuildingFacadeSuites(aniso = 8) {
     const styles = [
-      { base: '#121824', mullion: '#090d16', glassTint: '#1a2c44', warm: '#ffd58a', cool: '#78e3ff', accent: '#00f5d4', cols: 6, rows: 18, deco: false },
-      { base: '#171a24', mullion: '#0c0f16', glassTint: '#1f283b', warm: '#ffbe76', cool: '#a2d2ff', accent: '#ff5a8a', cols: 5, rows: 16, deco: true  },
-      { base: '#0f1722', mullion: '#070b12', glassTint: '#16314a', warm: '#ffeaa7', cool: '#54e8ff', accent: '#38bdf8', cols: 8, rows: 22, deco: false },
-      { base: '#1c1824', mullion: '#0e0b14', glassTint: '#26203a', warm: '#ffcb77', cool: '#e0aaff', accent: '#e879f9', cols: 6, rows: 14, deco: true  },
-      { base: '#141a1f', mullion: '#0a0e12', glassTint: '#1d2f3a', warm: '#fff1b8', cool: '#8ee3f5', accent: '#fb923c', cols: 7, rows: 20, deco: false },
-      { base: '#1b1e28', mullion: '#0f1219', glassTint: '#222b3e', warm: '#ffd89b', cool: '#93c5fd', accent: '#facc15', cols: 5, rows: 15, deco: false },
-      { base: '#111622', mullion: '#080b14', glassTint: '#172942', warm: '#ffcf87', cool: '#67e8f9', accent: '#22d3ee', cols: 8, rows: 18, deco: true  },
-      { base: '#191620', mullion: '#0d0a12', glassTint: '#282236', warm: '#fde68a', cool: '#c4b5fd', accent: '#f43f5e', cols: 6, rows: 16, deco: true  }
+      // 0: Reflective Silver-Blue Curtain-Wall Corporate Glass
+      { base: '#34465c', mullion: '#1c2633', glassTint: '#4f7396', warm: '#ffe0a3', cool: '#d9ecff', cols: 7, rows: 20, style: 'glass' },
+      // 1: Miami Art-Deco Coral & Cream Stucco Hotel
+      { base: '#d9b59c', mullion: '#b58d73', glassTint: '#364d63', warm: '#ffd591', cool: '#fff2d6', cols: 5, rows: 14, style: 'deco' },
+      // 2: Modern White Miami Beach Luxury Condo (glass balconies + warm concrete)
+      { base: '#cfd6df', mullion: '#8e99a8', glassTint: '#2c4c6b', warm: '#ffe2ad', cool: '#e0f2fe', cols: 6, rows: 18, style: 'balcony' },
+      // 3: Historic Red Brick Loft & Warehouse
+      { base: '#7d3c30', mullion: '#47221b', glassTint: '#283645', warm: '#ffca7a', cool: '#ffe4b5', cols: 5, rows: 12, style: 'brick' },
+      // 4: Sunlit Warm Beige Limestone Financial Tower
+      { base: '#a69882', mullion: '#6e6354', glassTint: '#2b4054', warm: '#ffe4a8', cool: '#d8e8f8', cols: 6, rows: 18, style: 'stone' },
+      // 5: Teal-Emerald Coastal Curtain-Wall Tower
+      { base: '#284a54', mullion: '#162b33', glassTint: '#3c7a89', warm: '#ffe4ad', cool: '#c7f0ff', cols: 8, rows: 22, style: 'glass' },
+      // 6: Terracotta Mediterranean Apartment Block
+      { base: '#b87654', mullion: '#7d4d34', glassTint: '#2e3f52', warm: '#ffd082', cool: '#ffebd0', cols: 5, rows: 13, style: 'balcony' },
+      // 7: Weathered Brutalist Urban Concrete Office
+      { base: '#6f7782', mullion: '#444b54', glassTint: '#243447', warm: '#ffdca0', cool: '#dce8f5', cols: 7, rows: 16, style: 'stone' },
+      // 8: Champagne Bronze Luxury High-Rise
+      { base: '#6e5f4b', mullion: '#3d3428', glassTint: '#594b36', warm: '#ffe3a8', cool: '#fff0cc', cols: 6, rows: 20, style: 'glass' },
+      // 9: Industrial Port Steel & Concrete Warehouse
+      { base: '#505c69', mullion: '#2c343d', glassTint: '#253340', warm: '#ffcb77', cool: '#dbeafe', cols: 4, rows: 10, style: 'brick' }
     ];
 
     return styles.map((st, idx) => {
@@ -453,120 +465,119 @@
       const ectx = ec.getContext('2d');
       const rc = document.createElement('canvas'); rc.width = W; rc.height = H;
       const rctx = rc.getContext('2d');
-      const rng = mulberry32(4000 + idx * 777);
+      const rng = mulberry32(4100 + idx * 777);
 
-      // Structural façade base
       actx.fillStyle = st.base;
       actx.fillRect(0, 0, W, H);
       ectx.fillStyle = '#000000';
       ectx.fillRect(0, 0, W, H);
-      rctx.fillStyle = '#c8c8c8'; // Concrete/stone pillars fairly rough
+      rctx.fillStyle = st.style === 'glass' ? '#585858' : '#d2d2d2';
       rctx.fillRect(0, 0, W, H);
 
-      // Subtle architectural concrete/metal cladding seams
-      actx.strokeStyle = 'rgba(255,255,255,0.04)';
-      actx.lineWidth = 2;
-      for (let y = 0; y < H; y += 32) {
-        actx.beginPath(); actx.moveTo(0, y); actx.lineTo(W, y); actx.stroke();
+      // Authentic material surface weathering (brick mortar courses, limestone blocks, concrete stains)
+      if (st.style === 'brick') {
+        actx.fillStyle = 'rgba(0,0,0,0.14)';
+        for (let y = 0; y < H; y += 10) actx.fillRect(0, y, W, 1.5);
+        for (let i = 0; i < 650; i++) {
+          actx.fillStyle = rng() > 0.5 ? 'rgba(255,215,180,0.06)' : 'rgba(20,8,4,0.12)';
+          actx.fillRect(rng() * W, rng() * H, 18 + rng() * 14, 8);
+        }
+      } else {
+        for (let i = 0; i < 420; i++) {
+          actx.fillStyle = rng() > 0.5 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.06)';
+          actx.fillRect(rng() * W, rng() * H, 24 + rng() * 48, 12 + rng() * 24);
+        }
       }
 
-      const padX = 14, padY = 10;
+      const padX = st.style === 'glass' ? 8 : 16;
+      const padY = st.style === 'glass' ? 10 : 14;
       const winW = (W - padX * (st.cols + 1)) / st.cols;
       const winH = (H - padY * (st.rows + 1)) / st.rows;
 
-      // Vertical Art-Deco / Curtain-Wall Pilasters
+      // Vertical architectural pilasters
       for (let col = 0; col <= st.cols; col++) {
         const px = col * (winW + padX);
         actx.fillStyle = st.mullion;
         actx.fillRect(px, 0, padX, H);
-        if (st.deco && (col === 0 || col === st.cols || col === Math.floor(st.cols / 2))) {
-          actx.fillStyle = 'rgba(255,255,255,0.08)';
-          actx.fillRect(px + 3, 0, padX - 6, H);
-        }
       }
 
       for (let r = 0; r < st.rows; r++) {
         const floorLitBias = rng();
-        const isMechFloor = (r === Math.floor(st.rows * 0.45) || r === st.rows - 1);
+        const isMechFloor = (r === Math.floor(st.rows * 0.48) && st.rows >= 16);
         const isLobby = (r >= st.rows - 2);
         const y = padY + r * (winH + padY);
 
-        // Floor spandrel ledge
+        // Floor spandrel / balcony concrete slab overhang shadow
         actx.fillStyle = st.mullion;
         actx.fillRect(0, y - padY, W, padY);
+        if (st.style === 'balcony') {
+          actx.fillStyle = 'rgba(255,255,255,0.22)';
+          actx.fillRect(0, y - padY, W, 4);
+          actx.fillStyle = 'rgba(0,0,0,0.28)';
+          actx.fillRect(0, y, W, 6);
+        }
 
         for (let col = 0; col < st.cols; col++) {
           const x = padX + col * (winW + padX);
-
-          // Window glass roughness is super shiny (reflects sunset/neon sky!)
-          rctx.fillStyle = '#181818';
+          rctx.fillStyle = '#1a1a1a'; // Glossy architectural window glass
           rctx.fillRect(x, y, winW, winH);
 
           if (isMechFloor && !isLobby) {
-            // Louvered mechanical equipment floor
-            actx.fillStyle = '#0d1119';
+            actx.fillStyle = '#1b222c';
             actx.fillRect(x, y, winW, winH);
-            actx.fillStyle = '#1e2636';
-            for (let ly = y + 4; ly < y + winH - 2; ly += 6) {
-              actx.fillRect(x + 2, ly, winW - 4, 2);
-            }
+            actx.fillStyle = '#333d4d';
+            for (let ly = y + 4; ly < y + winH - 2; ly += 6) actx.fillRect(x + 2, ly, winW - 4, 2);
             continue;
           }
 
-          const litChance = isLobby ? 0.88 : (floorLitBias > 0.42 ? 0.64 : 0.22);
+          // Natural realistic occupancy (warm apartment lights & office interiors — NOT neon rave!)
+          const litChance = isLobby ? 0.85 : (floorLitBias > 0.45 ? 0.48 : 0.16);
           const isLit = rng() < litChance;
-
           if (isLit) {
-            const tonePick = rng();
-            const cTop = isLobby ? st.warm : (tonePick < 0.56 ? st.warm : (tonePick < 0.88 ? st.cool : st.accent));
-            // Interior room depth gradient (bright ceiling fluorescent -> warm lower furniture)
+            const cTop = (rng() < 0.72 || isLobby) ? st.warm : st.cool;
             const g = ectx.createLinearGradient(x, y, x, y + winH);
             g.addColorStop(0.0, cTop);
-            g.addColorStop(0.45, cTop);
-            g.addColorStop(1.0, '#1c1824');
+            g.addColorStop(0.55, cTop);
+            g.addColorStop(1.0, '#3a2d24');
             ectx.fillStyle = g;
             ectx.fillRect(x + 2, y + 2, winW - 4, winH - 4);
+            // Daytime/sunset albedo shows realistic reflective glass tinted slightly warm inside
+            const ag = actx.createLinearGradient(x, y, x, y + winH);
+            ag.addColorStop(0, st.glassTint);
+            ag.addColorStop(1, '#263445');
+            actx.fillStyle = ag;
+            actx.fillRect(x + 1, y + 1, winW - 2, winH - 2);
 
-            actx.fillStyle = cTop;
-            actx.fillRect(x + 2, y + 2, winW - 4, winH - 4);
-
-            // Simulated interior ceiling lights, desks, or venetian blinds!
-            if (rng() < 0.35 && !isLobby) {
-              const blindH = winH * (0.25 + rng() * 0.4);
-              ectx.fillStyle = 'rgba(8, 12, 20, 0.72)';
+            if (rng() < 0.40 && !isLobby) {
+              const blindH = winH * (0.25 + rng() * 0.45);
+              ectx.fillStyle = 'rgba(12, 16, 22, 0.75)';
               ectx.fillRect(x + 2, y + 2, winW - 4, blindH);
-              actx.fillStyle = 'rgba(12, 16, 26, 0.72)';
-              actx.fillRect(x + 2, y + 2, winW - 4, blindH);
-            }
-            // Silhouette office partition / curtains
-            if (rng() < 0.45) {
-              const px = x + winW * (0.25 + rng() * 0.5);
-              ectx.fillStyle = 'rgba(10, 12, 18, 0.55)';
-              ectx.fillRect(px, y + winH * 0.38, winW * 0.16, winH * 0.62);
             }
           } else {
-            // Unlit dark reflective architectural glass with subtle sky reflection gradient
-            const g = actx.createLinearGradient(x, y, x + winW, y + winH);
+            // Sky-reflecting realistic architectural glass pane
+            const g = actx.createLinearGradient(x, y, x, y + winH);
             g.addColorStop(0, st.glassTint);
-            g.addColorStop(0.5, '#0b101a');
-            g.addColorStop(1, '#142033');
+            g.addColorStop(0.5, '#1b2838');
+            g.addColorStop(1, '#2c3d52');
             actx.fillStyle = g;
             actx.fillRect(x + 1, y + 1, winW - 2, winH - 2);
           }
 
-          // Crisp thin inner window mullion crossbars
+          // Window frame mullions & balcony glass railing
           actx.fillStyle = st.mullion;
           actx.fillRect(x + winW * 0.5 - 1, y, 2, winH);
           ectx.fillStyle = '#000000';
           ectx.fillRect(x + winW * 0.5 - 1, y, 2, winH);
+          if (st.style === 'balcony' && !isLobby) {
+            actx.fillStyle = 'rgba(180, 210, 235, 0.35)';
+            actx.fillRect(x, y + winH * 0.62, winW, winH * 0.38);
+          }
         }
       }
 
-      // Glowing Miami / Neo-Tokyo architectural neon cornice band near top
-      ectx.fillStyle = st.accent;
-      ectx.fillRect(0, 6, W, 8);
-      actx.fillStyle = st.accent;
-      actx.fillRect(0, 6, W, 8);
+      // Ground-floor architectural stone cornice & warm retail entrance trim
+      actx.fillStyle = st.mullion;
+      actx.fillRect(0, H - 14, W, 14);
 
       const map = new THREE.CanvasTexture(ac);
       map.wrapS = map.wrapT = THREE.RepeatWrapping;
@@ -582,11 +593,11 @@
       roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
       roughnessMap.anisotropy = aniso;
 
-      return { map, emissiveMap, roughnessMap, accentHex: parseInt(st.accent.slice(1), 16) };
+      return { map, emissiveMap, roughnessMap };
     });
   }
 
-  // 1H) Photorealistic Ground / Terrain Detail Texture + Normal Map
+  // 1H) Organic Non-Grid Urban Ground Micro-Detail Texture + Normal Map (ZERO square tile grid!)
   function createPhotorealGroundSuite(isDark, themeType, aniso = 8) {
     const W = 512, H = 512;
     const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -594,57 +605,121 @@
     const img = ctx.createImageData(W, H);
     const d = img.data;
     const hData = new Float32Array(W * H);
-    const n1 = makeNoise2D(themeType === 'city' ? 2026 : 9091);
-    const rng = mulberry32(themeType === 'city' ? 3031 : 7071);
-    const isCity = themeType === 'city';
+    const n1 = makeNoise2D(2026);
+    const rng = mulberry32(3031);
 
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const u = x / W, v = y / H;
-        const f = n1.fbm(u * 8, v * 8, 4, 8, 8);
-        const micro = (rng() - 0.5) * 0.16;
-        let r, g, b, elev;
-        if (isCity) {
-          // Dark wet urban concrete / coastal plaza pavement with tile seams
-          const tileX = (x % 64 < 2) ? 0.25 : 1.0;
-          const tileY = (y % 64 < 2) ? 0.25 : 1.0;
-          const seam = Math.min(tileX, tileY);
-          const base = (isDark ? 24 : 74) + f * (isDark ? 18 : 34) + micro * 16;
-          r = base * 0.92 * seam;
-          g = base * 0.98 * seam;
-          b = base * 1.10 * seam;
-          elev = (f * 0.5 + micro * 0.5) * seam;
-        } else {
-          // Organic alpine meadow grass / moss / rocky soil patches
-          const patch = f;
-          if (isDark) {
-            r = 16 + patch * 22 + micro * 12;
-            g = 28 + patch * 34 + micro * 14;
-            b = 20 + patch * 18 + micro * 10;
-          } else {
-            r = 56 + patch * 52 + micro * 20;
-            g = 86 + patch * 62 + micro * 22;
-            b = 46 + patch * 32 + micro * 14;
-          }
-          elev = f * 0.7 + micro * 0.3;
-        }
+        const f = n1.fbm(u * 6, v * 6, 4, 6, 6);
+        const micro = (rng() - 0.5) * 0.22;
+        // Neutral organic micro-aggregate base (biome colors & large-scale anti-tiling come from World-Space Shader!)
+        const base = 152 + (f - 0.5) * 48 + micro * 34;
         const idx = (y * W + x) * 4;
-        d[idx]     = Math.max(0, Math.min(255, Math.round(r)));
-        d[idx + 1] = Math.max(0, Math.min(255, Math.round(g)));
-        d[idx + 2] = Math.max(0, Math.min(255, Math.round(b)));
+        d[idx]     = Math.max(40, Math.min(245, Math.round(base * 0.99)));
+        d[idx + 1] = Math.max(40, Math.min(245, Math.round(base * 1.00)));
+        d[idx + 2] = Math.max(40, Math.min(245, Math.round(base * 0.98)));
         d[idx + 3] = 255;
-        hData[y * W + x] = elev;
+        hData[y * W + x] = f * 0.65 + (micro + 0.5) * 0.35;
       }
     }
     ctx.putImageData(img, 0, 0);
     const map = new THREE.CanvasTexture(c);
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    map.repeat.set(isCity ? 54 : 42, isCity ? 54 : 42);
+    map.repeat.set(64, 64);
     map.anisotropy = aniso;
     map.encoding = THREE.sRGBEncoding;
 
-    const normalMap = heightToNormalTexture(hData, W, H, isCity ? 1.6 : 2.5, isCity ? 54 : 42, isCity ? 54 : 42, aniso);
+    const normalMap = heightToNormalTexture(hData, W, H, 1.9, 64, 64, aniso);
     return { map, normalMap };
+  }
+
+  // World-Space Anti-Tiling Multi-Biome City Ground Shader (Beach Sand + Central Park Grass + Port Concrete + Urban Blocks!)
+  function enhanceCityGroundMaterial(groundMat) {
+    const uniforms = {
+      uTimeOfDay: { value: 1.0 } // 0 = Night, 1 = Golden Sunset, 2 = Bright Day
+    };
+    groundMat.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, uniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vGroundWorld;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGroundWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', /* glsl */`
+          #include <common>
+          uniform float uTimeOfDay;
+          varying vec3 vGroundWorld;
+          float gHash(vec2 p) {
+            p = fract(p * vec2(127.1, 311.7));
+            p += dot(p, p + 34.5);
+            return fract(p.x * p.y);
+          }
+          float gNoise(vec2 p) {
+            vec2 i = floor(p);
+            vec2 f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(
+              mix(gHash(i), gHash(i + vec2(1.0, 0.0)), f.x),
+              mix(gHash(i + vec2(0.0, 1.0)), gHash(i + vec2(1.0, 1.0)), f.x),
+              f.y
+            );
+          }
+          float gFbm(vec2 p) {
+            float v = 0.0; float a = 0.5;
+            for (int i = 0; i < 4; i++) {
+              v += a * gNoise(p);
+              p = p * 2.07 + vec2(19.3, 7.7);
+              a *= 0.5;
+            }
+            return v;
+          }
+        `)
+        .replace('#include <map_fragment>', /* glsl */`
+          #include <map_fragment>
+          {
+            vec2 wp = vGroundWorld.xz;
+            float nMacro = gFbm(wp * 0.0028);
+            float nMid   = gFbm(wp * 0.014 + vec2(4.2, 9.1));
+            float nFine  = gNoise(wp * 0.075);
+
+            // Real geographic GTA 6 Vice City ground biomes (ZERO repeating grid!)
+            // 1) Urban weathered concrete / asphalt district base
+            vec3 urbanBase = mix(vec3(0.24, 0.25, 0.27), vec3(0.38, 0.37, 0.35), nMacro);
+            urbanBase = mix(urbanBase, vec3(0.18, 0.19, 0.21), smoothstep(0.45, 0.72, nMid));
+
+            // 2) Golden Miami Beach Sand along Ocean Drive east coast (x > 740)
+            float beachMask = smoothstep(715.0, 865.0, wp.x + (nMacro - 0.5) * 140.0) * smoothstep(-620.0, -340.0, wp.z) * smoothstep(660.0, 440.0, wp.z);
+            vec3 sandCol = mix(vec3(0.76, 0.66, 0.49), vec3(0.86, 0.77, 0.58), nMid);
+
+            // 3) Lush Tropical City Park Grass & Pathways in Central Park & Sunset Hills
+            float parkDist = length(wp - vec2(140.0, 40.0));
+            float parkMask = smoothstep(430.0, 210.0, parkDist + (nMacro - 0.5) * 150.0);
+            float hillsMask = smoothstep(320.0, 140.0, length(wp - vec2(-290.0, 290.0)) + (nMacro - 0.5) * 110.0);
+            float grassMask = clamp(max(parkMask, hillsMask) + smoothstep(0.68, 0.84, nMacro) * 0.45, 0.0, 1.0) * (1.0 - beachMask);
+            vec3 grassCol = mix(vec3(0.16, 0.30, 0.14), vec3(0.29, 0.45, 0.20), nMid);
+            // Subtle park dirt/gravel walking trails
+            float trail = smoothstep(0.47, 0.50, abs(nMid - 0.5));
+            grassCol = mix(vec3(0.48, 0.44, 0.37), grassCol, smoothstep(0.0, 0.08, abs(nMacro - 0.52)));
+
+            // 4) Industrial Port Vice concrete & oil-stained dock apron (x < -590)
+            float portMask = smoothstep(-540.0, -720.0, wp.x + (nMacro - 0.5) * 110.0);
+            vec3 portCol = mix(vec3(0.28, 0.29, 0.30), vec3(0.19, 0.20, 0.21), smoothstep(0.35, 0.72, nMid));
+
+            vec3 biome = mix(urbanBase, portCol, portMask);
+            biome = mix(biome, grassCol, grassMask);
+            biome = mix(biome, sandCol, beachMask);
+
+            // Subtle micro-variation from fine noise + sampled grain
+            biome *= (0.88 + nFine * 0.24);
+            // Night attenuation so ground looks naturally shaded at night while vibrant in Sunset & Day
+            float dayLit = mix(0.46, 1.0, clamp(uTimeOfDay, 0.0, 1.0));
+            diffuseColor.rgb = diffuseColor.rgb * biome * 1.42 * dayLit;
+          }
+        `);
+    };
+    groundMat.customProgramCacheKey = () => 'apex-city-ground-biomes-v1';
+    return uniforms;
   }
 
   // 1I) High-Resolution Cyberpunk / Vice-City LED Billboards
@@ -821,69 +896,84 @@
         drawSoftbox(20, 108, 120, 12, '#38bdf8');
         drawSoftbox(196, 106, 120, 14, '#ffffff');
         drawSoftbox(372, 108, 120, 12, '#ff8a5b');
-      } else if (mode === 'dusk') {
-        // GTA 6 Vice City Golden-Magenta Sunset Environment
+      } else if (mode === 'day') {
+        // Bright Crisp Tropical Coastal Daylight (Miami / Leonida Afternoon)
         const g = ctx.createLinearGradient(0, 0, 0, H);
-        g.addColorStop(0.0, '#131d4a');
-        g.addColorStop(0.24, '#363274');
-        g.addColorStop(0.42, '#c84b7a');
-        g.addColorStop(0.49, '#ff884b');
-        g.addColorStop(0.52, '#ffce73');
-        g.addColorStop(0.56, '#362338');
-        g.addColorStop(1.0, '#14121d');
+        g.addColorStop(0.0, '#1e5aa8');
+        g.addColorStop(0.32, '#4d96e3');
+        g.addColorStop(0.49, '#b8dcf5');
+        g.addColorStop(0.52, '#d8e9f2');
+        g.addColorStop(0.57, '#4c5766');
+        g.addColorStop(1.0, '#2a3038');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+        const sg = ctx.createRadialGradient(340, 62, 5, 340, 62, 55);
+        sg.addColorStop(0, '#ffffff');
+        sg.addColorStop(0.3, '#fff9db');
+        sg.addColorStop(1, 'rgba(255, 250, 220, 0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath(); ctx.arc(340, 62, 55, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.fillRect(20, 64, 150, 12);
+        ctx.fillRect(210, 76, 190, 14);
+      } else if (mode === 'dusk') {
+        // GTA 6 Golden-Hour Miami Sunset Environment (Warm amber-peach-blue!)
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0.0, '#1e3568');
+        g.addColorStop(0.24, '#565082');
+        g.addColorStop(0.41, '#d97862');
+        g.addColorStop(0.49, '#ffab5e');
+        g.addColorStop(0.52, '#ffe099');
+        g.addColorStop(0.56, '#473c3c');
+        g.addColorStop(1.0, '#211f24');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, W, H);
 
-        // Blazing low sunset sun
-        const sg = ctx.createRadialGradient(360, 122, 4, 360, 122, 62);
+        // Blazing low golden-hour sun
+        const sg = ctx.createRadialGradient(360, 118, 4, 360, 118, 66);
         sg.addColorStop(0, '#ffffff');
-        sg.addColorStop(0.22, '#fff0b3');
-        sg.addColorStop(0.55, 'rgba(255, 120, 65, 0.55)');
-        sg.addColorStop(1, 'rgba(255, 80, 110, 0)');
+        sg.addColorStop(0.24, '#fff2bd');
+        sg.addColorStop(0.55, 'rgba(255, 160, 82, 0.62)');
+        sg.addColorStop(1, 'rgba(255, 110, 80, 0)');
         ctx.fillStyle = sg;
-        ctx.beginPath(); ctx.arc(360, 122, 62, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(360, 118, 66, 0, Math.PI * 2); ctx.fill();
 
-        // Sunlit warm cloud bands
-        ctx.fillStyle = 'rgba(255, 200, 150, 0.42)';
+        ctx.fillStyle = 'rgba(255, 218, 170, 0.48)';
         ctx.fillRect(20, 74, 180, 10);
         ctx.fillRect(230, 86, 220, 12);
-        ctx.fillStyle = 'rgba(255, 130, 180, 0.35)';
-        ctx.fillRect(90, 96, 260, 8);
       } else {
-        // Night Metropolis / Coastal Neon Reflection Environment
+        // Realistic Metropolitan Clear Night Environment (Warm sodium/white city glow — NOT Tron!)
         const g = ctx.createLinearGradient(0, 0, 0, H);
-        g.addColorStop(0.0, '#070d1c');
-        g.addColorStop(0.28, '#101d38');
-        g.addColorStop(0.46, '#233054');
-        g.addColorStop(0.50, '#3e2d5c');
-        g.addColorStop(0.54, '#131926');
-        g.addColorStop(1.0, '#07090f');
+        g.addColorStop(0.0, '#070b14');
+        g.addColorStop(0.30, '#111b2e');
+        g.addColorStop(0.47, '#222b3d');
+        g.addColorStop(0.51, '#3b332f');
+        g.addColorStop(0.55, '#14171f');
+        g.addColorStop(1.0, '#080a0e');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, W, H);
 
-        // Moonlight glow
         const mg = ctx.createRadialGradient(370, 68, 4, 370, 68, 48);
         mg.addColorStop(0, '#ffffff');
-        mg.addColorStop(0.3, '#cfe6ff');
-        mg.addColorStop(1, 'rgba(130, 180, 255, 0)');
+        mg.addColorStop(0.3, '#dbeafe');
+        mg.addColorStop(1, 'rgba(150, 190, 240, 0)');
         ctx.fillStyle = mg;
         ctx.beginPath(); ctx.arc(370, 68, 48, 0, Math.PI * 2); ctx.fill();
 
-        // City skyline neon reflection bands along horizon (reflected vividly on car flanks!)
-        const neonCols = ['#00f5d4', '#ff4d8d', '#38bdf8', '#ffb703', '#e879f9', '#ffffff'];
+        // Natural warm window & streetlamp city horizon reflections
+        const cityCols = ['#ffd999', '#ffe8ba', '#ffffff', '#b8d8ff', '#ffbe73'];
         const rng = mulberry32(8088);
         for (let i = 0; i < 48; i++) {
-          ctx.fillStyle = neonCols[i % neonCols.length];
-          ctx.globalAlpha = 0.45 + rng() * 0.5;
+          ctx.fillStyle = cityCols[i % cityCols.length];
+          ctx.globalAlpha = 0.35 + rng() * 0.45;
           const bx = rng() * W;
           const bw = 6 + rng() * 24;
-          const bh = 6 + rng() * 22;
+          const bh = 6 + rng() * 20;
           ctx.fillRect(bx, 126 - bh, bw, bh);
         }
         ctx.globalAlpha = 1.0;
-        // Overhead highway light streaks
-        ctx.fillStyle = 'rgba(220, 242, 255, 0.72)';
-        for (let x = 24; x < W; x += 64) ctx.fillRect(x, 42, 26, 5);
+        ctx.fillStyle = 'rgba(255, 238, 204, 0.58)';
+        for (let x = 24; x < W; x += 64) ctx.fillRect(x, 42, 26, 4);
       }
 
       const equirect = new THREE.CanvasTexture(c);
@@ -904,9 +994,10 @@
   function createPhotorealSkyDome() {
     const uniforms = {
       uTime: { value: 0 },
-      uDusk: { value: 0.0 },      // 0 = Night, 1 = GTA 6 Golden-Magenta Dusk
-      uIsCity: { value: 1.0 },    // 1 = Neon horizon glow, 0 = Crisp alpine starry night
-      uSunDir: { value: new THREE.Vector3(0.55, 0.24, -0.78).normalize() }
+      uDusk: { value: 1.0 },      // 0 = Night, 1 = Golden Hour Sunset
+      uDay: { value: 0.0 },       // 1 = Bright Tropical Daylight
+      uIsCity: { value: 1.0 },
+      uSunDir: { value: new THREE.Vector3(0.62, 0.19, -0.76).normalize() }
     };
 
     const mat = new THREE.ShaderMaterial({
@@ -925,6 +1016,7 @@
       fragmentShader: /* glsl */`
         uniform float uTime;
         uniform float uDusk;
+        uniform float uDay;
         uniform float uIsCity;
         uniform vec3 uSunDir;
         varying vec3 vWorldDir;
@@ -964,48 +1056,47 @@
           float horizon = pow(1.0 - clamp(dir.y, 0.0, 1.0), 3.6);
           float lowGlow = pow(1.0 - clamp(dir.y, 0.0, 1.0), 8.5);
 
-          // ---- NIGHT PALETTE ----
-          vec3 nightZenith = mix(vec3(0.015, 0.025, 0.065), vec3(0.022, 0.032, 0.082), uIsCity);
-          vec3 nightMid    = mix(vec3(0.045, 0.075, 0.145), vec3(0.065, 0.088, 0.175), uIsCity);
-          vec3 nightHoriz  = mix(vec3(0.085, 0.135, 0.215), vec3(0.24, 0.11, 0.26), uIsCity);
-          vec3 nightCityRim = mix(vec3(0.04, 0.14, 0.20), vec3(0.05, 0.42, 0.48), uIsCity);
-
+          // ---- REALISTIC METRO NIGHT PALETTE (Natural warm city horizon, NO Tron rave) ----
+          vec3 nightZenith = vec3(0.015, 0.024, 0.055);
+          vec3 nightMid    = vec3(0.042, 0.064, 0.115);
+          vec3 nightHoriz  = vec3(0.16, 0.13, 0.14);
           vec3 nightCol = mix(nightZenith, nightMid, smoothstep(0.65, 0.08, h));
-          nightCol = mix(nightCol, nightHoriz, horizon * 0.82);
-          float cityAzimuth = 0.5 + 0.5 * sin(atan(dir.x, dir.z + 0.00001) * 3.0 + 0.8);
-          nightCol += mix(nightCityRim, vec3(0.55, 0.16, 0.36), cityAzimuth) * lowGlow * (0.28 + 0.48 * uIsCity);
+          nightCol = mix(nightCol, nightHoriz, horizon * 0.85);
+          nightCol += vec3(0.28, 0.19, 0.12) * lowGlow * 0.45;
 
-          // ---- GTA 6 VICE CITY GOLDEN-MAGENTA DUSK PALETTE ----
-          vec3 duskZenith = vec3(0.07, 0.11, 0.32);
-          vec3 duskMid    = vec3(0.46, 0.20, 0.44);
-          vec3 duskHoriz  = vec3(1.02, 0.42, 0.24);
-          vec3 duskCol = mix(duskZenith, duskMid, smoothstep(0.68, 0.14, h));
+          // ---- GTA 6 MIAMI GOLDEN-HOUR SUNSET PALETTE ----
+          vec3 duskZenith = vec3(0.11, 0.22, 0.48);
+          vec3 duskMid    = vec3(0.52, 0.36, 0.54);
+          vec3 duskHoriz  = vec3(1.12, 0.56, 0.30);
+          vec3 duskCol = mix(duskZenith, duskMid, smoothstep(0.68, 0.16, h));
           duskCol = mix(duskCol, duskHoriz, horizon);
 
+          // ---- BRIGHT TROPICAL DAYLIGHT PALETTE ----
+          vec3 dayZenith = vec3(0.12, 0.38, 0.82);
+          vec3 dayMid    = vec3(0.36, 0.65, 0.94);
+          vec3 dayHoriz  = vec3(0.76, 0.88, 0.96);
+          vec3 dayCol = mix(dayZenith, dayMid, smoothstep(0.72, 0.16, h));
+          dayCol = mix(dayCol, dayHoriz, horizon);
+
           vec3 sky = mix(nightCol, duskCol, uDusk);
+          sky = mix(sky, dayCol, uDay);
 
           // ---- SUN / MOON + ATMOSPHERIC MIE SCATTERING CORONA ----
-          vec3 celDir = normalize(mix(vec3(0.52, 0.36, -0.77), uSunDir, uDusk));
+          vec3 daySunDir = normalize(vec3(0.45, 0.62, -0.64));
+          vec3 celDir = normalize(mix(mix(vec3(0.52, 0.36, -0.77), uSunDir, uDusk), daySunDir, uDay));
           float mu = max(dot(dir, celDir), 0.0);
-          float mieHalo = pow(mu, mix(22.0, 9.0, uDusk)) * mix(0.32, 0.78, uDusk);
-          float tightCorona = pow(mu, mix(180.0, 90.0, uDusk)) * mix(0.85, 1.35, uDusk);
-          float disk = smoothstep(mix(0.9986, 0.9978, uDusk), mix(0.9994, 0.9991, uDusk), mu);
+          float sunlitAmt = clamp(uDusk + uDay, 0.0, 1.0);
+          float mieHalo = pow(mu, mix(22.0, 8.0, sunlitAmt)) * mix(0.28, 0.72, sunlitAmt);
+          float tightCorona = pow(mu, mix(180.0, 85.0, sunlitAmt)) * mix(0.80, 1.45, sunlitAmt);
+          float disk = smoothstep(mix(0.9986, 0.9978, sunlitAmt), mix(0.9994, 0.9991, sunlitAmt), mu);
 
-          vec3 moonTint = vec3(0.76, 0.87, 1.0);
-          vec3 sunTint  = vec3(1.0, 0.62, 0.28);
-          vec3 celTint = mix(moonTint, sunTint, uDusk);
-          sky += celTint * mieHalo + mix(vec3(0.92, 0.96, 1.0), vec3(1.0, 0.88, 0.62), uDusk) * tightCorona;
-          sky += mix(vec3(1.3, 1.35, 1.45), vec3(2.4, 1.9, 1.2), uDusk) * disk;
+          vec3 celTint = mix(mix(vec3(0.80, 0.88, 1.0), vec3(1.0, 0.68, 0.34), uDusk), vec3(1.0, 0.95, 0.82), uDay);
+          sky += celTint * mieHalo + mix(vec3(0.92, 0.96, 1.0), vec3(1.0, 0.92, 0.72), sunlitAmt) * tightCorona;
+          sky += mix(vec3(1.3, 1.35, 1.45), vec3(2.5, 2.1, 1.4), sunlitAmt) * disk;
 
-          // ---- CRISP TWINKLING STARFIELD + MILKY WAY BAND (NIGHT) ----
-          if (dir.y > 0.02) {
-            float nightVis = (1.0 - uDusk * 0.88) * smoothstep(0.02, 0.28, dir.y);
-            // Milky way galactic band
-            float mwBand = exp(-pow(dir.x * 0.65 + dir.z * 0.45 - dir.y * 0.4 + 0.15, 2.0) * 14.0);
-            float mwCloud = fbm(dir.xz * 5.0 + vec2(2.4, 1.1));
-            sky += vec3(0.10, 0.14, 0.24) * mwBand * mwCloud * nightVis * (1.2 - 0.5 * uIsCity);
-
-            // Multi-scale crisp stars
+          // ---- CRISP TWINKLING STARFIELD (NIGHT ONLY) ----
+          float nightVis = clamp(1.0 - uDusk - uDay, 0.0, 1.0) * smoothstep(0.02, 0.28, dir.y);
+          if (dir.y > 0.02 && nightVis > 0.02) {
             vec2 sUv = dir.xz / (dir.y + 0.32) * 125.0;
             vec2 sId = floor(sUv);
             vec2 sF = fract(sUv) - 0.5;
@@ -1015,38 +1106,31 @@
               float twinkle = 0.72 + 0.28 * sin(uTime * (2.2 + rnd * 5.0) + rnd * 90.0);
               float star = smoothstep(0.16, 0.02, dStar) * twinkle * ((rnd - 0.965) / 0.035);
               vec3 starCol = mix(vec3(0.75, 0.88, 1.0), vec3(1.0, 0.90, 0.74), fract(rnd * 31.7));
-              sky += starCol * star * 1.45 * nightVis;
+              sky += starCol * star * 1.35 * nightVis;
             }
           }
 
-          // ---- VOLUMETRIC DRIFTING MULTI-LAYER CLOUDS WITH SILVER-LINING ----
+          // ---- VOLUMETRIC DRIFTING CUMULUS CLOUDS ----
           if (dir.y > 0.015) {
             vec2 cloudUv = dir.xz / (dir.y + 0.19) * 1.15;
-            vec2 wind1 = vec2(uTime * 0.011, uTime * 0.004);
-            vec2 wind2 = vec2(-uTime * 0.006, uTime * 0.009);
+            vec2 wind1 = vec2(uTime * 0.010, uTime * 0.004);
+            vec2 wind2 = vec2(-uTime * 0.005, uTime * 0.008);
             float nA = fbm(cloudUv + wind1);
             float nB = fbm(cloudUv * 2.1 + wind2 + vec2(nA * 0.65));
-            float density = smoothstep(0.46, 0.80, nA * 0.65 + nB * 0.35);
+            float density = smoothstep(0.48, 0.80, nA * 0.65 + nB * 0.35);
             float horizonFade = smoothstep(0.015, 0.22, dir.y);
-            float cAlpha = density * horizonFade * 0.78;
+            float cAlpha = density * horizonFade * 0.82;
 
-            // Directional lighting across clouds (sunlit fiery undersides at dusk, moon silver-lining at night!)
-            float cloudLit = pow(mu, 4.0) * 0.85 + 0.15;
-            vec3 cDarkNight = mix(vec3(0.04, 0.06, 0.12), vec3(0.10, 0.07, 0.16), uIsCity);
-            vec3 cLitNight  = mix(vec3(0.28, 0.38, 0.56), vec3(0.32, 0.38, 0.58), uIsCity);
-            vec3 cDarkDusk  = vec3(0.22, 0.14, 0.30);
-            vec3 cLitDusk   = vec3(1.35, 0.64, 0.34);
-
-            vec3 cBase = mix(cDarkNight, cDarkDusk, uDusk);
-            vec3 cRim  = mix(cLitNight, cLitDusk, uDusk);
+            float cloudLit = pow(mu, 3.5) * 0.82 + 0.18;
+            vec3 cBase = mix(mix(vec3(0.05, 0.06, 0.10), vec3(0.32, 0.24, 0.34), uDusk), vec3(0.68, 0.76, 0.86), uDay);
+            vec3 cRim  = mix(mix(vec3(0.26, 0.32, 0.44), vec3(1.38, 0.78, 0.46), uDusk), vec3(1.12, 1.12, 1.10), uDay);
             float edgeGlow = smoothstep(0.85, 0.35, density) * cloudLit;
-            vec3 cloudCol = mix(cBase, cRim, clamp(edgeGlow + (1.0 - nB) * 0.35, 0.0, 1.0));
+            vec3 cloudCol = mix(cBase, cRim, clamp(edgeGlow + (1.0 - nB) * 0.38, 0.0, 1.0));
             sky = mix(sky, cloudCol, cAlpha);
           }
 
-          // Ground hemisphere bounce so lower horizon never looks cut off
           if (dir.y < 0.0) {
-            vec3 groundBounce = mix(vec3(0.03, 0.045, 0.08), vec3(0.16, 0.10, 0.16), uDusk);
+            vec3 groundBounce = mix(mix(vec3(0.04, 0.05, 0.07), vec3(0.28, 0.22, 0.22), uDusk), vec3(0.45, 0.56, 0.68), uDay);
             sky = mix(sky, groundBounce, smoothstep(0.0, -0.18, dir.y));
           }
 
@@ -1055,7 +1139,7 @@
       `
     });
 
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(2800, 40, 24), mat);
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(4200, 40, 24), mat);
     mesh.frustumCulled = false;
     return { mesh, uniforms };
   }
@@ -1066,11 +1150,12 @@
   function createPhotorealWaterMaterial() {
     const uniforms = {
       uTime: { value: 0 },
-      uDusk: { value: 0.0 },
+      uDusk: { value: 1.0 },
+      uDay: { value: 0.0 },
       uIsCity: { value: 1.0 },
-      uSunDir: { value: new THREE.Vector3(0.55, 0.24, -0.78).normalize() },
-      uFogColor: { value: new THREE.Color(0x0d1526) },
-      uFogDensity: { value: 0.00024 }
+      uSunDir: { value: new THREE.Vector3(0.62, 0.19, -0.76).normalize() },
+      uFogColor: { value: new THREE.Color(0x6b4f5a) },
+      uFogDensity: { value: 0.00022 }
     };
 
     const mat = new THREE.ShaderMaterial({
@@ -1090,6 +1175,7 @@
       fragmentShader: /* glsl */`
         uniform float uTime;
         uniform float uDusk;
+        uniform float uDay;
         uniform float uIsCity;
         uniform vec3 uSunDir;
         uniform vec3 uFogColor;
@@ -1117,28 +1203,18 @@
           float NdotV = max(dot(N, V), 0.0);
           float fresnel = 0.04 + 0.96 * pow(1.0 - NdotV, 4.2);
 
-          vec3 deepCol = mix(vec3(0.015, 0.045, 0.095), vec3(0.03, 0.075, 0.14), uDusk);
-          vec3 skyReflNight = mix(vec3(0.07, 0.14, 0.26), vec3(0.14, 0.16, 0.30), uIsCity);
-          vec3 skyReflDusk  = vec3(0.75, 0.34, 0.38);
-          vec3 reflCol = mix(skyReflNight, skyReflDusk, uDusk);
-
-          // Shimmering neon skyline reflections across city bay water!
-          if (uIsCity > 0.5) {
-            float shimmer1 = pow(max(0.0, sin(p.x * 0.035 + N.x * 16.0)), 6.0);
-            float shimmer2 = pow(max(0.0, cos(p.z * 0.042 + N.z * 16.0)), 6.0);
-            reflCol += vec3(0.0, 0.82, 0.78) * shimmer1 * 0.32 * (1.0 - uDusk * 0.4);
-            reflCol += vec3(0.95, 0.24, 0.55) * shimmer2 * 0.28 * (1.0 - uDusk * 0.35);
-          }
-
+          vec3 deepCol = mix(mix(vec3(0.02, 0.05, 0.09), vec3(0.04, 0.15, 0.22), uDusk), vec3(0.04, 0.30, 0.44), uDay);
+          vec3 reflCol = mix(mix(vec3(0.09, 0.13, 0.20), vec3(0.86, 0.48, 0.36), uDusk), vec3(0.48, 0.74, 0.96), uDay);
           vec3 col = mix(deepCol, reflCol, fresnel);
 
-          // Specular moon/sun glitter path on ripples
-          vec3 L = normalize(mix(vec3(0.52, 0.36, -0.77), uSunDir, uDusk));
+          // Realistic golden-hour / sunlight / moonlight glitter path on ocean waves (NO fake neon!)
+          vec3 daySunDir = normalize(vec3(0.45, 0.62, -0.64));
+          vec3 L = normalize(mix(mix(vec3(0.52, 0.36, -0.77), uSunDir, uDusk), daySunDir, uDay));
           vec3 H = normalize(L + V);
-          float spec = pow(max(dot(N, H), 0.0), 180.0);
-          float broadSpec = pow(max(dot(N, H), 0.0), 28.0);
-          vec3 specTint = mix(vec3(0.78, 0.90, 1.0), vec3(1.0, 0.74, 0.38), uDusk);
-          col += specTint * (spec * 2.2 + broadSpec * 0.38);
+          float spec = pow(max(dot(N, H), 0.0), 160.0);
+          float broadSpec = pow(max(dot(N, H), 0.0), 24.0);
+          vec3 specTint = mix(mix(vec3(0.80, 0.88, 1.0), vec3(1.0, 0.78, 0.46), uDusk), vec3(1.0, 0.98, 0.90), uDay);
+          col += specTint * (spec * 2.4 + broadSpec * 0.42);
 
           // Exponential squared fog matching Three.js FogExp2
           float dist = length(cameraPosition - vWorldPos);
@@ -1158,7 +1234,8 @@
   function enhanceWetRoadMaterial(roadMat) {
     const uniforms = {
       uTime: { value: 0 },
-      uDusk: { value: 0.0 },
+      uDusk: { value: 1.0 },
+      uDay: { value: 0.0 },
       uIsCity: { value: 1.0 },
       uCarPos: { value: new THREE.Vector3(0, 0, 0) },
       uCarFwd: { value: new THREE.Vector3(0, 0, 1) },
@@ -1178,6 +1255,7 @@
           #include <common>
           uniform float uTime;
           uniform float uDusk;
+          uniform float uDay;
           uniform float uIsCity;
           uniform vec3 uCarPos;
           uniform vec3 uCarFwd;
@@ -1185,42 +1263,57 @@
           uniform vec3 uBoostColor;
           uniform float uBoostIntensity;
           varying vec3 vApexRoadWorld;
+          float rHash(vec2 p) {
+            p = fract(p * vec2(127.1, 311.7));
+            p += dot(p, p + 34.5);
+            return fract(p.x * p.y);
+          }
+          float rNoise(vec2 p) {
+            vec2 i = floor(p); vec2 f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(rHash(i), rHash(i + vec2(1.0, 0.0)), f.x), mix(rHash(i + vec2(0.0, 1.0)), rHash(i + vec2(1.0, 1.0)), f.x), f.y);
+          }
+        `)
+        .replace('#include <map_fragment>', /* glsl */`
+          #include <map_fragment>
+          {
+            // World-space anti-tiling asphalt variation (tar repairs, sun-bleached patches, damp dark oil streaks!)
+            float wMac = rNoise(vApexRoadWorld.xz * 0.018);
+            float wMid = rNoise(vApexRoadWorld.xz * 0.065 + vec2(7.3, 3.1));
+            float patchTone = 0.78 + wMac * 0.34 + (wMid - 0.5) * 0.16;
+            // Occasional dark fresh-asphalt repair patches so no two road segments repeat!
+            float repairPatch = smoothstep(0.74, 0.80, rNoise(vApexRoadWorld.xz * 0.032 + vec2(14.0, 22.0)));
+            diffuseColor.rgb *= mix(patchTone, 0.62, repairPatch * 0.55);
+          }
         `)
         .replace('#include <tonemapping_fragment>', /* glsl */`
           {
-            // Wetness inversely proportional to sampled roughnessFactor (puddles have roughness ~0.05!)
-            float wetness = clamp((0.52 - roughnessFactor) * 2.4, 0.0, 1.0);
+            // World-space non-repeating organic rain puddle mask combined with base micro-roughness!
+            float worldPuddle = smoothstep(0.56, 0.78, rNoise(vApexRoadWorld.xz * 0.025) * 0.65 + rNoise(vApexRoadWorld.xz * 0.09) * 0.35);
+            float wetness = clamp((0.55 - roughnessFactor) * 1.4 * worldPuddle + worldPuddle * 0.55, 0.0, 1.0);
             vec3 viewDirW = normalize(cameraPosition - vApexRoadWorld);
-            float grazing = pow(1.0 - clamp(viewDirW.y, 0.0, 1.0), 3.4);
+            float grazing = pow(1.0 - clamp(viewDirW.y, 0.0, 1.0), 3.2);
 
-            // Real-time sky + neon horizon reflections dancing inside wet asphalt puddles (true linear HDR space!)
-            vec3 nightRefl = mix(vec3(0.06, 0.13, 0.26), vec3(0.08, 0.20, 0.34), uIsCity);
-            vec3 duskRefl  = vec3(0.88, 0.36, 0.28);
-            vec3 envRefl   = mix(nightRefl, duskRefl, uDusk);
+            // Natural sky, sunset & warm streetlamp reflections in damp puddles (NO fake cyan/pink Tron stripes!)
+            vec3 envRefl = mix(mix(vec3(0.10, 0.13, 0.20), vec3(0.95, 0.54, 0.34), uDusk), vec3(0.52, 0.72, 0.92), uDay);
+            gl_FragColor.rgb += envRefl * wetness * (0.14 + 0.86 * grazing) * mix(0.45, 0.35, uDay);
 
-            if (uIsCity > 0.5) {
-              float streakA = pow(0.5 + 0.5 * sin(vApexRoadWorld.x * 0.085 + vApexRoadWorld.z * 0.055), 5.0);
-              float streakB = pow(0.5 + 0.5 * cos(vApexRoadWorld.z * 0.092 - vApexRoadWorld.x * 0.048), 5.0);
-              envRefl += vec3(0.0, 0.85, 0.80) * streakA * 0.62 * (1.0 - uDusk * 0.45);
-              envRefl += vec3(1.05, 0.20, 0.58) * streakB * 0.56 * (1.0 - uDusk * 0.40);
-            }
-            gl_FragColor.rgb += envRefl * wetness * (0.18 + 0.82 * grazing) * 0.55;
-
-            // Dynamic wet-asphalt reflection bounce from the player car's headlights, taillights & nitro!
+            // Dynamic wet-asphalt reflection bounce from player car headlights, taillights & boost
             vec3 toFrag = vApexRoadWorld - uCarPos;
             float distSq = dot(toFrag, toFrag);
             if (distSq < 1800.0) {
               float fwdDot = dot(toFrag, uCarFwd);
               float sideDist = length(toFrag - uCarFwd * fwdDot);
+              float nightBoost = mix(1.0, 0.25, uDay);
               if (fwdDot > 1.5 && fwdDot < 44.0) {
                 float beamFalloff = exp(-fwdDot * 0.072) * exp(-sideDist * sideDist / (4.0 + fwdDot * 0.85));
-                gl_FragColor.rgb += vec3(1.05, 1.08, 1.15) * beamFalloff * (0.28 + wetness * 0.72);
+                gl_FragColor.rgb += vec3(1.0, 0.98, 0.94) * beamFalloff * (0.20 + wetness * 0.55) * nightBoost;
               }
               if (fwdDot < 2.2 && fwdDot > -18.0) {
                 float rearFalloff = exp(-max(0.0, -fwdDot) * 0.24) * exp(-sideDist * sideDist * 0.14);
-                gl_FragColor.rgb += vec3(1.25, 0.08, 0.12) * rearFalloff * (0.24 + uBrakeIntensity * 0.65) * (0.35 + wetness * 1.25);
+                gl_FragColor.rgb += vec3(1.15, 0.08, 0.10) * rearFalloff * (0.20 + uBrakeIntensity * 0.55) * (0.30 + wetness * 1.05) * nightBoost;
                 if (uBoostIntensity > 0.05) {
-                  gl_FragColor.rgb += uBoostColor * rearFalloff * uBoostIntensity * (0.50 + wetness * 1.35);
+                  gl_FragColor.rgb += uBoostColor * rearFalloff * uBoostIntensity * (0.40 + wetness * 1.15);
                 }
               }
             }
@@ -1228,7 +1321,7 @@
           #include <tonemapping_fragment>
         `);
     };
-    roadMat.customProgramCacheKey = () => 'apex-wet-road-v2';
+    roadMat.customProgramCacheKey = () => 'apex-wet-road-v3';
     return uniforms;
   }
 
@@ -1581,6 +1674,7 @@
     createPhotorealSkyDome,
     createPhotorealWaterMaterial,
     enhanceWetRoadMaterial,
+    enhanceCityGroundMaterial,
     ApexPostFX
   };
 })();
