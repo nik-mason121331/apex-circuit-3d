@@ -18,8 +18,9 @@
 
   <div id="canvas-container"></div>
 
-  <!-- Global Utility Controls (Sound & Theme) -->
+  <!-- Global Utility Controls (Sound, Theme & Graphics Quality) -->
   <div id="global-utils">
+    <button id="btn-gfx-toggle" class="pill-btn icon-btn" title="그래픽 품질 전환">GFX ULTRA</button>
     <button id="btn-sound-toggle" class="pill-btn icon-btn" title="사운드 토글">SFX ON</button>
     <button id="btn-theme-toggle" class="pill-btn icon-btn" title="테마 전환">NIGHT</button>
   </div>
@@ -209,6 +210,8 @@
         <button id="btn-car-shop" class="btn-arcade secondary">상점 / 선물</button>
         <button id="btn-car-gacha" class="btn-arcade gacha">뽑기 (300P)</button>
         <button id="btn-car-gacha10" class="btn-arcade gacha10">10연 해금 (500P)</button>
+        <button id="btn-car-gacha50" class="btn-arcade gacha50">50연 잠김</button>
+        <button id="btn-car-gacha100" class="btn-arcade gacha100">100연 잠김</button>
         <button id="btn-car-launch" class="btn-arcade start">레이스 시작</button>
       </div>
     </div>
@@ -714,6 +717,9 @@
 
   <div id="toast">알림</div>
 
+  <script src="shaders-fx.js"></script>
+  <script src="cars-hd.js"></script>
+  <script src="world-hd.js"></script>
   <script src="game.js"></script>
 </body>
 

@@ -118,147 +118,72 @@
       scene.background = new THREE.Color(0x0D1322);
       scene.fog = new THREE.FogExp2(0x111726, 0.00010);
 
-      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, isMobileDevice ? 2900 : 4200);
-      const renderer = new THREE.WebGLRenderer({ antialias: !isMobileDevice, powerPreference: 'default' });
+      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, isMobileDevice ? 3000 : 4500);
+      const renderer = new THREE.WebGLRenderer({ antialias: !isMobileDevice, powerPreference: 'high-performance' });
       renderer.setSize(window.innerWidth, window.innerHeight);
-      // Mobile: 1.0 DPR + no MSAA + no shadow pass for locked 60fps; Desktop: capped at 1.35 DPR
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      renderer.outputEncoding = THREE.sRGBEncoding;
       let mobileDpr = 1.0;
-      renderer.setPixelRatio(isMobileDevice ? mobileDpr : Math.min(window.devicePixelRatio, 1.35));
-      renderer.shadowMap.enabled = !isMobileDevice;
-      renderer.shadowMap.type = THREE.PCFShadowMap;
+      let gfxQuality = localStorage.getItem('apex_gfx_quality') || (isMobileDevice ? 'high' : 'ultra');
+      if (!['ultra', 'high', 'fast'].includes(gfxQuality)) gfxQuality = isMobileDevice ? 'high' : 'ultra';
+      renderer.setPixelRatio(isMobileDevice ? mobileDpr : Math.min(window.devicePixelRatio, gfxQuality === 'ultra' ? 1.85 : 1.35));
+      renderer.shadowMap.enabled = !isMobileDevice && gfxQuality !== 'fast';
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.shadowMap.autoUpdate = false;
-      renderer.shadowMap.needsUpdate = !isMobileDevice;
+      renderer.shadowMap.needsUpdate = renderer.shadowMap.enabled;
       container.appendChild(renderer.domElement);
 
-      const hemiLight = new THREE.HemisphereLight(0x88A8E8, 0x1A2228, isMobileDevice ? 0.62 : 0.52);
+      const postFX = new window.ApexFX.ApexPostFX(renderer, window.innerWidth, window.innerHeight);
+
+      const hemiLight = new THREE.HemisphereLight(0x8BB4F8, 0x161D2A, isMobileDevice ? 0.66 : 0.58);
       scene.add(hemiLight);
 
-      const dirLight = new THREE.DirectionalLight(0xB4CCFF, isMobileDevice ? 0.72 : 0.62);
-      dirLight.position.set(320, 520, 260);
-      dirLight.castShadow = !isMobileDevice;
-      dirLight.shadow.mapSize.set(1024, 1024);
-      dirLight.shadow.camera.near = 50;
-      dirLight.shadow.camera.far = 1800;
-      const dCam = 720;
+      const dirLight = new THREE.DirectionalLight(0xC2D8FF, isMobileDevice ? 0.85 : 0.92);
+      dirLight.position.set(140, 220, 120);
+      dirLight.castShadow = !isMobileDevice && gfxQuality !== 'fast';
+      const shadowRes = isMobileDevice ? 1024 : 2048;
+      dirLight.shadow.mapSize.set(shadowRes, shadowRes);
+      dirLight.shadow.camera.near = 20;
+      dirLight.shadow.camera.far = 680;
+      const dCam = 98;
       dirLight.shadow.camera.left = -dCam;
       dirLight.shadow.camera.right = dCam;
       dirLight.shadow.camera.top = dCam;
       dirLight.shadow.camera.bottom = -dCam;
-      dirLight.shadow.bias = -0.0005;
+      dirLight.shadow.bias = -0.00035;
+      dirLight.shadow.normalBias = 0.04;
       scene.add(dirLight);
+      scene.add(dirLight.target);
 
-      // Starry Night Sky Dome with Glowing Moon (or Dusk/Morning when Light UI toggled)
-      function createSkyTexture(isDark) {
-        const c = document.createElement('canvas');
-        c.width = 1024; c.height = 512;
-        const ctx = c.getContext('2d');
-        const grad = ctx.createLinearGradient(0, 0, 0, 512);
-        if (isDark) {
-          grad.addColorStop(0.0, '#070B16');
-          grad.addColorStop(0.42, '#101930');
-          grad.addColorStop(0.68, '#1B2742');
-          grad.addColorStop(1.0, '#121826');
-        } else {
-          grad.addColorStop(0.0, '#2B4C8C');
-          grad.addColorStop(0.42, '#5F7BB5');
-          grad.addColorStop(0.66, '#D9A7A0');
-          grad.addColorStop(1.0, '#E8D5C4');
-        }
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, 1024, 512);
-
-        // Stars
-        const starCount = isDark ? 520 : 120;
-        for (let i = 0; i < starCount; i++) {
-          const x = Math.random() * 1024;
-          const y = Math.random() * 280;
-          const r = Math.random() * 1.5 + 0.4;
-          const a = Math.random() * 0.75 + 0.25;
-          ctx.fillStyle = `rgba(255, 252, 235, ${a})`;
-          ctx.beginPath();
-          ctx.arc(x, y, r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // Glowing Moon
-        const mx = 740, my = 128;
-        const moonGlow = ctx.createRadialGradient(mx, my, 10, mx, my, 88);
-        moonGlow.addColorStop(0, 'rgba(255, 250, 224, 0.95)');
-        moonGlow.addColorStop(0.24, 'rgba(225, 238, 255, 0.55)');
-        moonGlow.addColorStop(1, 'rgba(180, 210, 255, 0)');
-        ctx.fillStyle = moonGlow;
-        ctx.beginPath();
-        ctx.arc(mx, my, 88, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#FFFBE6';
-        ctx.beginPath();
-        ctx.arc(mx, my, 22, 0, Math.PI * 2);
-        ctx.fill();
-
-        return new THREE.CanvasTexture(c);
+      const _sunOffsetNight = new THREE.Vector3(145, 225, -185);
+      const _sunOffsetDusk = new THREE.Vector3(210, 96, -245);
+      function updateShadowFollow(tx, ty, tz) {
+        if (!dirLight.castShadow) return;
+        // Snap target to shadow texel grid so shadows stay razor-sharp with zero swimming!
+        const texel = (dCam * 2) / shadowRes;
+        const sx = Math.round(tx / texel) * texel;
+        const sz = Math.round(tz / texel) * texel;
+        const off = state.dark ? _sunOffsetNight : _sunOffsetDusk;
+        dirLight.target.position.set(sx, ty, sz);
+        dirLight.position.set(sx + off.x, ty + off.y, sz + off.z);
+        dirLight.target.updateMatrixWorld();
       }
 
-      const skyMat = new THREE.MeshBasicMaterial({
-        map: createSkyTexture(true),
-        side: THREE.BackSide,
-        fog: false
-      });
-      const skyDome = new THREE.Mesh(new THREE.SphereGeometry(2400, 32, 20), skyMat);
-      skyDome.matrixAutoUpdate = false;
-      skyDome.updateMatrix();
+      // GLSL Atmospheric Scattering + Volumetric Drifting Clouds + Milky Way Sky Dome
+      const skyObj = window.ApexFX.createPhotorealSkyDome();
+      const skyDome = skyObj.mesh;
       scene.add(skyDome);
 
-      // Night Ground Texture (Urban Dark Concrete/Turf vs Rural Dark Meadow)
-      function createGroundTexture(isDark, themeType) {
-        const c = document.createElement('canvas');
-        c.width = 512; c.height = 512;
-        const ctx = c.getContext('2d');
-        const isCity = themeType === 'city';
-
-        if (isDark) {
-          ctx.fillStyle = isCity ? '#1A1E26' : '#19261E';
-        } else {
-          ctx.fillStyle = isCity ? '#4B525E' : '#4E7A48';
-        }
-        ctx.fillRect(0, 0, 512, 512);
-
-        for (let i = 0; i < 200; i++) {
-          const x = Math.random() * 512;
-          const y = Math.random() * 512;
-          const r = 12 + Math.random() * 36;
-          ctx.fillStyle = isCity
-            ? (Math.random() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.12)')
-            : (Math.random() > 0.5 ? 'rgba(46, 86, 56, 0.25)' : 'rgba(12, 24, 16, 0.24)');
-          ctx.beginPath();
-          ctx.arc(x, y, r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        for (let i = 0; i < 5500; i++) {
-          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.12)';
-          ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 3);
-        }
-
-        // Subtle grid
-        ctx.strokeStyle = isCity ? 'rgba(100, 180, 255, 0.05)' : 'rgba(255, 255, 255, 0.04)';
-        ctx.lineWidth = 1.5;
-        for (let x = 0; x <= 512; x += 64) {
-          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(0, x); ctx.lineTo(512, x); ctx.stroke();
-        }
-
-        const tex = new THREE.CanvasTexture(c);
-        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.set(48, 48);
-        tex.anisotropy = isMobileDevice ? 1 : 4;
-        return tex;
-      }
-
+      // Photorealistic Ground Texture + Normal Map Suite
+      const initGroundSuite = window.ApexFX.createPhotorealGroundSuite(true, 'city', isMobileDevice ? 2 : 8);
       const groundMat = new THREE.MeshStandardMaterial({
-        map: createGroundTexture(true, 'city'),
-        roughness: 0.94,
-        metalness: 0.04
+        map: initGroundSuite.map,
+        normalMap: initGroundSuite.normalMap,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        roughness: 0.78,
+        metalness: 0.08,
+        envMapIntensity: 0.8
       });
       const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(4200, 4200), groundMat);
       groundMesh.rotation.x = -Math.PI / 2;
@@ -267,6 +192,25 @@
       groundMesh.matrixAutoUpdate = false;
       groundMesh.updateMatrix();
       scene.add(groundMesh);
+
+      function applyGraphicsQuality(q, silent = false) {
+        gfxQuality = q;
+        try { localStorage.setItem('apex_gfx_quality', q); } catch (e) {}
+        const dprCap = q === 'ultra' ? (isMobileDevice ? 1.15 : 1.85) : (q === 'high' ? (isMobileDevice ? 1.0 : 1.35) : (isMobileDevice ? 0.85 : 1.0));
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
+        const useShadows = q !== 'fast' && (!isMobileDevice || q === 'ultra');
+        renderer.shadowMap.enabled = useShadows;
+        dirLight.castShadow = useShadows;
+        renderer.shadowMap.needsUpdate = useShadows;
+        postFX.enabled = postFX.supported && (q === 'ultra' || (!isMobileDevice && q === 'high'));
+        postFX.bloomStrength = q === 'ultra' ? 0.64 : 0.45;
+        renderer.toneMapping = postFX.enabled ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+        renderer.outputEncoding = postFX.enabled ? THREE.LinearEncoding : THREE.sRGBEncoding;
+        postFX.setSize(window.innerWidth, window.innerHeight);
+        const btn = document.getElementById('btn-gfx-toggle');
+        if (btn) btn.textContent = `GFX ${q.toUpperCase()}`;
+        if (!silent) showToast(`그래픽 품질: ${q.toUpperCase()}`);
+      }
 
       // Groups
       const sceneryGroup = new THREE.Group();
@@ -277,33 +221,8 @@
       scene.add(sceneryGroup, trackGroup, padGroup, decoGroup, skidGroup);
 
       /* =========================================================
-         3. PROCEDURAL CANVAS TEXTURES
+         3. PROCEDURAL CANVAS TEXTURES (CHECKER + BOOST/JUMP PADS)
          ========================================================= */
-      function createAsphaltTexture() {
-        const c = document.createElement('canvas');
-        c.width = 512; c.height = 512;
-        const ctx = c.getContext('2d');
-        ctx.fillStyle = '#2A2E37';
-        ctx.fillRect(0, 0, 512, 512);
-        for (let i = 0; i < 14000; i++) {
-          const v = 34 + Math.floor(Math.random() * 28);
-          ctx.fillStyle = `rgb(${v},${v},${v + 5})`;
-          ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
-        }
-        ctx.fillStyle = '#E8EEF5';
-        ctx.fillRect(18, 0, 14, 512);
-        ctx.fillRect(480, 0, 14, 512);
-        ctx.fillStyle = '#FFD166';
-        for (let y = 16; y < 512; y += 64) {
-          ctx.fillRect(250, y, 12, 36);
-        }
-        const tex = new THREE.CanvasTexture(c);
-        tex.wrapS = THREE.ClampToEdgeWrapping;
-        tex.wrapT = THREE.RepeatWrapping;
-        tex.anisotropy = isMobileDevice ? 2 : 8;
-        return tex;
-      }
-
       function createCheckerTexture() {
         const c = document.createElement('canvas');
         c.width = 256; c.height = 64;
@@ -317,6 +236,7 @@
         }
         const tex = new THREE.CanvasTexture(c);
         tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.encoding = THREE.sRGBEncoding;
         return tex;
       }
 
@@ -343,61 +263,10 @@
         ctx.strokeRect(8, 8, 240, 496);
         const tex = new THREE.CanvasTexture(c);
         tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.encoding = THREE.sRGBEncoding;
         return tex;
       }
 
-      const buildingTexturesNight = [];
-      function createBuildingTexture(seed) {
-        const c = document.createElement('canvas');
-        c.width = 256; c.height = 512;
-        const ctx = c.getContext('2d');
-        const palettes = ['#1C202B', '#181D27', '#222634', '#161A24', '#242838'];
-        ctx.fillStyle = palettes[seed % 5];
-        ctx.fillRect(0, 0, 256, 512);
-        const cols = 4 + (seed % 3);
-        const rows = 10 + (seed % 6);
-        const padX = 14, padY = 12;
-        const w = (256 - padX * (cols + 1)) / cols;
-        const h = (512 - padY * (rows + 1)) / rows;
-        for (let r = 0; r < rows; r++) {
-          for (let col = 0; col < cols; col++) {
-            const lit = ((r * 13 + col * 7 + seed * 11) % 4) !== 0;
-            if (lit) {
-              ctx.fillStyle = (r + col + seed) % 3 === 0 ? '#FFE8A3' : '#7CEEFF';
-            } else {
-              ctx.fillStyle = '#0F131B';
-            }
-            ctx.fillRect(padX + col * (w + padX), padY + r * (h + padY), w, h);
-          }
-        }
-        const tex = new THREE.CanvasTexture(c);
-        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-        return tex;
-      }
-      for (let i = 0; i < 5; i++) buildingTexturesNight.push(createBuildingTexture(i));
-
-      function createBillboardTexture(idx) {
-        const c = document.createElement('canvas');
-        c.width = 512; c.height = 256;
-        const ctx = c.getContext('2d');
-        const bg = ['#FF2E63', '#00B4D8', '#7B2CBF', '#FF9F1C'][idx % 4];
-        const texts = ['NIGHT APEX', 'CYBER DRIFT', 'NEON TURBO', 'MIDNIGHT RUN'];
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, 512, 256);
-        ctx.fillStyle = 'rgba(255,255,255,0.16)';
-        ctx.beginPath();
-        ctx.arc(430, 50, 120, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = '900 56px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(texts[idx % 4], 256, 128);
-        return new THREE.CanvasTexture(c);
-      }
-      const billboardTextures = [0, 1, 2, 3].map(createBillboardTexture);
-
-      const asphaltTex = createAsphaltTexture();
       const checkerTex = createCheckerTexture();
       const jumpPadTex = createPadTexture('jump');
       const boostPadTex = createPadTexture('boost');
@@ -407,34 +276,19 @@
          ========================================================= */
       const APEX_CAR_SCALE = 1.46;
 
-      // Lightweight PMREM Environment Map so clearcoat/chrome/gold gleams at night
-      (function buildNightEnvMap() {
-        if (!THREE.PMREMGenerator) return;
-        try {
-          const pmrem = new THREE.PMREMGenerator(renderer);
-          const envScene = new THREE.Scene();
-          envScene.background = new THREE.Color(0x162038);
-          const strips = [
-            { p: [0, 7.5, 0], r: [Math.PI / 2, 0, 0], s: [16, 2.5], c: 0xd8ecff },
-            { p: [-7, 4.8, 4], look: true, s: [12, 1.8], c: 0x7ceeff },
-            { p: [7, 4.8, -4], look: true, s: [12, 1.8], c: 0xffc899 },
-            { p: [0, 2.5, -8], look: true, s: [14, 1.2], c: 0xffffff }
-          ];
-          strips.forEach(st => {
-            const m = new THREE.Mesh(
-              new THREE.PlaneGeometry(st.s[0], st.s[1]),
-              new THREE.MeshBasicMaterial({ color: st.c })
-            );
-            m.position.set(...st.p);
-            if (st.look) m.lookAt(0, 0, 0);
-            else m.rotation.set(...st.r);
-            envScene.add(m);
-          });
-          const rt = pmrem.fromScene(envScene, 0.04);
-          scene.environment = rt.texture;
-          pmrem.dispose();
-        } catch (e) { /* safe fallback if PMREM unavailable */ }
-      })();
+      // Multi-Mode HDR PMREM Environment Maps (Night Metropolis, Golden-Hour Dusk, Studio Garage)
+      const envMaps = {
+        nightCity: window.ApexFX.buildPhotorealEnvMap(renderer, 'nightCity'),
+        dusk: window.ApexFX.buildPhotorealEnvMap(renderer, 'dusk'),
+        garage: window.ApexFX.buildPhotorealEnvMap(renderer, 'garage')
+      };
+      function syncEnvMap() {
+        const chosen = (gameScreen === 'car')
+          ? envMaps.garage
+          : (state.dark ? envMaps.nightCity : envMaps.dusk);
+        if (chosen && chosen.texture) scene.environment = chosen.texture;
+      }
+      if (envMaps.nightCity && envMaps.nightCity.texture) scene.environment = envMaps.nightCity.texture;
 
       const TIER_INFO = {
         1: { key: 'common', label: 'COMMON', color: '#CBD5E1', weight: 50 },
@@ -765,35 +619,53 @@
         }
       }
 
-      // Shared PBR Materials (r128 safe: crisp transparent glass without slow transmission pass)
-      function makePaint(color, metalness = 0.65, roughness = 0.16, clearcoat = 1.0) {
+      // Photorealistic Procedural Normal/Roughness PBR Suites for Cars & World
+      const APEX_PBR = {
+        flakeNormal: window.ApexFX.createMetallicFlakeNormalMap(),
+        carbon: window.ApexFX.createCarbonPBR(),
+        alcantara: window.ApexFX.createAlcantaraPBR(),
+        tire: window.ApexFX.createTirePBR(),
+        rotor: window.ApexFX.createRotorPBR(),
+        contactShadow: window.ApexFX.createContactShadowTexture(),
+        lightHalo: window.ApexFX.createLightHaloTexture()
+      };
+
+      // Shared PBR Materials (Enhanced with Tangent-Space Normal Maps + Metallic Clearcoat Flake!)
+      function makePaint(color, metalness = 0.72, roughness = 0.14, clearcoat = 1.0) {
         return new THREE.MeshPhysicalMaterial({
-          color, metalness, roughness, clearcoat, clearcoatRoughness: 0.08, envMapIntensity: 1.35
+          color,
+          metalness,
+          roughness,
+          clearcoat,
+          clearcoatRoughness: 0.05,
+          normalMap: APEX_PBR.flakeNormal,
+          normalScale: new THREE.Vector2(0.055, 0.055),
+          envMapIntensity: 1.7
         });
       }
 
       const MAT = {
-        carbon: new THREE.MeshPhysicalMaterial({ map: APEX_TEX.carbon, bumpMap: APEX_TEX.carbon, bumpScale: 0.016, roughness: 0.28, metalness: 0.30, clearcoat: 0.85, clearcoatRoughness: 0.14 }),
-        matteBlack: new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.78, metalness: 0.22 }),
-        gunmetal: new THREE.MeshStandardMaterial({ color: 0x3b414d, map: APEX_TEX.brushed, roughness: 0.30, metalness: 0.88 }),
-        techArmor: new THREE.MeshStandardMaterial({ color: 0x454b56, map: APEX_TEX.techDecal, bumpMap: APEX_TEX.techDecal, bumpScale: 0.015, roughness: 0.42, metalness: 0.72 }),
-        chrome: new THREE.MeshStandardMaterial({ color: 0xf4f7fc, roughness: 0.08, metalness: 1.0 }),
-        gold: new THREE.MeshStandardMaterial({ color: 0xd9a848, roughness: 0.20, metalness: 0.92 }),
-        roseGold: new THREE.MeshStandardMaterial({ color: 0xe5a98a, roughness: 0.18, metalness: 0.92 }),
-        titanium: new THREE.MeshStandardMaterial({ color: 0xa4aebc, map: APEX_TEX.brushed, roughness: 0.24, metalness: 0.90 }),
-        grille: new THREE.MeshStandardMaterial({ map: APEX_TEX.grille, roughness: 0.60, metalness: 0.48 }),
-        tire: new THREE.MeshStandardMaterial({ color: 0x181a1f, bumpMap: APEX_TEX.tread, bumpScale: 0.028, roughness: 0.86, metalness: 0.05 }),
-        alcantara: new THREE.MeshStandardMaterial({ map: APEX_TEX.alcantara, bumpMap: APEX_TEX.alcantara, bumpScale: 0.012, roughness: 0.88, metalness: 0.04 }),
-        glass: new THREE.MeshPhysicalMaterial({ color: 0x111a26, roughness: 0.06, metalness: 0.25, transparent: true, opacity: 0.62, clearcoat: 1.0 }),
-        glassCyan: new THREE.MeshPhysicalMaterial({ color: 0x165570, roughness: 0.06, metalness: 0.22, transparent: true, opacity: 0.60, clearcoat: 1.0 }),
-        headlight: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xeef6ff, emissiveIntensity: 3.4, roughness: 0.1 }),
-        taillight: new THREE.MeshStandardMaterial({ color: 0xff2233, emissive: 0xff1122, emissiveIntensity: 2.6, roughness: 0.1 }),
-        cyanGlow: new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 3.2, roughness: 0.1 }),
-        magentaGlow: new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0xe879f9, emissiveIntensity: 3.0, roughness: 0.1 }),
-        orangeGlow: new THREE.MeshStandardMaterial({ color: 0xff8833, emissive: 0xff5500, emissiveIntensity: 3.4, roughness: 0.1 }),
-        goldGlow: new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 3.2, roughness: 0.1 }),
-        emeraldGlow: new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x10b981, emissiveIntensity: 3.0, roughness: 0.1 }),
-        redGlow: new THREE.MeshStandardMaterial({ color: 0xff3333, emissive: 0xff1100, emissiveIntensity: 3.2, roughness: 0.1 }),
+        carbon: new THREE.MeshPhysicalMaterial({ map: APEX_PBR.carbon.map, normalMap: APEX_PBR.carbon.normalMap, normalScale: new THREE.Vector2(0.75, 0.75), roughness: 0.24, metalness: 0.34, clearcoat: 0.94, clearcoatRoughness: 0.09, envMapIntensity: 1.55 }),
+        matteBlack: new THREE.MeshStandardMaterial({ color: 0x12141a, roughness: 0.78, metalness: 0.24 }),
+        gunmetal: new THREE.MeshStandardMaterial({ color: 0x3b4250, map: APEX_TEX.brushed, roughness: 0.26, metalness: 0.90, envMapIntensity: 1.5 }),
+        techArmor: new THREE.MeshStandardMaterial({ color: 0x454c58, map: APEX_TEX.techDecal, bumpMap: APEX_TEX.techDecal, bumpScale: 0.018, roughness: 0.38, metalness: 0.76, envMapIntensity: 1.35 }),
+        chrome: new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.05, metalness: 1.0, envMapIntensity: 1.9 }),
+        gold: new THREE.MeshStandardMaterial({ color: 0xd9a848, roughness: 0.16, metalness: 0.95, envMapIntensity: 1.75 }),
+        roseGold: new THREE.MeshStandardMaterial({ color: 0xe6ab8c, roughness: 0.15, metalness: 0.95, envMapIntensity: 1.75 }),
+        titanium: new THREE.MeshStandardMaterial({ color: 0xabb6c6, map: APEX_TEX.brushed, roughness: 0.20, metalness: 0.94, envMapIntensity: 1.65 }),
+        grille: new THREE.MeshStandardMaterial({ map: APEX_TEX.grille, roughness: 0.56, metalness: 0.54 }),
+        tire: new THREE.MeshStandardMaterial({ color: 0x16181e, map: APEX_PBR.tire.map, normalMap: APEX_PBR.tire.normalMap, normalScale: new THREE.Vector2(0.95, 0.95), roughness: 0.84, metalness: 0.06 }),
+        alcantara: new THREE.MeshStandardMaterial({ map: APEX_PBR.alcantara.map, normalMap: APEX_PBR.alcantara.normalMap, normalScale: new THREE.Vector2(0.55, 0.55), roughness: 0.88, metalness: 0.04 }),
+        glass: new THREE.MeshPhysicalMaterial({ color: 0x0b1522, roughness: 0.04, metalness: 0.28, transparent: true, opacity: 0.66, clearcoat: 1.0, clearcoatRoughness: 0.03, envMapIntensity: 2.1 }),
+        glassCyan: new THREE.MeshPhysicalMaterial({ color: 0x104a64, roughness: 0.04, metalness: 0.26, transparent: true, opacity: 0.64, clearcoat: 1.0, clearcoatRoughness: 0.03, envMapIntensity: 2.1 }),
+        headlight: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf2f9ff, emissiveIntensity: 4.5, roughness: 0.08 }),
+        taillight: new THREE.MeshStandardMaterial({ color: 0xff2233, emissive: 0xff1122, emissiveIntensity: 3.4, roughness: 0.08 }),
+        cyanGlow: new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 3.8, roughness: 0.1 }),
+        magentaGlow: new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0xe879f9, emissiveIntensity: 3.6, roughness: 0.1 }),
+        orangeGlow: new THREE.MeshStandardMaterial({ color: 0xff8833, emissive: 0xff5500, emissiveIntensity: 3.8, roughness: 0.1 }),
+        goldGlow: new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 3.8, roughness: 0.1 }),
+        emeraldGlow: new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x10b981, emissiveIntensity: 3.6, roughness: 0.1 }),
+        redGlow: new THREE.MeshStandardMaterial({ color: 0xff3333, emissive: 0xff1100, emissiveIntensity: 3.8, roughness: 0.1 }),
         hud: new THREE.MeshBasicMaterial({ map: APEX_TEX.hud })
       };
 
@@ -1731,10 +1603,10 @@
         return apex;
       }
 
-      const APEX_CAR_BUILDERS = [
-        buildCar01, buildCar02, buildCar03, buildCar04, buildCar05,
-        buildCar06, buildCar07, buildCar08, buildCar09, buildCar10
-      ];
+      const carSystemHD = window.ApexCarsHD.createCarSystem({
+        MAT, APEX_TEX, APEX_PBR, createCarBase, makePaint, addTurnSignal, createShockDiamondFlame
+      });
+      const APEX_CAR_BUILDERS = carSystemHD.builders;
 
       // Container attached to physics transform
       const carGroup = new THREE.Group();
@@ -1745,12 +1617,14 @@
       carModelRoot.scale.setScalar(APEX_CAR_SCALE);
       carBodyPivot.add(carModelRoot);
 
-      // Active Night Headlights SpotLight
-      const headSpot = new THREE.SpotLight(0xFFF6D6, 3.8, 125, Math.PI / 4.2, 0.52, 1.05);
-      headSpot.position.set(0, 1.18, 2.8);
+      // Active Night Headlights SpotLight + Dynamic Rear Brake/Nitro Underglow PointLight
+      const headSpot = new THREE.SpotLight(0xF6F9FF, 4.4, 155, Math.PI / 3.8, 0.58, 1.02);
+      headSpot.position.set(0, 1.25, 2.9);
       const headTarget = new THREE.Object3D();
-      headTarget.position.set(0, 0.1, 30);
-      carBodyPivot.add(headSpot, headTarget);
+      headTarget.position.set(0, 0.0, 34);
+      const rearGlowLight = new THREE.PointLight(0xff1828, 1.4, 18, 1.6);
+      rearGlowLight.position.set(0, 0.82, -3.65);
+      carBodyPivot.add(headSpot, headTarget, rearGlowLight);
       headSpot.target = headTarget;
 
       let selectedCarIdx = 0;
@@ -1795,114 +1669,24 @@
       /* =========================================================
          5. WORLD SCENERY (MOUNTAINS, LAKE, FIREFLIES, PIT GARAGE)
          ========================================================= */
-      let hillMat = new THREE.MeshStandardMaterial({ color: 0x1B2635, roughness: 0.92 });
-      let mountainMat = new THREE.MeshStandardMaterial({ color: 0x141D2B, roughness: 0.95 });
-      let lakeMat = new THREE.MeshStandardMaterial({ color: 0x143252, roughness: 0.14, metalness: 0.35 });
+      let worldHD = null;
       let fireflyPoints = null;
 
       function buildWorldScenery() {
         clearGroup(sceneryGroup);
         fireflyPoints = null;
-        const isCity = state.track.themeType === 'city';
-
-        // 1) Outer Mountain / Skyline Ring (InstancedMesh: 34 cones -> 2 draw calls)
-        const hillCount = 34;
-        const hillGeo = new THREE.ConeGeometry(1, 1, 7);
-        const evenCount = Math.ceil(hillCount / 2);
-        const oddCount = Math.floor(hillCount / 2);
-        const hillInstEven = new THREE.InstancedMesh(hillGeo, hillMat, evenCount);
-        const hillInstOdd = new THREE.InstancedMesh(hillGeo, mountainMat, oddCount);
-        hillInstEven.userData.sharedGeo = false;
-        hillInstOdd.userData.sharedGeo = true;
-        const _hDummy = new THREE.Object3D();
-        let eIdx = 0, oIdx = 0;
-        for (let i = 0; i < hillCount; i++) {
-          const ang = (i / hillCount) * Math.PI * 2 + (i % 3) * 0.05;
-          const dist = 1050 + (i % 4) * 180;
-          const radius = 150 + (i % 5) * 48;
-          const height = 80 + ((i * 29) % 150);
-          _hDummy.position.set(Math.cos(ang) * dist, height * 0.42, Math.sin(ang) * dist);
-          _hDummy.rotation.set(0, i * 1.1, 0);
-          _hDummy.scale.set(radius, height, radius);
-          _hDummy.updateMatrix();
-          if (i % 2 === 0) hillInstEven.setMatrixAt(eIdx++, _hDummy.matrix);
-          else hillInstOdd.setMatrixAt(oIdx++, _hDummy.matrix);
-        }
-        hillInstEven.instanceMatrix.needsUpdate = true;
-        hillInstOdd.instanceMatrix.needsUpdate = true;
-        hillInstEven.frustumCulled = false;
-        hillInstOdd.frustumCulled = false;
-        sceneryGroup.add(hillInstEven, hillInstOdd);
-
-        // 2) Countryside Moonlit Lake & Floating Fireflies
-        if (!isCity) {
-          const lakeCandidates = [
-            { x: 0, z: 0, rx: 110, rz: 74 },
-            { x: -640, z: -460, rx: 130, rz: 90 },
-            { x: 640, z: 450, rx: 118, rz: 82 }
-          ];
-          lakeCandidates.forEach(lc => {
-            if (!isPointNearAnyRoad(lc.x, lc.z, Math.max(lc.rx, lc.rz) * 0.65)) {
-              const lake = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.32, 24), lakeMat);
-              lake.scale.set(lc.rx, 1, lc.rz);
-              lake.position.set(lc.x, 0.02, lc.z);
-              sceneryGroup.add(lake);
-            }
+        if (worldHD) {
+          fireflyPoints = worldHD.buildScenery({
+            sceneryGroup,
+            samples: state.samples,
+            trackWidth: state.track.width,
+            startU: state.track.startU,
+            themeType: state.track.themeType,
+            isDark: state.dark,
+            isPointNearAnyRoad,
+            getSampleAtU,
+            groundMesh
           });
-
-          // Glowing floating fireflies
-          const ffCount = isMobileDevice ? 90 : 240;
-          const ffPos = new Float32Array(ffCount * 3);
-          for (let i = 0; i < ffCount; i++) {
-            ffPos[i * 3] = (Math.random() - 0.5) * 1250;
-            ffPos[i * 3 + 1] = 2.5 + Math.random() * 26;
-            ffPos[i * 3 + 2] = (Math.random() - 0.5) * 1250;
-          }
-          const ffGeo = new THREE.BufferGeometry();
-          ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
-          const ffMat = new THREE.PointsMaterial({
-            color: 0xE9FF70,
-            size: 3.4,
-            transparent: true,
-            opacity: 0.85
-          });
-          fireflyPoints = new THREE.Points(ffGeo, ffMat);
-          sceneryGroup.add(fireflyPoints);
-        }
-
-        // 3) Pit-Lane Garage near Start/Finish Arch
-        if (state.samples.length > 0) {
-          const st = getSampleAtU(state.track.startU);
-          const yaw = Math.atan2(st.tan.x, st.tan.z);
-          const halfW = state.track.width * 0.5;
-          const pitPos = st.pos.clone().addScaledVector(st.right, -(halfW + 17));
-          if (!isPointNearAnyRoad(pitPos.x, pitPos.z, 10)) {
-            const pitGrp = new THREE.Group();
-            pitGrp.position.set(pitPos.x, 0, pitPos.z);
-            pitGrp.rotation.y = yaw;
-
-            const wallMat = new THREE.MeshStandardMaterial({ color: isCity ? 0x262B38 : 0x5A4332, roughness: 0.65 });
-            const roofMat = new THREE.MeshStandardMaterial({
-              color: isCity ? 0x00F5D4 : 0xFFB703,
-              emissive: isCity ? 0x00B4D8 : 0xE07A00,
-              emissiveIntensity: 0.45
-            });
-            const doorMat = new THREE.MeshStandardMaterial({ color: 0x151820, roughness: 0.7 });
-
-            const body = new THREE.Mesh(new THREE.BoxGeometry(12, 7.5, 42), wallMat);
-            body.position.y = 3.75;
-            body.castShadow = true;
-            const roofB = new THREE.Mesh(new THREE.BoxGeometry(14, 1.2, 44), roofMat);
-            roofB.position.y = 8.1;
-            pitGrp.add(body, roofB);
-
-            for (let b = -1.5; b <= 1.5; b += 1) {
-              const bay = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4.6, 6.8), doorMat);
-              bay.position.set(6.05, 2.3, b * 9.5);
-              pitGrp.add(bay);
-            }
-            sceneryGroup.add(pitGrp);
-          }
         }
       }
 
@@ -1919,6 +1703,12 @@
           else if (v.isMaterial) SHARED_MAT_SET.add(v);
         });
       }
+      worldHD = window.ApexWorldHD.createWorldSystem({
+        isMobileDevice,
+        registerSharedMats,
+        APEX_PBR
+      });
+      registerSharedMats({ extra: carSystemHD.sharedExtraMats });
 
       function disposeObjectTree(root) {
         root.traverse(obj => {
@@ -1946,7 +1736,7 @@
 
       function freezeStaticGroup(grp, skipObj = null) {
         grp.traverse(obj => {
-          if (obj === grp || obj === skipObj) return;
+          if (obj === grp || obj === skipObj || (obj.userData && obj.userData.dynamic)) return;
           obj.updateMatrix();
           obj.matrixAutoUpdate = false;
         });
@@ -1983,211 +1773,25 @@
         state.samples = samples;
 
         const halfW = state.track.width * 0.5;
-        const roadThickness = 1.1;
 
-        // 1) Main Road Surface Ribbon (Upward winding + DoubleSide)
-        const posArr = [], uvArr = [], idxArr = [];
-        let distAcc = 0;
-
-        for (let i = 0; i <= SAMPLE_COUNT; i++) {
-          const s = samples[i % SAMPLE_COUNT];
-          if (i > 0) distAcc += s.pos.distanceTo(samples[(i - 1) % SAMPLE_COUNT].pos);
-          const left = s.pos.clone().addScaledVector(s.right, -halfW);
-          const right = s.pos.clone().addScaledVector(s.right, halfW);
-          posArr.push(left.x, left.y + 0.08, left.z, right.x, right.y + 0.08, right.z);
-          uvArr.push(0, distAcc / 22, 1, distAcc / 22);
-        }
-        for (let i = 0; i < SAMPLE_COUNT; i++) {
-          const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
-          idxArr.push(a, b, c, b, d, c);
-        }
-        const roadGeo = new THREE.BufferGeometry();
-        roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
-        roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvArr, 2));
-        roadGeo.setIndex(idxArr);
-        roadGeo.computeVertexNormals();
-
-        const roadMat = new THREE.MeshStandardMaterial({
-          map: asphaltTex,
-          roughness: 0.85,
-          metalness: 0.06,
-          side: THREE.DoubleSide
+        // 1) Photorealistic Wet Asphalt Surface, 3D Curbs, W-Beam Guardrails, Viaduct Piers, F1 Gantry & Pads
+        trackSurfaceMesh = worldHD.buildTrackVisuals({
+          samples,
+          halfW,
+          trackWidth: state.track.width,
+          startU: state.track.startU,
+          trackGroup,
+          padGroup,
+          checkerTex,
+          jumpPadTex,
+          boostPadTex,
+          pads: state.track.pads,
+          getSampleAtU,
+          themeType: state.track.themeType
         });
-        trackSurfaceMesh = new THREE.Mesh(roadGeo, roadMat);
-        trackSurfaceMesh.receiveShadow = true;
-        trackGroup.add(trackSurfaceMesh);
 
         // 1B) Diverse 3D Track Obstacles (Shared Geometries & Materials, Zero Fall-Off!)
         rebuildObstacles(samples, halfW);
-
-        // Underside Concrete Bridge Deck
-        const deckPos = [], deckIdx = [];
-        for (let i = 0; i <= SAMPLE_COUNT; i++) {
-          const s = samples[i % SAMPLE_COUNT];
-          const lTop = s.pos.clone().addScaledVector(s.right, -halfW - 1.1);
-          const rTop = s.pos.clone().addScaledVector(s.right, halfW + 1.1);
-          const lBot = lTop.clone().setY(lTop.y - roadThickness);
-          const rBot = rTop.clone().setY(rTop.y - roadThickness);
-          deckPos.push(
-            lTop.x, lTop.y - 0.02, lTop.z,
-            rTop.x, rTop.y - 0.02, rTop.z,
-            lBot.x, lBot.y, lBot.z,
-            rBot.x, rBot.y, rBot.z
-          );
-        }
-        for (let i = 0; i < SAMPLE_COUNT; i++) {
-          const base = i * 4, next = (i + 1) * 4;
-          deckIdx.push(base + 0, next + 0, base + 2, next + 0, next + 2, base + 2);
-          deckIdx.push(base + 1, base + 3, next + 1, next + 1, base + 3, next + 3);
-          deckIdx.push(base + 2, next + 2, base + 3, base + 3, next + 2, next + 3);
-        }
-        const deckGeo = new THREE.BufferGeometry();
-        deckGeo.setAttribute('position', new THREE.Float32BufferAttribute(deckPos, 3));
-        deckGeo.setIndex(deckIdx);
-        deckGeo.computeVertexNormals();
-        const concreteMat = new THREE.MeshStandardMaterial({ color: 0x69707C, roughness: 0.9, side: THREE.DoubleSide });
-        const deckMesh = new THREE.Mesh(deckGeo, concreteMat);
-        deckMesh.castShadow = true;
-        deckMesh.receiveShadow = true;
-        trackGroup.add(deckMesh);
-
-        // 2) Curbs & Guardrails (Continuous Sealed Loop)
-        const curbRedMat = new THREE.MeshStandardMaterial({ color: 0xE63946, roughness: 0.7, side: THREE.DoubleSide });
-        const curbWhtMat = new THREE.MeshStandardMaterial({ color: 0xF8F9FA, roughness: 0.7, side: THREE.DoubleSide });
-        const railMat = new THREE.MeshStandardMaterial({ color: 0xA8B2C2, roughness: 0.35, metalness: 0.65, side: THREE.DoubleSide });
-        const pillarMat = new THREE.MeshStandardMaterial({ color: 0x5A606B, roughness: 0.9 });
-
-        const curbGeoL_R = [], curbGeoL_W = [];
-        const railPos = [], railIdx = [];
-
-        for (let i = 0; i < SAMPLE_COUNT; i++) {
-          const s0 = samples[i];
-          const s1 = samples[(i + 1) % SAMPLE_COUNT];
-          const turnDot = s0.tan.dot(s1.tan);
-          const isCorner = turnDot < 0.9994;
-
-          [-1, 1].forEach(side => {
-            if (isCorner || i % 2 === 0) {
-              const targetArr = (i % 2 === 0) ? curbGeoL_R : curbGeoL_W;
-              const inner = halfW * side;
-              const outer = (halfW + 1.1) * side;
-              const p0 = s0.pos.clone().addScaledVector(s0.right, inner);
-              const p1 = s0.pos.clone().addScaledVector(s0.right, outer);
-              const p2 = s1.pos.clone().addScaledVector(s1.right, inner);
-              const p3 = s1.pos.clone().addScaledVector(s1.right, outer);
-              const yOff = 0.11;
-              if (side < 0) {
-                targetArr.push(
-                  p0.x, p0.y + yOff, p0.z, p2.x, p2.y + yOff, p2.z, p1.x, p1.y + yOff, p1.z,
-                  p1.x, p1.y + yOff, p1.z, p2.x, p2.y + yOff, p2.z, p3.x, p3.y + yOff, p3.z
-                );
-              } else {
-                targetArr.push(
-                  p0.x, p0.y + yOff, p0.z, p1.x, p1.y + yOff, p1.z, p2.x, p2.y + yOff, p2.z,
-                  p1.x, p1.y + yOff, p1.z, p3.x, p3.y + yOff, p3.z, p2.x, p2.y + yOff, p2.z
-                );
-              }
-            }
-
-            const off = (halfW + 1.2) * side;
-            const a0 = s0.pos.clone().addScaledVector(s0.right, off);
-            const a1 = s1.pos.clone().addScaledVector(s1.right, off);
-            const vBase = railPos.length / 3;
-            railPos.push(
-              a0.x, a0.y + 0.35, a0.z,
-              a0.x, a0.y + 1.08, a0.z,
-              a1.x, a1.y + 0.35, a1.z,
-              a1.x, a1.y + 1.08, a1.z
-            );
-            railIdx.push(vBase, vBase + 2, vBase + 1, vBase + 1, vBase + 2, vBase + 3);
-          });
-
-          if (i % 10 === 0 && s0.pos.y > 2.4) {
-            const h = s0.pos.y - 0.5;
-            const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.9, h, 8), pillarMat);
-            pillar.position.set(s0.pos.x, h * 0.5 - 0.1, s0.pos.z);
-            pillar.castShadow = true;
-            trackGroup.add(pillar);
-          }
-        }
-
-        if (curbGeoL_R.length) {
-          const g = new THREE.BufferGeometry();
-          g.setAttribute('position', new THREE.Float32BufferAttribute(curbGeoL_R, 3));
-          g.computeVertexNormals();
-          trackGroup.add(new THREE.Mesh(g, curbRedMat));
-        }
-        if (curbGeoL_W.length) {
-          const g = new THREE.BufferGeometry();
-          g.setAttribute('position', new THREE.Float32BufferAttribute(curbGeoL_W, 3));
-          g.computeVertexNormals();
-          trackGroup.add(new THREE.Mesh(g, curbWhtMat));
-        }
-
-        const railGeo = new THREE.BufferGeometry();
-        railGeo.setAttribute('position', new THREE.Float32BufferAttribute(railPos, 3));
-        railGeo.setIndex(railIdx);
-        railGeo.computeVertexNormals();
-        trackGroup.add(new THREE.Mesh(railGeo, railMat));
-
-        // 3) Glowing Night Start / Finish Arch Gate
-        const startIdx = Math.floor(state.track.startU * SAMPLE_COUNT) % SAMPLE_COUNT;
-        const st = samples[startIdx];
-        const gateGroup = new THREE.Group();
-        gateGroup.position.copy(st.pos);
-        gateGroup.rotation.y = Math.atan2(st.tan.x, st.tan.z);
-
-        const pillarMatG = new THREE.MeshStandardMaterial({ color: 0x222630, roughness: 0.4, metalness: 0.6 });
-        const leftP = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 9.5, 10), pillarMatG);
-        leftP.position.set(-halfW - 1.4, 4.75, 0);
-        const rightP = leftP.clone();
-        rightP.position.x = halfW + 1.4;
-
-        const banner = new THREE.Mesh(
-          new THREE.BoxGeometry(state.track.width + 3.6, 2.2, 0.9),
-          new THREE.MeshStandardMaterial({ map: checkerTex, emissive: 0x333333, emissiveIntensity: 0.35 })
-        );
-        banner.position.set(0, 8.8, 0);
-
-        const finishStrip = new THREE.Mesh(
-          new THREE.PlaneGeometry(state.track.width, 3.2),
-          new THREE.MeshStandardMaterial({ map: checkerTex, roughness: 0.7, side: THREE.DoubleSide })
-        );
-        finishStrip.rotation.x = -Math.PI / 2;
-        finishStrip.position.set(0, 0.14, 0);
-
-        gateGroup.add(leftP, rightP, banner, finishStrip);
-        trackGroup.add(gateGroup);
-
-        // 4) Special Pads (Jump & Boost)
-        state.track.pads.forEach((pad, idx) => {
-          const u = ((pad.u % 1) + 1) % 1;
-          const s = getSampleAtU(u);
-          const grp = new THREE.Group();
-          grp.position.copy(s.pos);
-          grp.rotation.order = 'YXZ';
-          grp.rotation.y = Math.atan2(s.tan.x, s.tan.z);
-          grp.rotation.x = -Math.asin(Math.max(-0.9, Math.min(0.9, s.tan.y)));
-
-          if (pad.type === 'jump') {
-            const ramp = new THREE.Mesh(
-              new THREE.BoxGeometry(state.track.width * 0.58, 0.45, 11.5),
-              new THREE.MeshStandardMaterial({ map: jumpPadTex, emissive: 0xFF6B00, emissiveIntensity: 0.65 })
-            );
-            ramp.position.set(0, 0.95, 0);
-            ramp.rotation.x = -0.18;
-            grp.add(ramp);
-          } else {
-            const strip = new THREE.Mesh(
-              new THREE.BoxGeometry(state.track.width * 0.52, 0.16, 13.5),
-              new THREE.MeshStandardMaterial({ map: boostPadTex, emissive: 0x00F5D4, emissiveIntensity: 0.75 })
-            );
-            strip.position.set(0, 0.16, 0);
-            grp.add(strip);
-          }
-          padGroup.add(grp);
-        });
-
       }
 
       function getSampleAtU(u) {
@@ -2204,131 +1808,14 @@
       }
 
       /* =========================================================
-         7. THEME-APPROPRIATE NIGHT DECORATIONS (INSTANCED BATCHED)
+         7. THEME-APPROPRIATE PHOTOREALISTIC DECORATIONS (WORLD-HD)
          ========================================================= */
-      const DECO_GEO = {
-        unitBox: new THREE.BoxGeometry(1, 1, 1),
-        cottageWall: new THREE.BoxGeometry(11, 6.2, 9),
-        cottageRoof: new THREE.ConeGeometry(8.5, 4.6, 4),
-        cottageWin: new THREE.BoxGeometry(2.1, 2.0, 0.25),
-        treeTrunk: new THREE.CylinderGeometry(0.65, 1.0, 5.2, 6),
-        treeCone1: new THREE.ConeGeometry(4.8, 8.2, 7),
-        treeCone2: new THREE.ConeGeometry(3.4, 6.6, 7),
-        lampPole: new THREE.CylinderGeometry(0.24, 0.34, 11.5, 8),
-        lampArm: new THREE.BoxGeometry(0.26, 0.26, 3.2),
-        lampBulb: new THREE.BoxGeometry(1.0, 0.34, 1.5),
-        standStep: new THREE.BoxGeometry(24, 1.8, 3.2),
-        standSeat: new THREE.BoxGeometry(23, 0.6, 1.6),
-        standRoof: new THREE.BoxGeometry(25, 0.7, 11),
-        bbPole: new THREE.CylinderGeometry(0.35, 0.45, 9, 8),
-        bbBoard: new THREE.BoxGeometry(13, 6.2, 0.6),
-        rock: new THREE.DodecahedronGeometry(8.5, 0)
-      };
-
-      const DECO_MAT = {
-        building: buildingTexturesNight.map(tex => new THREE.MeshStandardMaterial({
-          map: tex, emissive: 0x45526E, emissiveMap: tex, emissiveIntensity: 0.72, roughness: 0.7
-        })),
-        neonRim: [0x00F5D4, 0xFF5A36].map(c => new THREE.MeshStandardMaterial({
-          color: c, emissive: c, emissiveIntensity: 0.85
-        })),
-        cottageWall: [0x5C4033, 0x4E3B31].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })),
-        cottageRoof: new THREE.MeshStandardMaterial({ color: 0x2F2420, roughness: 0.9 }),
-        cottageWin: new THREE.MeshStandardMaterial({ color: 0xFFE57F, emissive: 0xFFB703, emissiveIntensity: 2.2 }),
-        treeTrunk: new THREE.MeshStandardMaterial({ color: 0x3E2B22, roughness: 0.95 }),
-        treeLeaf: [0x1E4632, 0x163828].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })),
-        lampPole: new THREE.MeshStandardMaterial({ color: 0x353A44, metalness: 0.6, roughness: 0.4 }),
-        lampGlowCity: new THREE.MeshStandardMaterial({ color: 0xD8F8FF, emissive: 0x7CEEFF, emissiveIntensity: 2.6 }),
-        lampGlowCountry: new THREE.MeshStandardMaterial({ color: 0xFFE6A7, emissive: 0xFFB703, emissiveIntensity: 2.6 }),
-        standBase: new THREE.MeshStandardMaterial({ color: 0x3A3F4A, roughness: 0.8 }),
-        standSeats: [0xFF5A36, 0x00B4D8, 0x06D6A0, 0xFFBE0B].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 })),
-        standRoof: new THREE.MeshStandardMaterial({ color: 0x1E222B }),
-        bbPole: new THREE.MeshStandardMaterial({ color: 0x2F343E, metalness: 0.6 }),
-        bbBoard: billboardTextures.map(tex => new THREE.MeshStandardMaterial({
-          map: tex, emissive: 0xFFFFFF, emissiveMap: tex, emissiveIntensity: 0.65
-        })),
-        rock: new THREE.MeshStandardMaterial({ color: 0x3E434D, roughness: 0.95 })
-      };
-      registerSharedMats(DECO_MAT);
-
       function rebuildDecos() {
         clearGroup(decoGroup);
-        const batches = new Map();
-        const isCity = state.track.themeType === 'city';
-        const parentObj = new THREE.Object3D();
-        const childObj = new THREE.Object3D();
-        const worldMat = new THREE.Matrix4();
-
-        function pushInst(key, geo, mat, castShadow, px, py, pz, rx, ry, rz, sx, sy, sz) {
-          let b = batches.get(key);
-          if (!b) {
-            b = { geo, mat, castShadow, mats: [] };
-            batches.set(key, b);
-          }
-          childObj.position.set(px, py, pz);
-          childObj.rotation.set(rx, ry, rz);
-          childObj.scale.set(sx, sy, sz);
-          childObj.updateMatrix();
-          worldMat.multiplyMatrices(parentObj.matrix, childObj.matrix);
-          b.mats.push(worldMat.clone());
-        }
-
-        state.track.decos.forEach((d, idx) => {
-          const sc = d.scale || 1;
-          parentObj.position.set(d.x, 0, d.z);
-          parentObj.rotation.set(0, d.rot || 0, 0);
-          parentObj.scale.setScalar(sc);
-          parentObj.updateMatrix();
-
-          if (d.type === 'building') {
-            const w = 16 + (idx % 4) * 5;
-            const dep = 16 + ((idx * 3) % 4) * 5;
-            const h = 38 + ((idx * 19) % 72);
-            const mi = idx % 5;
-            pushInst('b' + mi, DECO_GEO.unitBox, DECO_MAT.building[mi], true, 0, h / 2, 0, 0, 0, 0, w, h, dep);
-            const ri = idx % 2;
-            pushInst('nr' + ri, DECO_GEO.unitBox, DECO_MAT.neonRim[ri], false, 0, h + 0.65, 0, 0, 0, 0, w + 0.9, 1.3, dep + 0.9);
-          } else if (d.type === 'cottage') {
-            const wi = idx % 2;
-            pushInst('cw' + wi, DECO_GEO.cottageWall, DECO_MAT.cottageWall[wi], true, 0, 3.1, 0, 0, 0, 0, 1, 1, 1);
-            pushInst('cr', DECO_GEO.cottageRoof, DECO_MAT.cottageRoof, false, 0, 8.4, 0, 0, Math.PI / 4, 0, 1, 1, 1);
-            pushInst('cwn', DECO_GEO.cottageWin, DECO_MAT.cottageWin, false, -2.4, 3.3, 4.55, 0, 0, 0, 1, 1, 1);
-            pushInst('cwn', DECO_GEO.cottageWin, DECO_MAT.cottageWin, false, 2.4, 3.3, 4.55, 0, 0, 0, 1, 1, 1);
-          } else if (d.type === 'tree') {
-            const li = idx % 2;
-            pushInst('tt', DECO_GEO.treeTrunk, DECO_MAT.treeTrunk, false, 0, 2.6, 0, 0, 0, 0, 1, 1, 1);
-            pushInst('tc1_' + li, DECO_GEO.treeCone1, DECO_MAT.treeLeaf[li], false, 0, 7.8, 0, 0, 0, 0, 1, 1, 1);
-            pushInst('tc2_' + li, DECO_GEO.treeCone2, DECO_MAT.treeLeaf[li], false, 0, 12.0, 0, 0, 0, 0, 1, 1, 1);
-          } else if (d.type === 'lamp') {
-            pushInst('lp', DECO_GEO.lampPole, DECO_MAT.lampPole, false, 0, 5.75, 0, 0, 0, 0, 1, 1, 1);
-            pushInst('la', DECO_GEO.lampArm, DECO_MAT.lampPole, false, 0, 11.4, 1.4, 0, 0, 0, 1, 1, 1);
-            pushInst('lb', DECO_GEO.lampBulb, isCity ? DECO_MAT.lampGlowCity : DECO_MAT.lampGlowCountry, false, 0, 11.15, 2.7, 0, 0, 0, 1, 1, 1);
-          } else if (d.type === 'stand') {
-            for (let tier = 0; tier < 4; tier++) {
-              pushInst('ss', DECO_GEO.standStep, DECO_MAT.standBase, false, 0, 0.9 + tier * 1.6, -tier * 2.4, 0, 0, 0, 1, 1, 1);
-              pushInst('st' + tier, DECO_GEO.standSeat, DECO_MAT.standSeats[tier % 4], false, 0, 2.0 + tier * 1.6, -tier * 2.4, 0, 0, 0, 1, 1, 1);
-            }
-            pushInst('sr', DECO_GEO.standRoof, DECO_MAT.standRoof, false, 0, 10.6, -3.5, 0.14, 0, 0, 1, 1, 1);
-          } else if (d.type === 'billboard') {
-            const bi = idx % 4;
-            pushInst('bp', DECO_GEO.bbPole, DECO_MAT.bbPole, false, -4.5, 4.5, 0, 0, 0, 0, 1, 1, 1);
-            pushInst('bp', DECO_GEO.bbPole, DECO_MAT.bbPole, false, 4.5, 4.5, 0, 0, 0, 0, 1, 1, 1);
-            pushInst('bb' + bi, DECO_GEO.bbBoard, DECO_MAT.bbBoard[bi], false, 0, 9.2, 0, 0, 0, 0, 1, 1, 1);
-          } else if (d.type === 'rock') {
-            pushInst('rk', DECO_GEO.rock, DECO_MAT.rock, false, 0, 4.2, 0, 0, 0, 0, 1.4, 0.85, 1.2);
-          }
-        });
-
-        batches.forEach(b => {
-          const im = new THREE.InstancedMesh(b.geo, b.mat, b.mats.length);
-          im.userData.sharedGeo = true;
-          im.castShadow = b.castShadow;
-          for (let i = 0; i < b.mats.length; i++) im.setMatrixAt(i, b.mats[i]);
-          im.instanceMatrix.needsUpdate = true;
-          im.frustumCulled = false;
-          im.matrixAutoUpdate = false;
-          im.updateMatrix();
-          decoGroup.add(im);
+        worldHD.buildDecos({
+          decoGroup,
+          decos: state.track.decos,
+          themeType: state.track.themeType
         });
       }
 
@@ -2357,12 +1844,25 @@
             const side = (i % 30 === 0) ? 1 : -1;
             const lp = s.pos.clone().addScaledVector(s.right, (halfW + 4.8) * side);
             if (!isPointNearAnyRoad(lp.x, lp.z, 2.8)) {
-              decos.push({ type: 'lamp', x: lp.x, z: lp.z, rot: yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2), scale: 1 });
+              decos.push({ type: 'lamp', x: lp.x, y: s.pos.y, z: lp.z, rot: yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2), scale: 1 });
             }
           }
 
           if (isCity) {
-            // City: Grandstands, Neon Billboards & Dense Glowing Skyscrapers
+            // City: Grandstands, Neon Billboards, Tropical Vice-City Palms & Dense Multi-Tier Skyscrapers
+            if (i % 10 === 0 && s.pos.y < 5.0) {
+              const pSide = (i % 20 === 0) ? -1 : 1;
+              const palmPos = s.pos.clone().addScaledVector(s.right, (halfW + 9.2) * pSide);
+              if (!isPointNearAnyRoad(palmPos.x, palmPos.z, 6.2)) {
+                decos.push({
+                  type: 'palm',
+                  x: Math.round(palmPos.x * 10) / 10,
+                  z: Math.round(palmPos.z * 10) / 10,
+                  rot: yaw + (pSide > 0 ? Math.PI * 0.65 : -Math.PI * 0.65) + (Math.random() - 0.5) * 0.5,
+                  scale: 0.92 + Math.random() * 0.36
+                });
+              }
+            }
             if (i % 30 === 0) {
               const side = (i % 60 === 0) ? 1 : -1;
               const gp = s.pos.clone().addScaledVector(s.right, (halfW + 19) * side);
@@ -2380,7 +1880,7 @@
               const p = s.pos.clone().addScaledVector(s.right, dist * side);
               if (!isPointNearAnyRoad(p.x, p.z, 16)) {
                 decos.push({
-                  type: Math.random() < 0.78 ? 'building' : 'tree',
+                  type: Math.random() < 0.76 ? 'building' : 'palm',
                   x: Math.round(p.x * 10) / 10,
                   z: Math.round(p.z * 10) / 10,
                   rot: yaw + (Math.random() > 0.5 ? 0 : Math.PI / 2),
@@ -2714,6 +2214,7 @@
         cdOverlay.classList.add('active', isGo ? 'step-go' : `step-${step}`);
         void cdOverlay.offsetWidth; // Force reflow so SVG/CSS animations restart cleanly
         cdOverlay.classList.add('cd-beat');
+        if (worldHD) worldHD.setGantryCountdownState(step);
 
         if (isGo) {
           cdHideTimer = setTimeout(() => {
@@ -2726,6 +2227,7 @@
       function hideCountdownVisual() {
         clearTimeout(cdHideTimer);
         cdOverlay.classList.remove('active', 'cd-beat', 'fade-out', 'step-3', 'step-2', 'step-1', 'step-go');
+        if (worldHD) worldHD.setGantryCountdownState(0);
       }
 
       function startRaceCountdown() {
@@ -3642,8 +3144,15 @@
             currentApexCar.steeringWheel.rotation.z = frontSteer * 1.9;
           }
 
-          // Brake lights, turn signals & cherry-red brake rotors
-          MAT.taillight.emissiveIntensity = brake ? 5.2 : 2.6;
+          // Brake lights, turn signals, cherry-red brake rotors & dynamic wet-road rear underglow
+          MAT.taillight.emissiveIntensity = brake ? 6.2 : 3.2;
+          if (isBoosting) {
+            rearGlowLight.color.setHex(meta.boostColor);
+            rearGlowLight.intensity = 3.2 * (0.8 + Math.sin(tSec * 28) * 0.2);
+          } else {
+            rearGlowLight.color.setHex(0xff1826);
+            rearGlowLight.intensity = brake ? 2.8 : (state.dark ? 1.15 : 0.45);
+          }
           const blinkOn = Math.sin(tSec * Math.PI * 3.4) > 0;
           currentApexCar.leftSignals.forEach(mat => { mat.emissiveIntensity = (steerIn > 0 && blinkOn && !car.isDrifting) ? 4.2 : 0; });
           currentApexCar.rightSignals.forEach(mat => { mat.emissiveIntensity = (steerIn < 0 && blinkOn && !car.isDrifting) ? 4.2 : 0; });
@@ -3766,19 +3275,26 @@
 
         syncCarTransform();
 
-        // Steady Chase Camera (zero-allocation)
+        // Dynamic Speed-Responsive Chase Camera (zero-allocation)
         const camYaw = car.heading + car.driftAngle * 0.25;
-        _desiredCamPos.set(car.x - Math.sin(camYaw) * 10.2, car.y + 4.0, car.z - Math.cos(camYaw) * 10.2);
-        _desiredLook.set(car.x + Math.sin(car.heading) * 6.5, car.y + 1.5, car.z + Math.cos(car.heading) * 6.5);
-        camState.pos.lerp(_desiredCamPos, Math.min(1, 7.5 * dt));
-        camState.look.lerp(_desiredLook, Math.min(1, 10 * dt));
+        const speedRatio = Math.min(1, Math.abs(car.speed) / Math.max(1, baseMaxSpeed));
+        const boostPull = isBoosting ? 0.95 : 0;
+        const camDist = 10.0 + speedRatio * 0.9 + boostPull;
+        _desiredCamPos.set(car.x - Math.sin(camYaw) * camDist, car.y + 3.85 + speedRatio * 0.25, car.z - Math.cos(camYaw) * camDist);
+        _desiredLook.set(car.x + Math.sin(car.heading) * 6.8, car.y + 1.48, car.z + Math.cos(car.heading) * 6.8);
+        camState.pos.lerp(_desiredCamPos, Math.min(1, 7.8 * dt));
+        camState.look.lerp(_desiredLook, Math.min(1, 10.5 * dt));
         camera.position.copy(camState.pos);
         camera.lookAt(camState.look);
 
-        if (camera.fov !== 60) {
-          camera.fov = 60;
+        const targetFov = 58 + speedRatio * 7.2 + (isBoosting ? 8.2 : 0);
+        if (Math.abs(camera.fov - targetFov) > 0.04) {
+          camera.fov += (targetFov - camera.fov) * Math.min(1, 6.2 * dt);
           camera.updateProjectionMatrix();
         }
+        postFX.speedFactor = speedRatio;
+        postFX.boostFactor += ((isBoosting ? 1.0 : 0.0) - postFX.boostFactor) * Math.min(1, 7.0 * dt);
+        updateShadowFollow(car.x, car.y, car.z);
 
         if (audio.ready && state.soundOn) {
           const aMeta = APEX_CAR_META[selectedCarIdx].audio;
@@ -4043,39 +3559,14 @@
       let garageIdleTimer = 0;
       let carThumbUrls = [];
 
-      // Dedicated 3D Showroom Garage Stage (placed high away from track scenery)
+      // Dedicated Photorealistic Underground Penthouse Garage Showroom (GT7 / GTA 6 style)
       const GARAGE_POS = new THREE.Vector3(0, 600, 0);
       const garageStage = new THREE.Group();
       garageStage.position.copy(GARAGE_POS);
       scene.add(garageStage);
 
-      const gFloorMat = new THREE.MeshStandardMaterial({ color: 0x101624, roughness: 0.25, metalness: 0.55 });
-      const gPlatform = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 6.2, 0.36, 48), gFloorMat);
-      gPlatform.position.y = -0.18;
-      gPlatform.receiveShadow = true;
-      garageStage.add(gPlatform);
-
-      const gRingMat = new THREE.MeshBasicMaterial({ color: 0x00F5D4, transparent: true, opacity: 0.72, side: THREE.DoubleSide });
-      const gRing = new THREE.Mesh(new THREE.RingGeometry(4.55, 4.78, 64), gRingMat);
-      gRing.rotation.x = -Math.PI / 2;
-      gRing.position.y = 0.02;
-      garageStage.add(gRing);
-
-      const gOuterRing = new THREE.Mesh(
-        new THREE.RingGeometry(5.42, 5.56, 64),
-        new THREE.MeshBasicMaterial({ color: 0xFF5A36, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
-      );
-      gOuterRing.rotation.x = -Math.PI / 2;
-      gOuterRing.position.y = 0.02;
-      garageStage.add(gOuterRing);
-
-      const gKeyLight = new THREE.PointLight(0xFFF6E8, 2.2, 26);
-      gKeyLight.position.set(5, 6.5, 6);
-      const gFillLight = new THREE.PointLight(0x38BDF8, 1.8, 24);
-      gFillLight.position.set(-6, 3.8, -4);
-      const gRimLight = new THREE.PointLight(0xFF7B54, 1.6, 22);
-      gRimLight.position.set(0, 4.5, -6.5);
-      garageStage.add(gKeyLight, gFillLight, gRimLight);
+      const garageHD = window.ApexCarsHD.buildPhotorealGarage(garageStage, APEX_PBR);
+      const gRingMat = garageHD.gRingMat;
 
       const garageCarSlot = new THREE.Group();
       garageCarSlot.scale.setScalar(1.42);
@@ -4120,6 +3611,12 @@
         if (hdlv) hdlv.textContent = meta.stats.hdl;
         if (bstv) bstv.textContent = meta.stats.bst;
         gRingMat.color.setHex(meta.boostColor);
+        if (gRingMat.emissive) gRingMat.emissive.setHex(meta.boostColor);
+        if (garageHD && garageHD.stripMat) {
+          garageHD.stripMat.color.setHex(meta.boostColor);
+          garageHD.stripMat.emissive.setHex(meta.boostColor);
+        }
+        if (garageHD && garageHD.gFillLight) garageHD.gFillLight.color.setHex(meta.boostColor);
       }
 
       // Register shared car materials so car disposal never frees shared textures/materials
@@ -4155,6 +3652,7 @@
         const prevRatio = renderer.getPixelRatio();
         const prevTone = renderer.toneMapping;
         const prevExp = renderer.toneMappingExposure;
+        const prevEnc = renderer.outputEncoding;
         const prevShadowAuto = renderer.shadowMap.autoUpdate;
         const prevEnv = scene.environment;
 
@@ -4164,13 +3662,15 @@
         });
 
         const thumbScene = new THREE.Scene();
-        thumbScene.background = new THREE.Color(0x0d1424);
-        thumbScene.environment = prevEnv;
-        // Balanced studio lighting so bright/metallic cars never blow out to white
-        const thHemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.58);
-        const thKey = new THREE.DirectionalLight(0xfffaf0, 0.90);
-        const thRim = new THREE.DirectionalLight(0x38bdf8, 0.52);
+        thumbScene.background = new THREE.Color(0x0b1220);
+        thumbScene.environment = (envMaps.garage && envMaps.garage.texture) ? envMaps.garage.texture : prevEnv;
+        // Balanced studio lighting so metallic clearcoat paint gleams cleanly in thumbnails
+        const thHemi = new THREE.HemisphereLight(0xe0ecff, 0x1e293b, 0.72);
+        const thKey = new THREE.DirectionalLight(0xfffaf0, 1.05);
+        const thRim = new THREE.DirectionalLight(0x38bdf8, 0.65);
         thumbScene.add(thHemi, thKey, thRim);
+        const prevConeOp = carSystemHD.headlightConeMat.opacity;
+        carSystemHD.headlightConeMat.opacity = 0.0;
 
         const thCam = new THREE.PerspectiveCamera(32, thumbW / thumbH, 0.1, 60);
         const camDir = new THREE.Vector3(0.72, 0.30, 0.78).normalize();
@@ -4189,7 +3689,8 @@
         renderer.setViewport(0, 0, thumbW, thumbH);
         renderer.shadowMap.autoUpdate = false;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 0.88;
+        renderer.toneMappingExposure = 0.92;
+        renderer.outputEncoding = THREE.sRGBEncoding;
 
         carThumbUrls = [];
         for (let i = 0; i < APEX_CAR_BUILDERS.length; i++) {
@@ -4263,9 +3764,11 @@
         // Release scratch canvas backing store
         scratch.width = 1;
         scratch.height = 1;
+        carSystemHD.headlightConeMat.opacity = prevConeOp;
 
         renderer.toneMapping = prevTone;
         renderer.toneMappingExposure = prevExp;
+        renderer.outputEncoding = prevEnc;
         renderer.shadowMap.autoUpdate = prevShadowAuto;
         renderer.setPixelRatio(prevRatio);
         renderer.setSize(prevSize.x, prevSize.y, false);
@@ -4415,9 +3918,19 @@
       function updateAtmosphere() {
         const dark = state.dark;
         const isDrive = gameScreen === 'race';
-        scene.fog.color.setHex(dark ? 0x111726 : 0xA8B8D8);
-        scene.fog.density = dark ? (isDrive ? 0.00024 : (gameScreen === 'car' ? 0.00001 : 0.00012)) : (isDrive ? 0.00018 : 0.00008);
-        scene.background.setHex(dark ? 0x0D1322 : 0x5F7BB5);
+        const isCity = state.track.themeType === 'city';
+        const fogHex = dark ? (isCity ? 0x0d1426 : 0x0b1322) : 0x6b4166;
+        scene.fog.color.setHex(fogHex);
+        scene.fog.density = dark
+          ? (isDrive ? 0.00032 : (gameScreen === 'car' ? 0.00001 : 0.00016))
+          : (isDrive ? 0.00028 : (gameScreen === 'car' ? 0.00001 : 0.00014));
+        scene.background.setHex(dark ? 0x090f1d : 0x452b4f);
+        skyObj.uniforms.uDusk.value = dark ? 0.0 : 1.0;
+        skyObj.uniforms.uIsCity.value = isCity ? 1.0 : 0.0;
+        postFX.duskFactor = dark ? 0.0 : 1.0;
+        postFX.garageMode = gameScreen === 'car' ? 1.0 : 0.0;
+        carSystemHD.headlightConeMat.opacity = gameScreen === 'car' ? 0.0 : (dark ? 0.12 : 0.045);
+        syncEnvMap();
       }
 
       function applyTheme(dark) {
@@ -4426,17 +3939,21 @@
         document.getElementById('btn-theme-toggle').textContent = dark ? 'NIGHT' : 'DUSK';
 
         updateAtmosphere();
-        skyMat.map.dispose();
-        skyMat.map = createSkyTexture(dark);
-        skyMat.needsUpdate = true;
 
-        hemiLight.intensity = dark ? 0.56 : 0.88;
-        dirLight.intensity = dark ? 0.68 : 0.98;
-        headSpot.intensity = dark ? 3.8 : 1.2;
+        hemiLight.color.setHex(dark ? 0x8BB4F8 : 0xFFBC8E);
+        hemiLight.groundColor.setHex(dark ? 0x161D2A : 0x3A2738);
+        hemiLight.intensity = dark ? 0.62 : 0.92;
+        dirLight.color.setHex(dark ? 0xC2D8FF : 0xFFAC6B);
+        dirLight.intensity = dark ? 0.92 : 1.38;
+        headSpot.intensity = dark ? 4.4 : 1.6;
 
-        groundMat.map.dispose();
-        groundMat.map = createGroundTexture(dark, state.track.themeType);
+        if (groundMat.map) groundMat.map.dispose();
+        if (groundMat.normalMap) groundMat.normalMap.dispose();
+        const gSuite = window.ApexFX.createPhotorealGroundSuite(dark, state.track.themeType, isMobileDevice ? 2 : 8);
+        groundMat.map = gSuite.map;
+        groundMat.normalMap = gSuite.normalMap;
         groundMat.needsUpdate = true;
+        if (worldHD) worldHD.updateTerrainTheme(dark);
         mmMetrics.dirty = true;
       }
 
@@ -4532,8 +4049,11 @@
         state.track.points = p.points.map(pt => ({ x: pt.x, y: pt.y, z: pt.z }));
         state.track.pads = p.pads.map(pd => ({ type: pd.type, u: pd.u }));
 
-        groundMat.map.dispose();
-        groundMat.map = createGroundTexture(state.dark, p.themeType);
+        if (groundMat.map) groundMat.map.dispose();
+        if (groundMat.normalMap) groundMat.normalMap.dispose();
+        const gSuite = window.ApexFX.createPhotorealGroundSuite(state.dark, p.themeType, isMobileDevice ? 2 : 8);
+        groundMat.map = gSuite.map;
+        groundMat.normalMap = gSuite.normalMap;
         groundMat.needsUpdate = true;
 
         rebuildTrack();
@@ -4542,6 +4062,7 @@
         buildWorldScenery();
         freezeStaticGroup(sceneryGroup, fireflyPoints);
         generateAutoDecos();
+        updateAtmosphere();
         mmMetrics.dirty = true;
         renderer.shadowMap.needsUpdate = true;
 
@@ -4549,6 +4070,14 @@
       }
 
       // Global Utility Buttons
+      const gfxBtnEl = document.getElementById('btn-gfx-toggle');
+      if (gfxBtnEl) {
+        gfxBtnEl.addEventListener('click', () => {
+          const order = ['ultra', 'high', 'fast'];
+          const next = order[(order.indexOf(gfxQuality) + 1) % order.length];
+          applyGraphicsQuality(next, false);
+        });
+      }
       document.getElementById('btn-theme-toggle').addEventListener('click', () => {
         applyTheme(!state.dark);
         saveProfile();
@@ -4570,6 +4099,8 @@
       const GIFT_POINTS_MAX = 10000;
       const MULTI_DRAW_UNLOCK_COST = 500;
       const MULTI_DRAW_COST = 950;
+      const MULTI_DRAW_50_COST = 4500;
+      const MULTI_DRAW_100_COST = 8500;
       const MASON_SECRET_GIFT_AMT = 68;
       const MASON_SECRET_VC_REWARD = 5000000000;
       const VC_POINT_PACKS = [
@@ -5411,6 +4942,8 @@
         const vcEl = document.getElementById('car-vc-val');
         const gachaBtn = document.getElementById('btn-car-gacha');
         const gacha10Btn = document.getElementById('btn-car-gacha10');
+        const gacha50Btn = document.getElementById('btn-car-gacha50');
+        const gacha100Btn = document.getElementById('btn-car-gacha100');
         const barEl = document.getElementById('car-pts-bar');
         const subEl = document.getElementById('car-pts-sub');
         const cityBestEl = document.getElementById('map-best-city');
@@ -5442,6 +4975,24 @@
             gacha10Btn.classList.toggle('ready', draws10 > 0);
           }
         }
+        const multiExtraBtns = [
+          { el: gacha50Btn, count: 50, cost: MULTI_DRAW_50_COST },
+          { el: gacha100Btn, count: 100, cost: MULTI_DRAW_100_COST }
+        ];
+        multiExtraBtns.forEach(({ el, count, cost }) => {
+          if (!el) return;
+          if (!player.multiDrawUnlocked) {
+            el.textContent = `${count}연 잠김`;
+            el.classList.add('locked');
+            el.classList.remove('ready');
+          } else {
+            const n = Math.floor(player.points / cost);
+            const costStr = cost.toLocaleString('ko-KR');
+            el.textContent = n > 0 ? `${count}연 (${costStr}P / ${n}회)` : `${count}연 (${costStr}P)`;
+            el.classList.remove('locked');
+            el.classList.toggle('ready', n > 0);
+          }
+        });
         const gbPts = document.getElementById('gift-bal-pts');
         const gbVc = document.getElementById('gift-bal-vc');
         if (gbPts) gbPts.textContent = `${player.points.toLocaleString('ko-KR')}P`;
@@ -5901,9 +5452,13 @@
         spinStep();
       }
 
-      async function handleMultiDrawButton() {
+      async function handleMultiDraw(count = 10, cost = MULTI_DRAW_COST) {
         if (gachaRunning) return;
         if (!player.multiDrawUnlocked) {
+          if (count !== 10) {
+            showToast(`먼저 10연 해금(${MULTI_DRAW_UNLOCK_COST}P)을 완료해주세요.`);
+            return;
+          }
           if (player.points < MULTI_DRAW_UNLOCK_COST) {
             showToast(`10연 뽑기 해금에 ${MULTI_DRAW_UNLOCK_COST}P가 필요합니다. (보유: ${player.points.toLocaleString('ko-KR')}P)`);
             return;
@@ -5911,23 +5466,26 @@
           player.points -= MULTI_DRAW_UNLOCK_COST;
           player.multiDrawUnlocked = true;
           playGachaRevealFanfare(3);
-          showToast('10연 뽑기 해금 완료! 이제 950P로 10회를 한번에 뽑을 수 있습니다.');
+          showToast('연속 뽑기 해금 완료! 이제 10연 / 50연 / 100연 뽑기를 이용할 수 있습니다.');
           syncLoginUI();
           await saveProfile();
           return;
         }
-        if (player.points < MULTI_DRAW_COST) {
-          showToast(`포인트가 부족합니다. (${player.points.toLocaleString('ko-KR')}P / ${MULTI_DRAW_COST}P)`);
+        const costLabel = cost.toLocaleString('ko-KR');
+        if (player.points < cost) {
+          showToast(`포인트가 부족합니다. (${player.points.toLocaleString('ko-KR')}P / ${costLabel}P)`);
           return;
         }
         gachaRunning = true;
-        player.points -= MULTI_DRAW_COST;
+        player.points -= cost;
 
         const results = [];
+        const groupedMap = new Map();
+        const tierCounts = { 1: 0, 2: 0, 3: 0, 4: 0 };
         let maxTier = 1;
         let newCount = 0;
         let dupCount = 0;
-        for (let i = 0; i < 10; i++) {
+        for (let i = 0; i < count; i++) {
           const idx = rollOneCarIndex();
           const prevQty = getCarCount(idx);
           const isNew = prevQty === 0;
@@ -5935,11 +5493,19 @@
           const afterQty = player.carCounts[idx];
           if (isNew) newCount++; else dupCount++;
           const tierNum = APEX_CAR_META[idx].tier || 1;
+          tierCounts[tierNum] = (tierCounts[tierNum] || 0) + 1;
           if (tierNum > maxTier) maxTier = tierNum;
           results.push({ idx, isNew, qty: afterQty, tierNum });
+          const existing = groupedMap.get(idx);
+          if (existing) {
+            existing.drawn += 1;
+            existing.qty = afterQty;
+          } else {
+            groupedMap.set(idx, { idx, drawn: 1, isNew, qty: afterQty, tierNum });
+          }
         }
         syncOwnedFromCounts();
-        const bestEntry = results.slice().sort((a, b) => b.tierNum - a.tierNum)[0];
+        const bestEntry = results.slice().sort((a, b) => (b.tierNum - a.tierNum) || (b.idx - a.idx))[0];
         selectCar(bestEntry.idx, false);
         buildCarThumbStrip();
         syncLoginUI();
@@ -5968,21 +5534,21 @@
         flash.classList.remove('boom');
 
         let tick = 0;
-        const maxTicks = 12;
-        function spin10() {
+        const maxTicks = count >= 100 ? 16 : (count >= 50 ? 14 : 12);
+        function spinMulti() {
           const previewIdx = Math.floor(Math.random() * APEX_CAR_META.length);
           const pm = APEX_CAR_META[previewIdx];
           const pt = TIER_INFO[pm.tier || 1];
           if (carThumbUrls[previewIdx]) img.src = carThumbUrls[previewIdx];
           stage.style.setProperty('--gacha-color', pt.color);
           renderGachaCrestSvg(pm.tier || 1);
-          label.textContent = `10x SUMMONING... (${tick + 1}/${maxTicks})`;
+          label.textContent = `${count}x SUMMONING... (${tick + 1}/${maxTicks})`;
           title.textContent = pm.name;
-          sub.textContent = `${MULTI_DRAW_COST}P MULTI DRAW`;
-          playGachaTick(260 + tick * 42);
+          sub.textContent = `${costLabel}P MULTI DRAW`;
+          playGachaTick(260 + tick * 38);
           tick++;
           if (tick < maxTicks) {
-            setTimeout(spin10, 55 + tick * 8);
+            setTimeout(spinMulti, 50 + tick * 7);
           } else {
             const winTier = TIER_INFO[maxTier];
             stage.style.setProperty('--gacha-color', winTier.color);
@@ -5992,25 +5558,47 @@
             if (multiGrid) {
               multiGrid.style.display = 'grid';
               multiGrid.innerHTML = '';
-              results.forEach((res, i) => {
-                const m = APEX_CAR_META[res.idx];
-                const t = TIER_INFO[res.tierNum];
-                const card = document.createElement('div');
-                card.className = 'gacha-mini-card';
-                card.style.setProperty('--gc', t.color);
-                card.style.animationDelay = `${i * 0.055}s`;
-                card.innerHTML = `
-                  <img src="${carThumbUrls[res.idx] || ''}" alt="${m.name}">
-                  <span class="gacha-mini-tier">${t.label}</span>
-                  <span class="gacha-mini-tag ${res.isNew ? 'new' : ''}">${res.isNew ? 'NEW' : `x${res.qty}`}</span>
-                  <div class="gacha-mini-meta"><span>${m.num}</span><span>${m.short.replace(/^\d+\s*/, '')}</span></div>
-                `;
-                multiGrid.appendChild(card);
-              });
+              if (count <= 10) {
+                results.forEach((res, i) => {
+                  const m = APEX_CAR_META[res.idx];
+                  const t = TIER_INFO[res.tierNum];
+                  const card = document.createElement('div');
+                  card.className = 'gacha-mini-card';
+                  card.style.setProperty('--gc', t.color);
+                  card.style.animationDelay = `${i * 0.055}s`;
+                  card.innerHTML = `
+                    <img src="${carThumbUrls[res.idx] || ''}" alt="${m.name}">
+                    <span class="gacha-mini-tier">${t.label}</span>
+                    <span class="gacha-mini-tag ${res.isNew ? 'new' : ''}">${res.isNew ? 'NEW' : `x${res.qty}`}</span>
+                    <div class="gacha-mini-meta"><span>${m.num}</span><span>${m.short.replace(/^\d+\s*/, '')}</span></div>
+                  `;
+                  multiGrid.appendChild(card);
+                });
+              } else {
+                const grouped = Array.from(groupedMap.values())
+                  .sort((a, b) => (b.tierNum - a.tierNum) || (a.idx - b.idx));
+                grouped.forEach((res, i) => {
+                  const m = APEX_CAR_META[res.idx];
+                  const t = TIER_INFO[res.tierNum];
+                  const card = document.createElement('div');
+                  card.className = 'gacha-mini-card';
+                  card.style.setProperty('--gc', t.color);
+                  card.style.animationDelay = `${i * 0.05}s`;
+                  card.innerHTML = `
+                    <img src="${carThumbUrls[res.idx] || ''}" alt="${m.name}">
+                    <span class="gacha-mini-tier">${t.label}</span>
+                    <span class="gacha-mini-tag ${res.isNew ? 'new' : ''}">${res.isNew ? `NEW +${res.drawn}` : `+${res.drawn}`}</span>
+                    <div class="gacha-mini-meta"><span>${m.num} ${m.short.replace(/^\d+\s*/, '')}</span><span>x${res.qty}</span></div>
+                  `;
+                  multiGrid.appendChild(card);
+                });
+              }
             }
-            label.textContent = `10x DRAW COMPLETE (${winTier.label})`;
+            label.textContent = `${count}x DRAW COMPLETE (${winTier.label})`;
             title.textContent = `신규 ${newCount}대 / 중복 ${dupCount}대`;
-            sub.textContent = `최고 등급: ${winTier.label} / 보유 총 ${getTotalCarUnits()}대`;
+            sub.textContent = count > 10
+              ? `MYTHIC ${tierCounts[4]} · EPIC ${tierCounts[3]} · RARE ${tierCounts[2]} · COMMON ${tierCounts[1]} / 보유 총 ${getTotalCarUnits()}대`
+              : `최고 등급: ${winTier.label} / 보유 총 ${getTotalCarUnits()}대`;
             void flash.offsetWidth;
             flash.classList.add('boom');
             r1.classList.add('pulse');
@@ -6020,7 +5608,11 @@
             gachaRunning = false;
           }
         }
-        spin10();
+        spinMulti();
+      }
+
+      function handleMultiDrawButton() {
+        return handleMultiDraw(10, MULTI_DRAW_COST);
       }
 
       document.getElementById('btn-gacha-done').addEventListener('click', () => {
@@ -6927,6 +6519,8 @@
       });
       document.getElementById('btn-car-gacha').addEventListener('click', drawRandomCar);
       document.getElementById('btn-car-gacha10').addEventListener('click', handleMultiDrawButton);
+      document.getElementById('btn-car-gacha50').addEventListener('click', () => handleMultiDraw(50, MULTI_DRAW_50_COST));
+      document.getElementById('btn-car-gacha100').addEventListener('click', () => handleMultiDraw(100, MULTI_DRAW_100_COST));
       document.getElementById('btn-car-launch').addEventListener('click', () => {
         if (!isCarOwned(selectedCarIdx)) {
           selectCar(0, false);
@@ -6955,6 +6549,7 @@
         camera.aspect = window.innerWidth / window.innerHeight;
         camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
+        postFX.setSize(window.innerWidth, window.innerHeight);
       });
 
       const gachaStageEl = document.getElementById('screen-gacha');
@@ -6986,6 +6581,7 @@
         const dt = Math.min(0.05, (now - prevTime) / 1000);
         prevTime = now;
         const tSec = now * 0.001;
+        skyObj.uniforms.uTime.value = tSec;
 
         if (gameScreen === 'race') {
           boostPadTex.offset.y -= dt * 1.8;
@@ -6995,8 +6591,23 @@
           updateMultiplayerRace(dt, tSec);
           updateObstacles(tSec, dt);
           updateApexParticles(dt);
-          if (!isMobileDevice && (shadowTick++ & 1) === 0) renderer.shadowMap.needsUpdate = true;
-          renderer.render(scene, camera);
+          const isBoostingNow = car.activeBoostTimer > 0 || car.padBoostTimer > 0 || car.miniTurboTimer > 0;
+          const brakingNow = keys.down || touchInput.down;
+          worldHD.updateWorld(dt, tSec, {
+            carPos: carGroup.position,
+            carHeading: car.heading,
+            carDriftAngle: car.driftAngle,
+            isBraking: brakingNow,
+            boostIntensity: isBoostingNow ? 1.0 : 0.0,
+            boostColorHex: APEX_CAR_META[selectedCarIdx].boostColor,
+            isDark: state.dark,
+            isCity: state.track.themeType === 'city',
+            fogColor: scene.fog.color,
+            fogDensity: scene.fog.density
+          });
+          skyDome.position.copy(camera.position);
+          if (dirLight.castShadow && (shadowTick++ & 1) === 0) renderer.shadowMap.needsUpdate = true;
+          postFX.render(scene, camera);
 
           // Mobile auto-scaler: keep locked 60fps even on older phones
           if (isMobileDevice) {
@@ -7007,9 +6618,11 @@
               if (fps < 48 && mobileDpr > 0.78) {
                 mobileDpr = 0.78;
                 renderer.setPixelRatio(mobileDpr);
+                postFX.setSize(window.innerWidth, window.innerHeight);
               } else if (fps >= 57 && mobileDpr < 1.0) {
                 mobileDpr = 1.0;
                 renderer.setPixelRatio(mobileDpr);
+                postFX.setSize(window.innerWidth, window.innerHeight);
               }
               mobFpsAcc = 0;
               mobFpsFrames = 0;
@@ -7021,24 +6634,39 @@
         if (fireflyPoints) {
           fireflyPoints.position.y = Math.sin(now * 0.0018) * 1.4;
         }
+        postFX.speedFactor = 0.0;
+        postFX.boostFactor = 0.0;
 
         if (gameScreen === 'title') {
-          const ang = tSec * 0.30;
+          const ang = tSec * 0.24;
           const st = state.samples.length ? getSampleAtU(state.track.startU).pos : new THREE.Vector3(0, 0, 260);
-          camera.position.set(st.x + Math.sin(ang) * 32, st.y + 10.5 + Math.sin(tSec * 0.5) * 2.2, st.z + Math.cos(ang) * 32);
-          camera.lookAt(st.x, st.y + 2.2, st.z);
+          camera.position.set(st.x + Math.sin(ang) * 24, st.y + 6.8 + Math.sin(tSec * 0.45) * 1.6, st.z + Math.cos(ang) * 24);
+          camera.lookAt(st.x, st.y + 1.8, st.z);
           if (camera.fov !== 44) { camera.fov = 44; camera.updateProjectionMatrix(); }
+          updateShadowFollow(st.x, st.y, st.z);
+          worldHD.updateWorld(dt, tSec, {
+            carPos: carGroup.position, carHeading: car.heading, carDriftAngle: 0,
+            isBraking: false, boostIntensity: 0.25, boostColorHex: APEX_CAR_META[selectedCarIdx].boostColor,
+            isDark: state.dark, isCity: state.track.themeType === 'city',
+            fogColor: scene.fog.color, fogDensity: scene.fog.density
+          });
         } else if (gameScreen === 'map') {
-          const ang = tSec * 0.18;
+          const ang = tSec * 0.16;
           const rad = state.presetKey === 'countryside' ? 760 : 580;
-          camera.position.set(Math.sin(ang) * rad, 340, Math.cos(ang) * rad);
+          camera.position.set(Math.sin(ang) * rad, 320, Math.cos(ang) * rad);
           camera.lookAt(0, 0, 0);
           if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
+          worldHD.updateWorld(dt, tSec, {
+            carPos: carGroup.position, carHeading: car.heading, carDriftAngle: 0,
+            isBraking: false, boostIntensity: 0, boostColorHex: 0x00f5d4,
+            isDark: state.dark, isCity: state.track.themeType === 'city',
+            fogColor: scene.fog.color, fogDensity: scene.fog.density
+          });
         } else if (gameScreen === 'car') {
-          // Live Interactive 3D Garage Showcase (drag to orbit, wheel/pinch to zoom, hover to boost!)
+          // Live Interactive 3D Luxury Penthouse Garage Showcase
           if (!garageDragging) {
             if (garageIdleTimer > 0) garageIdleTimer -= dt;
-            else garageAngle += dt * (garagePreviewBoost ? 0.55 : 0.28);
+            else garageAngle += dt * (garagePreviewBoost ? 0.55 : 0.26);
           }
           garageDist += (garageDistTarget - garageDist) * Math.min(1, dt * 8.5);
           const targetM = garagePreviewBoost ? 1 : 0;
@@ -7073,10 +6701,12 @@
           if (camera.fov !== 42) { camera.fov = 42; camera.updateProjectionMatrix(); }
         }
 
-        renderer.render(scene, camera);
+        skyDome.position.copy(camera.position);
+        postFX.render(scene, camera);
       }
 
       window.onload = function () {
+        applyGraphicsQuality(gfxQuality, true);
         loadPreset('city', true);
         applyTheme(true);
         drawMapPreview('city', 'map-preview-city');
