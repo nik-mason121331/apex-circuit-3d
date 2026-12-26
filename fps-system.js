@@ -893,8 +893,15 @@
       { x: -90.0, y: 0.0, z:-350.0, role: 'rusher' },
       { x: 520.0, y: 0.0, z:-160.0, role: 'heavy' },
       { x:-520.0, y: 0.0, z: 160.0, role: 'sniper' },
+      { x:  14.0, y: 0.0, z: 540.0, role: 'assault' },
+      { x: -14.0, y: 0.0, z: 610.0, role: 'rusher' },
+      { x:  38.0, y: 0.0, z: 430.0, role: 'sniper' },
+      { x: -38.0, y: 0.0, z: 360.0, role: 'heavy' },
       { x: 780.0, y: 0.0, z: 220.0, role: 'assault' },
-      { x:-780.0, y: 0.0, z:-220.0, role: 'heavy' }
+      { x:-780.0, y: 0.0, z:-220.0, role: 'heavy' },
+      { x:  18.0, y: 0.0, z: 1240.0, role: 'assault' },
+      { x: -18.0, y: 0.0, z: 1120.0, role: 'rusher' },
+      { x:  44.0, y: 0.0, z:  960.0, role: 'sniper' }
     ];
 
     function pickSafeHotspot(maxRadius, avoidPos) {

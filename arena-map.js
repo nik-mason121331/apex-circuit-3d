@@ -221,10 +221,11 @@
     let ZONE_PHASES = [];
     function rebuildZonePhases() {
       const R = ARENA_RADIUS;
+      const tScale = mapScale === 4 ? 1.55 : 1.0;
       ZONE_PHASES = [
-        { wait: 26, shrink: 32, targetR: Math.round(R * 0.68), dps: 4 },
-        { wait: 22, shrink: 28, targetR: Math.round(R * 0.42), dps: 6 },
-        { wait: 20, shrink: 26, targetR: Math.round(R * 0.22), dps: 9 },
+        { wait: Math.round(28 * tScale), shrink: Math.round(40 * tScale), targetR: Math.round(R * 0.68), dps: 4 },
+        { wait: Math.round(24 * tScale), shrink: Math.round(34 * tScale), targetR: Math.round(R * 0.42), dps: 6 },
+        { wait: Math.round(20 * tScale), shrink: Math.round(28 * tScale), targetR: Math.round(R * 0.22), dps: 9 },
         { wait: 18, shrink: 24, targetR: Math.round(R * 0.11), dps: 13 },
         { wait: 15, shrink: 22, targetR: 48,                   dps: 18 }
       ];
@@ -886,29 +887,114 @@
         [   0, -250, 0]
       ].forEach(([bx, bz, yaw]) => buildEnterableBunker(bx, bz, yaw, 13, 10, 3.9));
 
-      // Outer 2x & 4x Districts: Enterable Bunkers, Container Mazes & Roadside Checkpoints!
-      const outerRings = mapScale === 4 ? [360, 560, 820, 1120] : [360, 540];
+      // Outer 2x & 4x Districts: Enterable 2F Outposts, Bunkers, Silo Farms, Overpass Arches, Container Mazes & Street Cover!
+      function buildOutpost2F(ox, oz) {
+        // Enterable 14m x 12m 2-Story Tactical Outpost with Breakable Windows & Exterior Rooftop Stairs!
+        const H = 4.2, T = 0.56, w = 14, d = 12;
+        addCoverOBB(ox, oz - d * 0.5, w, H, T, 0, MAT.bldgExt, 'concrete', 'outpost_wall');
+        addCoverOBB(ox - w * 0.5, oz, T, H, d, 0, MAT.bldgExt, 'concrete', 'outpost_wall');
+        addCoverOBB(ox + w * 0.5, oz, T, H, d, 0, MAT.bldgExt, 'concrete', 'outpost_wall');
+        // Front wall (+Z) with 3.8m doorway + 2 breakable glass windows
+        addCoverOBB(ox - 4.4, oz + d * 0.5, 5.2, 1.0, T, 0, MAT.bldgExt, 'concrete', 'outpost_sill');
+        addCoverOBB(ox - 4.4, oz + d * 0.5, 5.2, 1.0, T, 0, MAT.bldgExt, 'concrete', 'outpost_hdr', { baseY: 3.2 });
+        addBreakableGlass(ox - 4.4, oz + d * 0.5, 4.6, 2.2, 0.12, 1.0);
+        addCoverOBB(ox + 4.4, oz + d * 0.5, 5.2, 1.0, T, 0, MAT.bldgExt, 'concrete', 'outpost_sill');
+        addCoverOBB(ox + 4.4, oz + d * 0.5, 5.2, 1.0, T, 0, MAT.bldgExt, 'concrete', 'outpost_hdr', { baseY: 3.2 });
+        addBreakableGlass(ox + 4.4, oz + d * 0.5, 4.6, 2.2, 0.12, 1.0);
+        addCoverOBB(ox, oz + d * 0.5, 3.8, 1.0, T, 0, MAT.bldgExt, 'concrete', 'outpost_door_hdr', { baseY: 3.2 });
+        // Interior cover desk
+        addCoverOBB(ox, oz - 1.5, 4.0, 1.15, 1.3, 0, MAT.deskMat, 'wood', 'outpost_desk');
+        // Rooftop sniper deck + parapet cover + exterior staircase on East side!
+        addFloorSlab(ox, oz, w + 0.5, d + 0.5, H, 0.36, MAT.concrete, true);
+        addCoverOBB(ox, oz - d * 0.5, w, 1.15, 0.48, 0, MAT.concrete, 'concrete', 'outpost_parapet', { baseY: H });
+        addCoverOBB(ox, oz + d * 0.5, w, 1.15, 0.48, 0, MAT.concrete, 'concrete', 'outpost_parapet', { baseY: H });
+        addCoverOBB(ox - w * 0.5, oz, 0.48, 1.15, d, 0, MAT.concrete, 'concrete', 'outpost_parapet', { baseY: H });
+        addStairRamp(ox + w * 0.5 + 1.8, oz, 3.0, 11.2, 0.0, H, '-z');
+        addFloorSlab(ox + w * 0.5 + 1.8, oz - 6.2, 3.4, 2.6, H, 0.32, MAT.steelDeck, false);
+      }
+
+      function buildSiloCluster(sx, sz) {
+        // Twin Industrial Fuel Silo Tanks + Concrete Blast Bund Wall (great flanking cover!)
+        [-4.2, 4.2].forEach((off, idx) => {
+          const tank = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.1, 10.5, 16), idx === 0 ? MAT.steelDeck : MAT.containerRust);
+          tank.position.set(sx + off, 5.25, sz); tank.castShadow = true; tank.receiveShadow = true;
+          tank.userData.surfaceMat = 'metal';
+          arenaGroup.add(tank); coverMeshes.push(tank);
+          coverBoxes.push({ cx: sx + off, cz: sz, hx: 3.0, hz: 3.0, cos: 1, sin: 0, yaw: 0, baseY: 0, topY: 10.5, label: 'silo', matType: 'metal', destructible: false, broken: false });
+        });
+        addCoverOBB(sx, sz + 5.6, 13.0, 1.45, 0.9, 0, MAT.concrete, 'concrete', 'silo_bund');
+        addCoverOBB(sx, sz - 5.6, 13.0, 1.45, 0.9, 0, MAT.concrete, 'concrete', 'silo_bund');
+      }
+
+      function buildOverpassArch(ax, az, alongX) {
+        // Highway Overpass Viaduct Arch spanning across Main Avenues with thick cover pillars!
+        const spanW = alongX ? 9.0 : 28.0;
+        const spanD = alongX ? 28.0 : 9.0;
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(spanW, 1.4, spanD), MAT.concrete);
+        deck.position.set(ax, 7.6, az); deck.castShadow = true; deck.receiveShadow = true;
+        deck.userData.surfaceMat = 'concrete'; arenaGroup.add(deck); coverMeshes.push(deck);
+        [-12.5, 12.5].forEach(off => {
+          const px = alongX ? ax : ax + off;
+          const pz = alongX ? az + off : az;
+          addCoverOBB(px, pz, 2.6, 7.0, 2.6, 0, MAT.concrete, 'concrete', 'overpass_pillar');
+        });
+        // Roadside Jersey barriers under the overpass!
+        const bx1 = alongX ? ax : ax - 6.5, bz1 = alongX ? az - 6.5 : az;
+        const bx2 = alongX ? ax : ax + 6.5, bz2 = alongX ? az + 6.5 : az;
+        addCoverOBB(bx1, bz1, alongX ? 1.2 : 4.2, 1.25, alongX ? 4.2 : 1.2, 0, MAT.sandbag, 'concrete', 'road_cover');
+        addCoverOBB(bx2, bz2, alongX ? 1.2 : 4.2, 1.25, alongX ? 4.2 : 1.2, 0, MAT.sandbag, 'concrete', 'road_cover');
+      }
+
+      // Highway Overpass Arches & Roadside Guard Cover along all 4 Main Avenues!
+      const avenueDists = mapScale === 4 ? [210, 440, 720, 1020, 1260] : [200, 380, 560];
+      avenueDists.forEach((d, idx) => {
+        buildOverpassArch(0,  d, false);
+        buildOverpassArch(0, -d, false);
+        buildOverpassArch( d, 0, true);
+        buildOverpassArch(-d, 0, true);
+        // Alternating roadside military cover clusters between overpasses so avenues are packed with cover!
+        const mid = d - 75;
+        if (mid > 95) {
+          addCoverOBB( 11,  mid, 2.4, 2.6, 8.5, 0.08, MAT.containerBlue, 'metal', 'road_container');
+          addCoverOBB(-11, -mid, 2.4, 2.6, 8.5, -0.08, MAT.containerOlive, 'metal', 'road_container');
+          addCoverOBB( mid,  11, 8.5, 2.6, 2.4, 0.08, MAT.containerRust, 'metal', 'road_container');
+          addCoverOBB(-mid, -11, 8.5, 2.6, 2.4, -0.08, MAT.containerRed, 'metal', 'road_container');
+        }
+      });
+
+      // Dense Multi-Ring Urban Compounds (2F Outposts, Bunkers, Silo Farms, Container Mazes, Watchtowers & Checkpoints!)
+      const outerRings = mapScale === 4 ? [310, 480, 660, 860, 1080, 1280] : [295, 435, 575, 650];
       const cMats = [MAT.containerBlue, MAT.containerOlive, MAT.containerRust, MAT.containerRed];
       outerRings.forEach((ringR, rIdx) => {
-        const count = rIdx === 0 ? 10 : (rIdx === 1 ? 12 : 14);
+        const count = rIdx === 0 ? 12 : (rIdx === 1 ? 16 : (rIdx === 2 ? 18 : 20));
         for (let k = 0; k < count; k++) {
-          const ang = (k / count) * Math.PI * 2 + rIdx * 0.27;
+          const ang = (k / count) * Math.PI * 2 + rIdx * 0.23;
           const cx = Math.cos(ang) * ringR;
           const cz = Math.sin(ang) * ringR;
-          if (k % 3 === 0) {
-            // Enterable Tactical Bunker
+          // Keep the 4 main avenues clear of central blockage!
+          if (Math.abs(cx) < 22 || Math.abs(cz) < 22) continue;
+          const mod = (k + rIdx) % 5;
+          if (mod === 0) {
+            buildOutpost2F(cx, cz);
+          } else if (mod === 1) {
             buildEnterableBunker(cx, cz, -ang + Math.PI * 0.5, 14, 11, 4.0);
-          } else if (k % 3 === 1) {
-            // U-Shaped 3-Container Hiding Maze (great ambush cover!)
+          } else if (mod === 2) {
+            buildSiloCluster(cx, cz);
+          } else if (mod === 3) {
             const y0 = -ang;
             addCoverOBB(cx, cz, 12.2, 3.1, 2.8, y0, cMats[(k + rIdx) % 4], 'metal', 'container');
             const lx = cx + Math.sin(y0) * 6.5, lz = cz + Math.cos(y0) * 6.5;
             addCoverOBB(lx, lz, 9.6, 3.1, 2.6, y0 + 0.55, cMats[(k + rIdx + 1) % 4], 'metal', 'container');
             addCoverOBB(cx - Math.sin(y0) * 5.2, cz - Math.cos(y0) * 5.2, 2.2, 1.5, 2.2, y0, MAT.crate, 'wood', 'crate', { destructible: true, hp: 35 });
           } else {
-            // Sandbag + Concrete Checkpoint Trench
-            addCoverOBB(cx, cz, 8.4, 1.35, 1.3, -ang + Math.PI * 0.5, MAT.sandbag, 'concrete', 'checkpoint');
-            addCoverOBB(cx + Math.cos(ang) * 4.5, cz + Math.sin(ang) * 4.5, 4.2, 2.6, 1.2, -ang, MAT.concrete, 'concrete', 'checkpoint_wall');
+            // Elevated Watchtower or Fortified Trench!
+            if (k % 2 === 0 && ringR < ARENA_RADIUS - 80) {
+              buildSniperTower(cx, cz, -ang + Math.PI * 0.5);
+            } else {
+              addCoverOBB(cx, cz, 9.0, 1.38, 1.4, -ang + Math.PI * 0.5, MAT.sandbag, 'concrete', 'checkpoint');
+              addCoverOBB(cx + Math.cos(ang) * 5.0, cz + Math.sin(ang) * 5.0, 5.2, 2.8, 1.2, -ang, MAT.concrete, 'concrete', 'checkpoint_wall');
+              addCoverOBB(cx - Math.cos(ang) * 4.2, cz - Math.sin(ang) * 4.2, 2.0, 1.5, 2.0, -ang, MAT.crate, 'wood', 'crate', { destructible: true, hp: 35 });
+            }
           }
         }
       });

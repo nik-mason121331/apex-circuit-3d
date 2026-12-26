@@ -4190,7 +4190,9 @@
               mmMetrics.dirty = true;
             }
             fpsSystem.resetRunState();
-            fpsSystem.enterFPS(new THREE.Vector3(0, 0, 14), Math.PI, 0);
+            // Spawn on the outer perimeter edge (comfortably inside initial Blue Zone) facing INWARD toward the city!
+            const outerR = arenaSystem ? (arenaSystem.ARENA_RADIUS - 56) : 664;
+            fpsSystem.enterFPS(new THREE.Vector3(0, 0, outerR), Math.PI, 0);
           }
           if (combatDirector) combatDirector.startMatch();
           raceCountdown = 0;
