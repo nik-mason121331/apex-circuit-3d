@@ -644,7 +644,11 @@
 
     const enemyGroup = new THREE.Group();
     scene.add(enemyGroup);
-    const enemies = [];       // { root, bodyMesh, headMesh, legL, legR, flashMesh, hp, maxHp, alive, respawnTimer, pos, patrolPts, patrolIdx, fireCd, strafeDir }
+    const enemies = [];       // Active 22-slot 3D articulated rig pool streamed around the player!
+    const worldBots = [];     // Full 200 (2x) / 400 (4x) real Battle Royale combatants tracked across entire map!
+    const MAX_ACTIVE_3D_BOTS = 22;
+    let streamBotAcc = 0;
+    let zoneBotAcc = 0;
     const enemyHitMeshes = [];
     const enemyBullets = [];
 
@@ -821,34 +825,216 @@
       return fps.ammoPools[getAmmoType(wId)] || 0;
     }
 
-    function spawnEnemyBot(spawnX, spawnZ, patrolPts, role = 'assault', spawnY = 0, garrisonIdx = -1) {
+    const ROLE_STATS = {
+      assault: { hp: 82,  pts: 18, spd: 4.5, range: 52, dmg: 6,  label: '돌격병' },
+      rusher:  { hp: 68,  pts: 20, spd: 6.6, range: 20, dmg: 8,  label: '돌파병' },
+      sniper:  { hp: 72,  pts: 28, spd: 3.3, range: 96, dmg: 14, label: '저격수' },
+      heavy:   { hp: 165, pts: 40, spd: 2.8, range: 44, dmg: 8,  label: '중장갑병' }
+    };
+
+    function getAliveWorldBotCount() {
+      let c = 0;
+      for (let i = 0; i < worldBots.length; i++) if (worldBots[i].alive) c++;
+      return c;
+    }
+
+    function createPooledRigSlot(role = 'assault') {
       const rig = window.ApexHumanRig.createHumanRig({ isPlayer: false, role });
-      rig.root.position.set(spawnX, spawnY, spawnZ);
+      rig.root.visible = false;
       enemyGroup.add(rig.root);
-
-      const stats = {
-        assault: { hp: 82,  pts: 18, spd: 4.5, range: 52, dmg: 6, label: '돌격병' },
-        rusher:  { hp: 68,  pts: 20, spd: 6.6, range: 20, dmg: 8, label: '돌파병' },
-        sniper:  { hp: 72,  pts: 28, spd: 3.3, range: 96, dmg: 14, label: '저격수' },
-        heavy:   { hp: 165, pts: 40, spd: 2.8, range: 44, dmg: 8, label: '중장갑병' }
-      }[role] || { hp: 82, pts: 18, spd: 4.5, range: 52, dmg: 6, label: '돌격병' };
-
+      const st = ROLE_STATS[role] || ROLE_STATS.assault;
       const bot = {
-        rig, role, roleLabel: stats.label, root: rig.root, bodyMesh: rig.bodyMesh, torsoMat: rig.torsoMat, headMesh: rig.headMesh,
+        rig, role, roleLabel: st.label, root: rig.root, bodyMesh: rig.bodyMesh, torsoMat: rig.torsoMat, headMesh: rig.headMesh,
         flashMesh: rig.flashMesh, laserBeam: rig.laserBeam, stridePhase: Math.random() * 6.28, moveSpd: 0, recoilAnim: 0,
-        aimCharge: 0, baseSpd: stats.spd, attackRange: stats.range, bulletDmg: stats.dmg, bounty: stats.pts,
-        hp: stats.hp, maxHp: stats.hp, alive: true, dying: false, respawnTimer: 0, fallTimer: 0,
-        hitFlash: 0, stunTimer: 0, crouchTimer: 0, fragCd: 7 + Math.random() * 8, garrisonIdx,
+        aimCharge: 0, baseSpd: st.spd, attackRange: st.range, bulletDmg: st.dmg, bounty: st.pts,
+        hp: st.hp, maxHp: st.hp, alive: false, dying: false, respawnTimer: 0, fallTimer: 0,
+        hitFlash: 0, stunTimer: 0, crouchTimer: 0, fragCd: 7 + Math.random() * 8, garrisonIdx: -1,
+        vBot: null,
         knockVel: new THREE.Vector3(),
-        pos: new THREE.Vector3(spawnX, spawnY, spawnZ),
-        spawnPos: new THREE.Vector3(spawnX, spawnY, spawnZ),
-        patrolPts, patrolIdx: 0, fireCd: 0.9 + Math.random() * 1.1, flashTimer: 0, strafeDir: Math.random() < 0.5 ? 1 : -1
+        pos: new THREE.Vector3(0, 0, 0),
+        spawnPos: new THREE.Vector3(0, 0, 0),
+        patrolPts: [], patrolIdx: 0, fireCd: 0.9 + Math.random() * 1.1, flashTimer: 0, strafeDir: Math.random() < 0.5 ? 1 : -1
       };
       rig.bodyMesh.userData.enemyRef = bot; rig.bodyMesh.userData.isHead = false;
       rig.headMesh.userData.enemyRef = bot; rig.headMesh.userData.isHead = true;
       enemies.push(bot);
       enemyHitMeshes.push(rig.bodyMesh, rig.headMesh);
       return bot;
+    }
+
+    function bindVirtualBotToSlot(slot, vb) {
+      const st = ROLE_STATS[vb.role] || ROLE_STATS.assault;
+      slot.vBot = vb;
+      vb.boundSlot = slot;
+      slot.role = vb.role;
+      slot.roleLabel = st.label;
+      slot.baseSpd = st.spd;
+      slot.attackRange = st.range;
+      slot.bulletDmg = st.dmg;
+      slot.bounty = st.pts;
+      slot.hp = vb.hp;
+      slot.maxHp = vb.maxHp;
+      slot.stunTimer = vb.stunTimer || 0;
+      slot.garrisonIdx = vb.garrisonIdx ?? -1;
+      slot.alive = true;
+      slot.dying = false;
+      slot.fallTimer = 0;
+      slot.hitFlash = 0;
+      slot.aimCharge = 0;
+      slot.fireCd = 0.65 + Math.random() * 0.9;
+      slot.knockVel.set(0, 0, 0);
+      slot.pos.set(vb.x, vb.y, vb.z);
+      slot.spawnPos.set(vb.x, vb.y, vb.z);
+      slot.root.position.copy(slot.pos);
+      slot.root.rotation.set(0, Math.random() * Math.PI * 2, 0);
+      slot.root.visible = true;
+      if (slot.torsoMat) { slot.torsoMat.emissive.setHex(0x000000); slot.torsoMat.emissiveIntensity = 0; }
+      if (slot.laserBeam) slot.laserBeam.visible = false;
+    }
+
+    function unbindSlot(slot) {
+      if (slot.vBot) {
+        if (slot.alive) {
+          slot.vBot.x = slot.pos.x;
+          slot.vBot.y = slot.pos.y;
+          slot.vBot.z = slot.pos.z;
+          slot.vBot.hp = slot.hp;
+          slot.vBot.stunTimer = slot.stunTimer;
+        }
+        slot.vBot.boundSlot = null;
+        slot.vBot = null;
+      }
+      slot.alive = false;
+      if (!slot.dying) slot.root.visible = false;
+      if (slot.laserBeam) slot.laserBeam.visible = false;
+    }
+
+    function populateWorldBots() {
+      worldBots.length = 0;
+      const scale = (arenaSystem && arenaSystem.getMapScale) ? arenaSystem.getMapScale() : 2;
+      const R = arenaSystem ? arenaSystem.ARENA_RADIUS : 720;
+      const totalBots = scale === 4 ? 400 : 200; // 200 on 2x small map, 400 on 4x mega map!
+      const roles = ['assault', 'assault', 'assault', 'rusher', 'rusher', 'sniper', 'heavy'];
+
+      // 1) Seed all hardcoded fun hotspots first!
+      for (let i = 0; i < ENEMY_HOTSPOTS.length && worldBots.length < totalBots; i++) {
+        const h = ENEMY_HOTSPOTS[i];
+        if (Math.hypot(h.x, h.z) > R - 24) continue;
+        const st = ROLE_STATS[h.role] || ROLE_STATS.assault;
+        worldBots.push({
+          id: worldBots.length, x: h.x, y: h.y, z: h.z, role: h.role,
+          hp: st.hp, maxHp: st.hp, alive: true, stunTimer: 0, garrisonIdx: h.y > 0.5 ? 1 : -1,
+          boundSlot: null
+        });
+      }
+
+      // 2) Populate remaining combatants across outer avenues, compounds, bunkers & city rings (so player hits action immediately from outer spawn!)
+      let seed = 1337;
+      const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+      while (worldBots.length < totalBots) {
+        const idx = worldBots.length;
+        const role = roles[idx % roles.length];
+        const st = ROLE_STATS[role];
+        let x = 0, z = 0;
+        if (idx % 5 === 0) {
+          // Cluster around a hardcoded hotspot so every compound has a real squad!
+          const hs = ENEMY_HOTSPOTS[Math.floor(rand() * ENEMY_HOTSPOTS.length)];
+          if (Math.hypot(hs.x, hs.z) < R - 30) {
+            const a = rand() * Math.PI * 2, d = 6 + rand() * 22;
+            x = hs.x + Math.cos(a) * d; z = hs.z + Math.sin(a) * d;
+          } else {
+            const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * (R - 45);
+            x = Math.cos(a) * r; z = Math.sin(a) * r;
+          }
+        } else {
+          // Uniform area distribution across the entire circular city (sqrt(rand) avoids clumping only at center!)
+          const a = rand() * Math.PI * 2;
+          const r = 24 + Math.sqrt(rand()) * (R - 56);
+          x = Math.cos(a) * r; z = Math.sin(a) * r;
+        }
+        // Keep exact player outer spawn pocket (0, R-56) clear by 26m so you don't get insta-shot on frame 1!
+        if (Math.hypot(x, z - (R - 56)) < 26) z -= 36;
+        worldBots.push({
+          id: idx, x, y: 0, z, role,
+          hp: st.hp, maxHp: st.hp, alive: true, stunTimer: 0, garrisonIdx: -1,
+          boundSlot: null
+        });
+      }
+    }
+
+    function streamActiveBots(playerPos, bzRadius, bzDps, dt) {
+      if (fps.pvpDuelMode) return;
+      // A) Blue Zone Storm Attrition on ALL 200 / 400 Virtual World Combatants!
+      zoneBotAcc += dt;
+      if (zoneBotAcc >= 0.5) {
+        const stepDt = zoneBotAcc;
+        zoneBotAcc = 0;
+        let changed = false;
+        for (let i = 0; i < worldBots.length; i++) {
+          const vb = worldBots[i];
+          if (!vb.alive) continue;
+          if (vb.boundSlot && vb.boundSlot.alive) {
+            vb.x = vb.boundSlot.pos.x; vb.y = vb.boundSlot.pos.y; vb.z = vb.boundSlot.pos.z;
+            vb.hp = vb.boundSlot.hp;
+          }
+          const distC = Math.hypot(vb.x, vb.z);
+          if (distC > bzRadius) {
+            // Bots outside the Blue Zone try to run inward, while taking storm damage!
+            if (!vb.boundSlot && (vb.id % 3 === 0)) {
+              const inv = 1 / (distC || 1);
+              vb.x -= vb.x * inv * 5.2 * stepDt;
+              vb.z -= vb.z * inv * 5.2 * stepDt;
+            }
+            const stormDmg = (bzDps || 4) * 2.4 * stepDt;
+            vb.hp -= stormDmg;
+            if (vb.boundSlot && vb.boundSlot.alive) vb.boundSlot.hp = vb.hp;
+            if (vb.hp <= 0) {
+              vb.alive = false; vb.hp = 0; changed = true;
+              if (vb.boundSlot) {
+                const sl = vb.boundSlot;
+                sl.vBot = null; vb.boundSlot = null;
+                sl.alive = false; sl.dying = false; sl.root.visible = false;
+              }
+            }
+          }
+        }
+        if (changed) updateFPSHud();
+      }
+
+      // B) Stream Nearest 22 Alive World Combatants into Active 3D Rig Pool!
+      streamBotAcc += dt;
+      if (streamBotAcc < 0.30) return;
+      streamBotAcc = 0;
+
+      // Unbind any 3D rig that drifted > 175m away from the player
+      for (let i = 0; i < enemies.length; i++) {
+        const sl = enemies[i];
+        if (sl.alive && sl.vBot) {
+          const d = Math.hypot(sl.pos.x - playerPos.x, sl.pos.z - playerPos.z);
+          if (d > 175) unbindSlot(sl);
+        }
+      }
+
+      // Find free 3D slots (!alive && !dying)
+      const freeSlots = [];
+      for (let i = 0; i < enemies.length; i++) {
+        if (!enemies[i].alive && !enemies[i].dying) freeSlots.push(enemies[i]);
+      }
+      if (!freeSlots.length) return;
+
+      // Pick closest unbound alive worldBots within 165m of player!
+      const candidates = [];
+      for (let i = 0; i < worldBots.length; i++) {
+        const vb = worldBots[i];
+        if (!vb.alive || vb.boundSlot) continue;
+        const dSq = (vb.x - playerPos.x) * (vb.x - playerPos.x) + (vb.z - playerPos.z) * (vb.z - playerPos.z);
+        if (dSq <= 165 * 165) candidates.push({ vb, dSq });
+      }
+      candidates.sort((a, b) => a.dSq - b.dSq);
+      const bindN = Math.min(freeSlots.length, candidates.length);
+      for (let i = 0; i < bindN; i++) {
+        bindVirtualBotToSlot(freeSlots[i], candidates[i].vb);
+      }
     }
 
     // -----------------------------------------------------------------------
@@ -916,22 +1102,19 @@
       return pool[Math.floor(Math.random() * pool.length)];
     }
 
-    function ensureZoneEnemyCount(targetCount) {
-      if (fps.pvpDuelMode) return;
-      const bz = arenaSystem && arenaSystem.getBlueZone ? arenaSystem.getBlueZone() : { radius: 350 };
-      while (enemies.length < targetCount) {
-        const hs = pickSafeHotspot(bz.radius, fps.pos);
-        spawnEnemyBot(hs.x, hs.z, [[hs.x, hs.z]], hs.role, hs.y, -1);
-      }
-    }
-
     function spawnBossReinforcements(count = 2) {
       if (fps.pvpDuelMode) return;
       for (let i = 0; i < count; i++) {
         const hs = pickSafeHotspot(46, fps.pos);
-        spawnEnemyBot(hs.x, hs.z, [[hs.x, hs.z]], i === 0 ? 'heavy' : 'rusher', hs.y, -1);
+        const role = i === 0 ? 'heavy' : 'rusher';
+        const st = ROLE_STATS[role];
+        worldBots.push({
+          id: worldBots.length, x: hs.x, y: hs.y, z: hs.z, role,
+          hp: st.hp, maxHp: st.hp, alive: true, stunTimer: 0, garrisonIdx: -1, boundSlot: null
+        });
       }
       pushKillFeed(`보스 정예 증원 ${count}명 투입!`, 'obj');
+      updateFPSHud();
     }
 
     // -----------------------------------------------------------------------
@@ -1014,14 +1197,12 @@
     }
     function deployGarrisonForSite(siteIdx) {
       const site = BREACH_SITES[siteIdx % BREACH_SITES.length];
-      const garrisonBots = enemies.filter(e => e.garrisonIdx >= 0);
-      site.defenders.forEach((d, idx) => {
-        const b = garrisonBots[idx];
-        if (!b) return;
-        b.alive = true; b.dying = false; b.hp = b.maxHp; b.stunTimer = 0; b.aimCharge = 0; b.hitFlash = 0;
-        b.knockVel.set(0, 0, 0);
-        b.pos.set(d.x, d.y, d.z); b.spawnPos.set(d.x, d.y, d.z);
-        b.root.visible = true; b.root.position.copy(b.pos); b.root.rotation.set(0, 0, 0);
+      site.defenders.forEach((d) => {
+        const st = ROLE_STATS[d.role] || ROLE_STATS.assault;
+        worldBots.push({
+          id: worldBots.length, x: d.x, y: d.y, z: d.z, role: d.role,
+          hp: st.hp, maxHp: st.hp, alive: true, stunTimer: 0, garrisonIdx: 1, boundSlot: null
+        });
       });
     }
 
@@ -1089,20 +1270,14 @@
         addTarget('drone', Math.cos(a) * 78, 8.2 + (i % 2) * 2.5, Math.sin(a) * 78, -a, { speed: 1.2 + (i % 3) * 0.2 });
       }
 
-      // 2) 9 Smart Human Soldiers: 4 Indoor Garrison Defenders (inside the active Breach Building!) + 5 Street Flankers!
+      // 2) Populate 200 (2x) / 400 (4x) Real Battle Royale Combatants + 22 Active 3D Rig Streaming Pool!
       breachOp.siteIdx = 0;
       breachOp.progress = 0;
-      BREACH_SITES[0].defenders.forEach((d, idx) => {
-        spawnEnemyBot(d.x, d.z, [[d.x, d.z]], d.role, d.y, idx);
-      });
-      const streetRoutes = [
-        { x:  12, z: -18, role: 'assault', pts: [[12, -18], [32, -12], [18, 6]] },
-        { x: -16, z:  -6, role: 'rusher',  pts: [[-16, -6], [-10, 16], [10, 14]] },
-        { x:  10, z:  34, role: 'assault', pts: [[10, 34], [-10, 36], [14, 18]] },
-        { x: -24, z:  12, role: 'sniper',  pts: [[-24, 12], [-14, 22], [-30, 8]] },
-        { x:   6, z: -42, role: 'heavy',   pts: [[-12, -42], [18, -42]] }
-      ];
-      streetRoutes.forEach(r => spawnEnemyBot(r.x, r.z, r.pts, r.role, 0, -1));
+      populateWorldBots();
+      const poolRoles = ['assault', 'rusher', 'sniper', 'heavy'];
+      for (let i = 0; i < MAX_ACTIVE_3D_BOTS; i++) {
+        createPooledRigSlot(poolRoles[i % poolRoles.length]);
+      }
       setupBreachBeacon();
 
       // 3) Weapons & Ammo are 100% purchased via [B] Armory Points Shop (No free map weapon drops!)
@@ -1594,8 +1769,13 @@
       if (bot.hp <= 0) {
         bot.alive = false;
         bot.dying = true;
-        bot.fallTimer = 2.4;      // Realistic 2.4s death collapse on floor before reinforcement!
-        bot.respawnTimer = 3.2;   // Fast 3.2s pacing — never an empty dead map!
+        bot.fallTimer = 2.2;      // Realistic death collapse on floor; slot frees up afterward to stream next nearby bot!
+        if (bot.vBot) {
+          bot.vBot.alive = false;
+          bot.vBot.hp = 0;
+          bot.vBot.boundSlot = null;
+          bot.vBot = null;
+        }
         if (bot.laserBeam) bot.laserBeam.visible = false;
         fps.kills++; fps.sessionHits++;
         fps.hitStopTimer = isRoadkill ? 0.018 : 0.028;
@@ -2455,7 +2635,9 @@
       if (catEl)  catEl.textContent  = fps.reloading ? '재장전' : (fps.thirdPerson ? '3인칭 [P]' : '1인칭 [P]');
       if (ammoEl) ammoEl.textContent = fps.reloading ? '--' : String(fps.mags[wId]);
       if (maxEl)  maxEl.textContent  = `/ ${getWeaponReserve(wId)}`;
-      if (scoreEl) scoreEl.textContent = `킬 ${fps.kills} · ${curPts.toLocaleString()} P`;
+      if (scoreEl) scoreEl.textContent = fps.pvpDuelMode
+        ? `킬 ${fps.kills} · ${curPts.toLocaleString()} P`
+        : `생존 적 ${getAliveWorldBotCount()} · 킬 ${fps.kills} · ${curPts.toLocaleString()} P`;
       if (comboEl) comboEl.style.opacity = '0';
       if (hpBar) hpBar.style.width = `${Math.max(0, Math.min(100, fps.hp))}%`;
       if (apBar) apBar.style.width = `${Math.max(0, Math.min(100, (fps.armor / fps.maxArmor) * 100))}%`;
@@ -2566,36 +2748,21 @@
         }
       }
 
+      // Stream nearest 22 alive bots from the 200/400 world population + apply Blue Zone storm attrition!
+      const bzNow = arenaSystem && arenaSystem.getBlueZone ? arenaSystem.getBlueZone() : { radius: 700, dps: 4 };
+      streamActiveBots(activeTargetPos, bzNow.radius, bzNow.dps, dt);
+
       for (let i = 0; i < (fps.pvpDuelMode ? 0 : enemies.length); i++) {
         const e = enemies[i];
         if (!e.alive) {
           if (e.laserBeam) e.laserBeam.visible = false;
-          // Realistic 2.4s Backward Death Collapse Animation on Ground!
+          // Realistic 2.2s Backward Death Collapse Animation on Ground, then slot becomes free for streaming!
           if (e.dying) {
             e.fallTimer -= dt;
-            const collapse = Math.min(1, (2.4 - Math.max(0, e.fallTimer)) / 0.38);
+            const collapse = Math.min(1, (2.2 - Math.max(0, e.fallTimer)) / 0.36);
             e.root.rotation.x = -collapse * (Math.PI * 0.48);
             e.root.position.y = e.pos.y + (1 - collapse) * 0.05 + collapse * 0.18;
             if (e.fallTimer <= 0) { e.dying = false; e.root.visible = false; }
-          }
-          e.respawnTimer -= dt;
-          if (e.respawnTimer <= 0 && !e.dying) {
-            e.alive = true; e.dying = false; e.hp = e.maxHp; e.aimCharge = 0; e.stunTimer = 0;
-            e.hitFlash = 0; e.knockVel.set(0, 0, 0);
-            if (e.torsoMat) { e.torsoMat.emissive.setHex(0x000000); e.torsoMat.emissiveIntensity = 0; }
-            if (e.garrisonIdx >= 0) {
-              const site = BREACH_SITES[breachOp.siteIdx % BREACH_SITES.length];
-              const d = site.defenders[e.garrisonIdx % site.defenders.length];
-              e.pos.set(d.x, d.y, d.z); e.spawnPos.set(d.x, d.y, d.z);
-            } else {
-              // Spawn at hardcoded fun tactical hotspots strictly inside current Blue Zone!
-              const bz = arenaSystem && arenaSystem.getBlueZone ? arenaSystem.getBlueZone() : { radius: 350 };
-              const hs = pickSafeHotspot(bz.radius, activeTargetPos);
-              e.pos.set(hs.x, hs.y, hs.z);
-              e.spawnPos.set(hs.x, hs.y, hs.z);
-            }
-            e.root.visible = true;
-            e.root.position.copy(e.pos); e.root.rotation.set(0, 0, 0);
           }
           continue;
         }
@@ -3234,10 +3401,7 @@
           (zDmg) => { if (sfx) sfx.playZoneZap(); damagePlayer(zDmg, tSec); },
           (phaseNum) => {
             if (sfx) sfx.playZoneHorn();
-            // Escalate enemy density as Blue Zone shrinks (Phase 1: 9 -> Phase 2: 12 -> Phase 3: 15 -> Phase 4+: 18!)
-            const targetBots = Math.min(18, 9 + phaseNum * 3);
-            ensureZoneEnemyCount(targetBots);
-            pushKillFeed(`자기장 ${phaseNum}단계 축소 시작 · 적 증원 (${targetBots}명)`, 'obj');
+            pushKillFeed(`자기장 ${phaseNum}단계 축소 시작 · 생존 적 ${getAliveWorldBotCount()}명`, 'obj');
           },
           () => {
             // Maximum Blue Zone shrink reached -> Spawn the 4-pattern APEX VALKYRIE MK-II Final Boss!
@@ -3530,9 +3694,9 @@
       },
       setTouchFire: (down) => { fps.mouseDown = down; if (down) triggerFire(true); },
       toggleAds: () => { fps.ads = !fps.ads; },
-      getRadarData: () => ({ active: fps.active, pos: fps.pos, yaw: fps.yaw, enemies, drops: groundDrops, supplies: supplyDrops }),
+      getRadarData: () => ({ active: fps.active, pos: fps.pos, yaw: fps.yaw, enemies, worldBots, drops: groundDrops, supplies: supplyDrops }),
       getTargetCount: () => targets.length,
-      getEnemyCount: () => enemies.length,
+      getEnemyCount: () => getAliveWorldBotCount(),
       getDropCount: () => groundDrops.length
     };
   }

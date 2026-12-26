@@ -3405,11 +3405,14 @@
             mmCtx.arc(ox, oz, Math.max(7, objSite.r * mmMetrics.scale), 0, Math.PI * 2);
             mmCtx.stroke();
           }
-          // Red enemy AI bot dots
+          // All 200 (2x) / 400 (4x) Alive Enemy Combatants on Tactical Radar!
           mmCtx.fillStyle = '#ef4444';
-          rd.enemies.forEach(e => {
+          const radarBots = (rd.worldBots && rd.worldBots.length) ? rd.worldBots : rd.enemies;
+          radarBots.forEach(e => {
             if (!e.alive) return;
-            mmCtx.beginPath(); mmCtx.arc(toX(e.pos.x), toZ(e.pos.z), 4.0, 0, Math.PI * 2); mmCtx.fill();
+            const ex = e.pos ? e.pos.x : e.x;
+            const ez = e.pos ? e.pos.z : e.z;
+            mmCtx.beginPath(); mmCtx.arc(toX(ex), toZ(ez), 2.3, 0, Math.PI * 2); mmCtx.fill();
           });
           // ★3+ Pursuit Cars (Flashing Magenta Squares) & ★5 Boss Gunship (Giant Pulsing Skull/Star Ring!)
           if (combatDirector) {
