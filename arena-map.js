@@ -962,6 +962,130 @@
         }
       });
 
+      // =======================================================================
+      // 4C) TALL VERTICAL LANDMARKS INSIDE THE PLAYABLE CITY:
+      //     - 34m~68m Lit Urban Skyscrapers (with Enterable Ground Colonnade!)
+      //     - 16.8m Climbable 4-Story Tactical Sniper High-Rises (Full Stairs to Roof!)
+      //     - 44m~56m Construction Tower Cranes & Aviation-Beacon Radio Masts!
+      // =======================================================================
+      const beaconRedMat = new THREE.MeshBasicMaterial({ color: 0xff2b2b });
+      const craneYellowMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.45, roughness: 0.42 });
+
+      function buildSkyscraperTower(tx, tz, w, d, h, styleIdx = 0) {
+        const sMat = skylineMats[styleIdx % skylineMats.length];
+        // Upper skyscraper tower shaft (y = 5.2 .. h) resting on 4 corner lobby pillars so players can run/hide underneath!
+        const shaftH = h - 5.2;
+        const shaft = new THREE.Mesh(new THREE.BoxGeometry(w, shaftH, d), sMat);
+        shaft.position.set(tx, 5.2 + shaftH * 0.5, tz);
+        shaft.castShadow = true; shaft.receiveShadow = true;
+        shaft.userData.surfaceMat = 'concrete';
+        arenaGroup.add(shaft); coverMeshes.push(shaft);
+        ceilingSlabs.push({ minX: tx - w * 0.5, maxX: tx + w * 0.5, minZ: tz - d * 0.5, maxZ: tz + d * 0.5, bottomY: 5.0, topY: 5.4 });
+        // Solid central elevator core + 4 heavy corner columns (creates a cool enterable ground-floor lobby!)
+        addCoverOBB(tx, tz, w * 0.46, 5.4, d * 0.46, 0, MAT.bldgExt, 'concrete', 'sky_core');
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+          addCoverOBB(tx + sx * (w * 0.5 - 1.2), tz + sz * (d * 0.5 - 1.2), 2.2, 5.4, 2.2, 0, MAT.concrete, 'concrete', 'sky_pillar');
+        });
+        // Stepped penthouse crown + twin antennas + red aviation warning beacon on top!
+        const crown = new THREE.Mesh(new THREE.BoxGeometry(w * 0.68, 4.2, d * 0.68), MAT.darkSteel);
+        crown.position.set(tx, h + 2.1, tz); arenaGroup.add(crown);
+        const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.36, 12.0, 6), MAT.steelDeck);
+        spire.position.set(tx, h + 10.2, tz); arenaGroup.add(spire);
+        const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), beaconRedMat);
+        beacon.position.set(tx, h + 16.4, tz); arenaGroup.add(beacon);
+      }
+
+      function buildClimbableHighRise(hx, hz) {
+        // 4-Story (16.8m) Climbable Concrete Tactical Tower with Wrap-Around Exterior Stairs to 16.8m Rooftop Deck!
+        const w = 13, d = 13, floorH = 4.2, floors = 4;
+        const totalH = floorH * floors; // 16.8m!
+        // Ground-to-4F solid core + breakable observation windows on 2F/3F
+        addCoverOBB(hx, hz, w, totalH, d, 0, MAT.bldgExt, 'concrete', 'highrise_core');
+        // Rooftop walkable sniper deck (y = 16.8m) + waist-high parapet walls on 3 sides!
+        addFloorSlab(hx, hz, w + 0.6, d + 0.6, totalH, 0.38, MAT.concrete, true);
+        addCoverOBB(hx, hz - d * 0.5, w, 1.2, 0.5, 0, MAT.concrete, 'concrete', 'hr_parapet', { baseY: totalH });
+        addCoverOBB(hx, hz + d * 0.5, w, 1.2, 0.5, 0, MAT.concrete, 'concrete', 'hr_parapet', { baseY: totalH });
+        addCoverOBB(hx - w * 0.5, hz, 0.5, 1.2, d, 0, MAT.concrete, 'concrete', 'hr_parapet', { baseY: totalH });
+        // 4-Flight Exterior Switchback Staircase wrapping cleanly up to y = 16.8m!
+        // Flight 1 (East side, -Z: 0 -> 4.2m) + Landing 1
+        addStairRamp(hx + w * 0.5 + 1.7, hz, 3.0, 12.4, 0.0, 4.2, '-z');
+        addFloorSlab(hx + w * 0.5 + 1.7, hz - d * 0.5 - 1.5, 3.4, 3.4, 4.2, 0.30, MAT.steelDeck, false);
+        // Flight 2 (North side, -X: 4.2 -> 8.4m) + Landing 2
+        addStairRamp(hx, hz - d * 0.5 - 1.7, 3.0, 12.4, 4.2, 8.4, '-x');
+        addFloorSlab(hx - w * 0.5 - 1.5, hz - d * 0.5 - 1.5, 3.4, 3.4, 8.4, 0.30, MAT.steelDeck, false);
+        // Flight 3 (West side, +Z: 8.4 -> 12.6m) + Landing 3
+        addStairRamp(hx - w * 0.5 - 1.7, hz, 3.0, 12.4, 8.4, 12.6, '+z');
+        addFloorSlab(hx - w * 0.5 - 1.5, hz + d * 0.5 + 1.5, 3.4, 3.4, 12.6, 0.30, MAT.steelDeck, false);
+        // Flight 4 (South side, +X: 12.6 -> 16.8m) + Top Bridge onto Roof!
+        addStairRamp(hx, hz + d * 0.5 + 1.7, 3.0, 12.4, 12.6, 16.8, '+x');
+        addFloorSlab(hx + w * 0.5 + 1.4, hz + d * 0.5 + 1.4, 3.6, 3.6, 16.8, 0.30, MAT.steelDeck, false);
+        addFloorSlab(hx + w * 0.5 + 0.6, hz + d * 0.5 - 1.4, 2.6, 3.2, 16.8, 0.30, MAT.steelDeck, false);
+      }
+
+      function buildTowerCrane(cx, cz, yaw = 0, h = 46) {
+        const grp = new THREE.Group();
+        grp.position.set(cx, 0, cz); grp.rotation.y = yaw;
+        const mast = new THREE.Mesh(new THREE.BoxGeometry(2.4, h, 2.4), craneYellowMat);
+        mast.position.y = h * 0.5; mast.castShadow = true; grp.add(mast);
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.2, 3.6), MAT.darkSteel);
+        cab.position.set(0, h - 1.6, 0); grp.add(cab);
+        const jib = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.2, 46), craneYellowMat);
+        jib.position.set(0, h + 0.8, 12); jib.castShadow = true; grp.add(jib);
+        const counter = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.8, 6.5), MAT.concrete);
+        counter.position.set(0, h + 0.6, -13); grp.add(counter);
+        const tip = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), beaconRedMat);
+        tip.position.set(0, h + 3.2, 34); grp.add(tip);
+        arenaGroup.add(grp);
+        addCoverOBB(cx, cz, 3.2, 6.0, 3.2, yaw, MAT.concrete, 'concrete', 'crane_base');
+      }
+
+      // Place Iconic Skyscrapers, Climbable 4F Sniper High-Rises & Giant Construction Cranes across the Playable City!
+      const tallSkyscrapers = [
+        // Inner Skyline Framing the Core Plaza (R = 95m..220m)
+        [ -98,  -95, 22, 22, 54, 0],
+        [  98,  -95, 24, 20, 62, 1],
+        [ -98,  105, 20, 24, 48, 2],
+        [ 108,  112, 24, 22, 58, 0],
+        [-210, -190, 26, 24, 66, 1],
+        [ 210, -190, 24, 26, 52, 2],
+        [-210,  210, 26, 22, 60, 0],
+        [ 210,  210, 24, 24, 68, 1],
+        // Mid-Outer District High-Rises (R = 340m..580m)
+        [-360, -240, 26, 26, 56, 2],
+        [ 360, -240, 24, 26, 64, 0],
+        [-360,  260, 26, 24, 50, 1],
+        [ 360,  260, 28, 24, 62, 2],
+        [-240,  460, 26, 24, 58, 0],
+        [ 240,  460, 24, 26, 64, 1],
+        [-240, -460, 26, 26, 54, 2],
+        [ 240, -460, 24, 24, 60, 0]
+      ];
+      tallSkyscrapers.forEach(([x, z, w, d, h, si]) => buildSkyscraperTower(x, z, w, d, h, si));
+
+      // Extra Ultra-Tall Skyscrapers in 4x Mega-City Outer Districts!
+      if (mapScale === 4) {
+        [
+          [-680, -420, 30, 28, 72, 0], [ 680, -420, 28, 30, 66, 1],
+          [-680,  420, 30, 28, 68, 2], [ 680,  420, 28, 30, 74, 0],
+          [-420,  860, 28, 28, 64, 1], [ 420,  860, 30, 26, 70, 2],
+          [-420, -860, 28, 28, 62, 0], [ 420, -860, 28, 30, 68, 1],
+          [-960, -760, 32, 30, 76, 2], [ 960, -760, 30, 32, 72, 0],
+          [-960,  760, 30, 30, 68, 1], [ 960,  760, 32, 28, 74, 2]
+        ].forEach(([x, z, w, d, h, si]) => buildSkyscraperTower(x, z, w, d, h, si));
+      }
+
+      // 4 Climbable 16.8m 4-Story Tactical Sniper High-Rises (Walk ALL the way to the 16.8m roof!)
+      [[ 78, -82], [-82,  78], [ 148, 152], [-148, -152]].forEach(([hx, hz]) => buildClimbableHighRise(hx, hz));
+      if (mapScale === 4) {
+        [[320, 520], [-320, 520], [320, -520], [-320, -520]].forEach(([hx, hz]) => buildClimbableHighRise(hx, hz));
+      }
+
+      // Giant 46m~54m Construction Tower Cranes framing the urban skyline!
+      [[ 145, -145, 0.7, 48], [-155, 145, -0.8, 52], [ 440, 140, 1.2, 46], [-440, -140, -1.1, 50]].forEach(([cx, cz, yw, h]) => buildTowerCrane(cx, cz, yw, h));
+      if (mapScale === 4) {
+        [[ 820, 180, 0.5, 54], [-820, -180, -0.6, 52], [ 180, 920, 1.4, 50], [-180, -920, -1.3, 54]].forEach(([cx, cz, yw, h]) => buildTowerCrane(cx, cz, yw, h));
+      }
+
       // Dense Multi-Ring Urban Compounds (2F Outposts, Bunkers, Silo Farms, Container Mazes, Watchtowers & Checkpoints!)
       const outerRings = mapScale === 4 ? [310, 480, 660, 860, 1080, 1280] : [295, 435, 575, 650];
       const cMats = [MAT.containerBlue, MAT.containerOlive, MAT.containerRust, MAT.containerRed];
