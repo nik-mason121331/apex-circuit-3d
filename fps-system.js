@@ -130,14 +130,14 @@
       ejectVelZ: 0,
       fovKick: 0,
 
-      // Per-Weapon 3D Tactical Attachments (Gunsmith Parts — ZERO arcade upgrades!)
-      ownedAttachments: weaponsHD.WEAPON_CATALOG.map(() => new Set()),
-      equippedAttachments: weaponsHD.WEAPON_CATALOG.map(() => ({ muzzle: null, optic: null, underbarrel: null, mag: null })),
+      // Shared Gunsmith Parts Inventory + Per-Weapon 5-Slot Mounts (muzzle, optic, underbarrel, stock, mag)!
+      ownedParts: new Set(),
+      equippedAttachments: weaponsHD.WEAPON_CATALOG.map(() => ({ muzzle: null, optic: null, underbarrel: null, stock: null, mag: null })),
       shopTab: 'weapons',
       gunsmithWeaponId: 0,
 
-      // v17.0 5 Tactical Utilities + Knife Melee + Recon Scan + Directional Damage + Kill Streak!
-      utilities: { frag: 2, flash: 2, smoke: 2, c4: 1, recon: 2 },
+      // v18.0 2 Tactical Utilities (Frag + Recon) + Knife Melee + Recon Scan + Directional Damage + Kill Streak!
+      utilities: { frag: 2, recon: 2 },
       reconTimer: 0,
       flashBlind: 0,
       knifeTimer: 0,
@@ -148,12 +148,12 @@
       killStreakTimer: 0,
       breachCleared: 0,
 
-      // 5 Signature Weapons (Default: Pistol ONLY + Finite Reserve Ammo!)
+      // 5 Signature Weapons + 3 Shared Ammo Pools (light = Pistol+AR, shell = Shotgun, heavy = Sniper+RPG!)
       weaponIdx: 0,
       ownedWeapons: new Set([0]),
       quickSlots: [0, 1, 2, 3, 4],
       mags: initMags.slice(),
-      reserves: initReserves.slice(),
+      ammoPools: { light: 60, shell: 16, heavy: 8 },
       ammo: initMags[0],
       reloading: false,
       reloadTimer: 0,
@@ -813,17 +813,25 @@
       shockRings.push({ mesh: ring, life: 0.32, maxLife: 0.32, growSpeed: 5.5 });
     }
 
+    function getAmmoType(wId) {
+      const w = weaponsHD.WEAPON_CATALOG[wId];
+      return (w && w.ammoType) || 'light';
+    }
+    function getWeaponReserve(wId) {
+      return fps.ammoPools[getAmmoType(wId)] || 0;
+    }
+
     function spawnEnemyBot(spawnX, spawnZ, patrolPts, role = 'assault', spawnY = 0, garrisonIdx = -1) {
       const rig = window.ApexHumanRig.createHumanRig({ isPlayer: false, role });
       rig.root.position.set(spawnX, spawnY, spawnZ);
       enemyGroup.add(rig.root);
 
       const stats = {
-        assault: { hp: 78,  pts: 45, spd: 4.4, range: 48, dmg: 6, label: '돌격병' },
-        rusher:  { hp: 65,  pts: 50, spd: 6.5, range: 19, dmg: 8, label: '돌파병' },
-        sniper:  { hp: 70,  pts: 65, spd: 3.3, range: 82, dmg: 14, label: '저격수' },
-        heavy:   { hp: 155, pts: 90, spd: 2.8, range: 40, dmg: 8, label: '중장갑병' }
-      }[role] || { hp: 78, pts: 45, spd: 4.4, range: 48, dmg: 6, label: '돌격병' };
+        assault: { hp: 82,  pts: 18, spd: 4.5, range: 52, dmg: 6, label: '돌격병' },
+        rusher:  { hp: 68,  pts: 20, spd: 6.6, range: 20, dmg: 8, label: '돌파병' },
+        sniper:  { hp: 72,  pts: 28, spd: 3.3, range: 96, dmg: 14, label: '저격수' },
+        heavy:   { hp: 165, pts: 40, spd: 2.8, range: 44, dmg: 8, label: '중장갑병' }
+      }[role] || { hp: 82, pts: 18, spd: 4.5, range: 52, dmg: 6, label: '돌격병' };
 
       const bot = {
         rig, role, roleLabel: stats.label, root: rig.root, bodyMesh: rig.bodyMesh, torsoMat: rig.torsoMat, headMesh: rig.headMesh,
@@ -841,6 +849,82 @@
       enemies.push(bot);
       enemyHitMeshes.push(rig.bodyMesh, rig.headMesh);
       return bot;
+    }
+
+    // -----------------------------------------------------------------------
+    // HARDCODED FUN TACTICAL ENEMY SPAWN HOTSPOTS (Indoor 1F/2F, Towers, Bunkers, Ambush Alleys!)
+    // -----------------------------------------------------------------------
+    const ENEMY_HOTSPOTS = [
+      // Inner City Core & Ambush Corners (Always inside even final shrink!)
+      { x:  20.5, y: 0.0, z:  24.5, role: 'rusher' },   // Metro Cafe Storefront
+      { x:  29.0, y: 0.0, z:  22.5, role: 'assault' },  // Metro Cafe Bar
+      { x: -19.5, y: 4.2, z: -29.0, role: 'sniper' },   // Command HQ 2F Window N
+      { x: -19.5, y: 4.2, z: -22.5, role: 'assault' },  // Command HQ 2F Window S
+      { x: -25.0, y: 0.0, z: -25.0, role: 'rusher' },   // Command HQ 1F Lobby
+      { x:  37.5, y: 3.2, z: -29.0, role: 'sniper' },   // Warehouse 2F Catwalk
+      { x:  26.0, y: 0.0, z: -25.0, role: 'heavy' },    // Warehouse Loading Bay
+      { x: -27.0, y: 4.2, z:  32.0, role: 'sniper' },   // Precinct 2F Sniper Window
+      { x: -34.0, y: 0.0, z:  31.0, role: 'assault' },  // Precinct Booking Desk
+      { x:  16.0, y: 0.0, z:  -6.0, role: 'rusher' },   // East Crossroad L-Ambush
+      { x: -16.0, y: 0.0, z:   6.0, role: 'assault' },  // West Crossroad L-Ambush
+      { x:   8.0, y: 0.0, z: -38.0, role: 'heavy' },    // North Avenue Barrier
+      { x:  -8.0, y: 0.0, z:  36.0, role: 'assault' },  // South Avenue Barrier
+      // Mid-Ring Watchtowers, Hangar & Bunkers (R = 65m..260m)
+      { x:  52.0, y: 3.2, z:  63.0, role: 'sniper' },   // Hangar Control Room
+      { x:  40.0, y: 0.0, z:  66.0, role: 'heavy' },    // Hangar Floor
+      { x: 118.0, y: 4.6, z:   0.0, role: 'sniper' },   // East Sniper Watchtower
+      { x:-118.0, y: 4.6, z:   0.0, role: 'sniper' },   // West Sniper Watchtower
+      { x:   0.0, y: 4.6, z:-148.0, role: 'sniper' },   // North Sniper Watchtower
+      { x:   0.0, y: 4.6, z: 148.0, role: 'sniper' },   // South Sniper Watchtower
+      { x:  74.0, y: 0.0, z:  30.0, role: 'rusher' },   // Container Yard E
+      { x: -64.0, y: 0.0, z: -52.0, role: 'assault' },  // Container Yard NW
+      { x: 190.0, y: 0.0, z: 110.0, role: 'heavy' },    // SE Concrete Bunker
+      { x:-190.0, y: 0.0, z: 110.0, role: 'assault' },  // SW Concrete Bunker
+      { x: 190.0, y: 0.0, z:-110.0, role: 'assault' },  // NE Concrete Bunker
+      { x:-190.0, y: 0.0, z:-110.0, role: 'rusher' },   // NW Concrete Bunker
+      { x: 250.0, y: 0.0, z:   0.0, role: 'heavy' },    // East Highway Bunker
+      { x:-250.0, y: 0.0, z:   0.0, role: 'heavy' },    // West Highway Bunker
+      { x:   0.0, y: 0.0, z: 250.0, role: 'assault' },  // South Highway Bunker
+      { x:   0.0, y: 0.0, z:-250.0, role: 'assault' },  // North Highway Bunker
+      // Outer 2x / 4x District Checkpoints & Container Mazes (R = 360m..1050m)
+      { x: 350.0, y: 0.0, z:  90.0, role: 'sniper' },
+      { x:-350.0, y: 0.0, z: -90.0, role: 'heavy' },
+      { x:  90.0, y: 0.0, z: 350.0, role: 'assault' },
+      { x: -90.0, y: 0.0, z:-350.0, role: 'rusher' },
+      { x: 520.0, y: 0.0, z:-160.0, role: 'heavy' },
+      { x:-520.0, y: 0.0, z: 160.0, role: 'sniper' },
+      { x: 780.0, y: 0.0, z: 220.0, role: 'assault' },
+      { x:-780.0, y: 0.0, z:-220.0, role: 'heavy' }
+    ];
+
+    function pickSafeHotspot(maxRadius, avoidPos) {
+      const capR = Math.max(42, (maxRadius || 350) - 8);
+      const valid = ENEMY_HOTSPOTS.filter(h => {
+        const r = Math.hypot(h.x, h.z);
+        if (r > capR) return false;
+        if (avoidPos && Math.hypot(h.x - avoidPos.x, h.z - avoidPos.z) < 15) return false;
+        return true;
+      });
+      const pool = valid.length ? valid : ENEMY_HOTSPOTS.slice(0, 12);
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    function ensureZoneEnemyCount(targetCount) {
+      if (fps.pvpDuelMode) return;
+      const bz = arenaSystem && arenaSystem.getBlueZone ? arenaSystem.getBlueZone() : { radius: 350 };
+      while (enemies.length < targetCount) {
+        const hs = pickSafeHotspot(bz.radius, fps.pos);
+        spawnEnemyBot(hs.x, hs.z, [[hs.x, hs.z]], hs.role, hs.y, -1);
+      }
+    }
+
+    function spawnBossReinforcements(count = 2) {
+      if (fps.pvpDuelMode) return;
+      for (let i = 0; i < count; i++) {
+        const hs = pickSafeHotspot(46, fps.pos);
+        spawnEnemyBot(hs.x, hs.z, [[hs.x, hs.z]], i === 0 ? 'heavy' : 'rusher', hs.y, -1);
+      }
+      pushKillFeed(`보스 정예 증원 ${count}명 투입!`, 'obj');
     }
 
     // -----------------------------------------------------------------------
@@ -1043,11 +1127,8 @@
     const activeGrenades = [], plantedC4s = [], smokeClouds = [], reconDomes = [];
 
     const UTIL_CATALOG = [
-      { id: 'frag',  key: 'G', name: '세열 수류탄', price: 35, max: 5, effect: '유리 파괴 · 180 광역 폭발' },
-      { id: 'flash', key: 'T', name: '섬광탄',      price: 30, max: 5, effect: '적 4.5초 실명 · 건물 진입용' },
-      { id: 'smoke', key: 'X', name: '연막탄',      price: 30, max: 5, effect: '12초 시야 차단 · 적 조준 무력화' },
-      { id: 'c4',    key: 'E', name: 'C4 원격폭탄', price: 55, max: 3, effect: '벽/바닥 부착 · [E] 재입력 폭파' },
-      { id: 'recon', key: 'Z', name: '정찰 펄스',   price: 40, max: 4, effect: '9초 벽 투시 · 적 위치/체력 표시' }
+      { id: 'frag',  key: 'G', name: '세열 수류탄', price: 45, max: 5, imgKey: 'u_frag' },
+      { id: 'recon', key: 'Z', name: '정찰 펄스',   price: 55, max: 4, imgKey: 'u_recon' }
     ];
 
     const _projV = new THREE.Vector3();
@@ -1517,9 +1598,9 @@
         fps.killStreakCount = fps.killStreakTimer > 0 ? fps.killStreakCount + 1 : 1;
         fps.killStreakTimer = 5.5;
 
-        const feverMult = (combatDirector && combatDirector.director.feverTimer > 0) ? 1.5 : 1;
-        const baseBounty = bot.bounty || 45;
-        const pts = Math.round((isHead ? baseBounty + 20 : baseBounty) * feverMult);
+        const feverMult = (combatDirector && combatDirector.director.feverTimer > 0) ? 1.35 : 1;
+        const baseBounty = bot.bounty || 18;
+        const pts = Math.round((isHead ? baseBounty + 8 : baseBounty) * feverMult);
         fps.sessionScore += pts;
         if (onAwardPoints) onAwardPoints(pts);
 
@@ -1615,11 +1696,11 @@
         if (a.adsSpeedMult) adsSpeedMult *= a.adsSpeedMult;
         if (a.suppressed) suppressed = true;
       });
-      // When reddot is mounted on Barrett sniper, use crisp fast reflex zoom (42°) instead of forced 8× sniper FOV
-      if (meta.id === 3 && eq.optic === 'reddot') adsFov = 42;
+      // When reddot or holo is mounted on Barrett sniper, use crisp fast reflex zoom instead of forced 8× sniper FOV
+      if (meta.id === 3 && (eq.optic === 'reddot' || eq.optic === 'holo')) adsFov = 42;
       const opticCfg = weaponsHD.getOpticAdsConfig
         ? weaponsHD.getOpticAdsConfig(meta, eq)
-        : { adsOffset: meta.adsOffset, aimY: -meta.adsOffset.y, hasScopeOverlay: meta.id === 3 || eq.optic === 'acog4x', scopeLabel: eq.optic === 'acog4x' ? '4× ACOG' : (meta.id === 3 ? '8× BARRETT' : '') };
+        : { adsOffset: meta.adsOffset, aimY: -meta.adsOffset.y, hasScopeOverlay: meta.id === 3 || eq.optic === 'acog4x' || eq.optic === 'scope8x' || eq.optic === 'scope16x', scopeLabel: '' };
       return {
         recoilMult, spreadMult, reloadMult, adsFov, adsSpeedMult, suppressed,
         adsOffset: opticCfg.adsOffset,
@@ -1635,14 +1716,14 @@
       const cat = weaponsHD.ATTACHMENT_CATALOG || [];
       const part = cat.find(x => x.id === attId);
       if (!part) return false;
-      const ownedSet = fps.ownedAttachments[wId];
       const eq = fps.equippedAttachments[wId];
 
-      if (!ownedSet.has(attId)) {
+      // Shared Parts Inventory: buy ONCE, equip freely onto ANY of your weapons (mutually exclusive within same slot only)!
+      if (!fps.ownedParts.has(attId)) {
         const curPts = getPoints ? getPoints() : 0;
-        if (curPts < part.price) return false;
+        if (curPts < part.price) { if (sfx) sfx.playDryFire(); return false; }
         if (onSpendPoints && !onSpendPoints(part.price)) return false;
-        ownedSet.add(attId);
+        fps.ownedParts.add(attId);
         eq[part.slot] = attId;
         if (sfx) sfx.playPurchase();
       } else {
@@ -1650,10 +1731,9 @@
         if (sfx) sfx.playEquipSfx();
       }
 
-      // Apply 3D attachment mesh immediately if this weapon is currently equipped!
       const mods = getWeaponMods(wId);
       if (fps.mags[wId] > mods.magSize) fps.mags[wId] = mods.magSize;
-      if (part.id === 'extmag' && eq.mag === 'extmag') fps.mags[wId] = mods.magSize;
+      if ((part.id === 'extmag' || part.id === 'drum') && eq.mag === part.id) fps.mags[wId] = mods.magSize;
       if (wId === fps.weaponIdx && currentVM && weaponsHD.applyAttachmentsToModel) {
         weaponsHD.applyAttachmentsToModel(currentVM, eq);
         fps.ammo = fps.mags[wId];
@@ -1668,7 +1748,7 @@
       const wId = fps.weaponIdx;
       const mods = getWeaponMods(wId);
       if (fps.mags[wId] >= mods.magSize) return;
-      if (fps.reserves[wId] <= 0) {
+      if (getWeaponReserve(wId) <= 0) {
         if (sfx) sfx.playDryFire();
         return;
       }
@@ -1844,10 +1924,10 @@
       fps.bulletTimeActive = false; fps.btEnergy = 100; fps.autoBtTimer = 0; fps.hitStopTimer = 0;
       fps.maxDashCharges = 2; fps.dashCharges = 2; fps.dashTimer = 0; fps.dashInvuln = 0;
       fps.slideTimer = 0; fps.maxAirJumps = 1; fps.airJumpsLeft = 1; fps.fovKick = 0;
-      fps.ownedAttachments = weaponsHD.WEAPON_CATALOG.map(() => new Set());
-      fps.equippedAttachments = weaponsHD.WEAPON_CATALOG.map(() => ({ muzzle: null, optic: null, underbarrel: null, mag: null }));
+      fps.ownedParts = new Set();
+      fps.equippedAttachments = weaponsHD.WEAPON_CATALOG.map(() => ({ muzzle: null, optic: null, underbarrel: null, stock: null, mag: null }));
       fps.shopTab = 'weapons'; fps.gunsmithWeaponId = 0;
-      fps.utilities = { frag: 2, flash: 2, smoke: 2, c4: 1, recon: 2 };
+      fps.utilities = { frag: 2, recon: 2 };
       fps.reconTimer = 0; fps.flashBlind = 0; fps.knifeTimer = 0; fps.knifeCd = 0;
       fps.dirDmgTimer = 0; fps.killStreakCount = 0; fps.killStreakTimer = 0; fps.breachCleared = 0;
       while (activeGrenades.length) scene.remove(activeGrenades.pop().mesh);
@@ -1860,7 +1940,7 @@
       const dd = document.getElementById('fps-dir-dmg'); if (dd) dd.style.opacity = '0';
       fps.ownedWeapons = new Set([0]);
       fps.mags = weaponsHD.WEAPON_CATALOG.map(w => w.magSize);
-      fps.reserves = weaponsHD.WEAPON_CATALOG.map(w => w.startReserve || w.magSize * 4);
+      fps.ammoPools = { light: 60, shell: 16, heavy: 8 };
       fps.reloading = false;
       if (arenaSystem && arenaSystem.resetBlueZone) arenaSystem.resetBlueZone();
       equipWeapon(0, true);
@@ -2032,7 +2112,7 @@
         onPlayerFired(muzzleWorld, convergePoint.clone().sub(muzzleWorld).normalize(), meta.sfxType);
       }
 
-      if (fps.mags[wId] <= 0 && fps.reserves[wId] > 0) startReload();
+      if (fps.mags[wId] <= 0 && getWeaponReserve(wId) > 0) startReload();
       updateFPSHud();
     }
 
@@ -2139,86 +2219,46 @@
     function buyWeapon(wId) {
       const w = weaponsHD.WEAPON_CATALOG[wId];
       if (!w) return false;
-      if (fps.ownedWeapons.has(wId)) return equipWeapon(wId, false);
+      if (fps.ownedWeapons.has(wId)) {
+        equipWeapon(wId, false);
+        renderArmoryGrid();
+        return true;
+      }
       const cost = w.price || 0;
       const curPts = getPoints ? getPoints() : 0;
-      if (curPts < cost) {
-        if (showToast) showToast(`포인트 부족! 필요: ${cost.toLocaleString()}P (보유: ${curPts.toLocaleString()}P)`);
-        return false;
-      }
+      if (curPts < cost) { if (sfx) sfx.playDryFire(); return false; }
       if (onSpendPoints && !onSpendPoints(cost)) return false;
       fps.ownedWeapons.add(wId);
       fps.mags[wId] = w.magSize;
-      fps.reserves[wId] = w.startReserve || w.magSize * 2;
-      playKillChimeSfx(true);
+      if (sfx) sfx.playPurchase();
       equipWeapon(wId, true);
-      if (showToast) showToast(`🔫 [${w.num}] ${w.name} 구매 완료! (-${cost.toLocaleString()}P)`);
       renderArmoryGrid();
       return true;
     }
 
-    function buyAmmo(wId) {
-      const w = weaponsHD.WEAPON_CATALOG[wId];
-      if (!w || !fps.ownedWeapons.has(wId)) return false;
-      if (fps.reserves[wId] >= w.maxReserve && fps.mags[wId] >= w.magSize) {
-        if (showToast) showToast(`[${w.num}] 탄약이 이미 가득 찼습니다!`);
-        return false;
-      }
-      const cost = w.ammoPrice || 50;
-      const pack = w.ammoPack || w.magSize * 2;
+    function buyAmmoPool(ammoId) {
+      const am = (weaponsHD.AMMO_CATALOG || []).find(a => a.id === ammoId);
+      if (!am) return false;
+      const cur = fps.ammoPools[ammoId] || 0;
+      if (cur >= am.max) { if (sfx) sfx.playDryFire(); return false; }
       const curPts = getPoints ? getPoints() : 0;
-      if (curPts < cost) {
-        if (showToast) showToast(`포인트 부족! 탄약 가격: ${cost.toLocaleString()}P (보유: ${curPts.toLocaleString()}P)`);
-        return false;
-      }
-      if (onSpendPoints && !onSpendPoints(cost)) return false;
-      // Top up current mag if empty, put remainder in reserve up to maxReserve!
-      let remain = pack;
-      if (fps.mags[wId] < w.magSize) {
-        const need = Math.min(remain, w.magSize - fps.mags[wId]);
-        fps.mags[wId] += need;
-        remain -= need;
-      }
-      fps.reserves[wId] = Math.min(w.maxReserve, fps.reserves[wId] + remain);
-      if (fps.weaponIdx === wId) fps.ammo = fps.mags[wId];
-      playReloadStageSfx(2);
-      if (showToast) showToast(`📦 [${w.num}] 탄약 +${pack}발 구매 완료! (-${cost.toLocaleString()}P)`);
+      if (curPts < am.price) { if (sfx) sfx.playDryFire(); return false; }
+      if (onSpendPoints && !onSpendPoints(am.price)) return false;
+      fps.ammoPools[ammoId] = Math.min(am.max, cur + am.pack);
+      if (sfx) sfx.playPurchase();
       updateFPSHud();
       renderArmoryGrid();
       return true;
     }
 
     function buyAllAmmo() {
-      let bought = 0, totalCost = 0;
-      fps.ownedWeapons.forEach(wId => {
-        const w = weaponsHD.WEAPON_CATALOG[wId];
-        if (!w) return;
-        if (fps.reserves[wId] >= w.maxReserve && fps.mags[wId] >= w.magSize) return;
-        const cost = w.ammoPrice || 50;
-        const curPts = getPoints ? getPoints() : 0;
-        if (curPts >= cost && (!onSpendPoints || onSpendPoints(cost))) {
-          const pack = w.ammoPack || w.magSize * 2;
-          let remain = pack;
-          if (fps.mags[wId] < w.magSize) {
-            const need = Math.min(remain, w.magSize - fps.mags[wId]);
-            fps.mags[wId] += need; remain -= need;
-          }
-          fps.reserves[wId] = Math.min(w.maxReserve, fps.reserves[wId] + remain);
-          if (fps.weaponIdx === wId) fps.ammo = fps.mags[wId];
-          bought++; totalCost += cost;
-        }
+      let bought = false;
+      (weaponsHD.AMMO_CATALOG || []).forEach(am => {
+        if (buyAmmoPool(am.id)) bought = true;
       });
-      if (bought > 0) {
-        playReloadStageSfx(2);
-        if (showToast) showToast(`📦 보유 무기 ${bought}종 탄약 일괄 구매 완료! (-${totalCost.toLocaleString()}P)`);
-        updateFPSHud(); renderArmoryGrid();
-      } else {
-        if (showToast) showToast('충전할 탄약이 없거나 포인트가 부족합니다!');
-      }
-      return bought > 0;
+      return bought;
     }
 
-    let activeArmoryCat = 'all';
     function renderArmoryGrid() {
       const grid = document.getElementById('armory-grid');
       const tabs = document.getElementById('armory-tabs');
@@ -2227,14 +2267,15 @@
       if (ptsBadge) ptsBadge.textContent = `${curPts.toLocaleString()} P`;
       if (!grid) return;
 
-      // Top 3-Tab Bar: [무기 · 장비] | [총기 파츠 (8종)] | [전술 유틸 (5종)]
+      // Sleek 4-Tab Bar: [무기 (5)] | [탄약 · 장비 (5)] | [파츠 장착 (18)] | [유틸리티 (2)]
       if (tabs) {
         tabs.style.display = 'flex';
         tabs.className = 'armory-mode-tabs';
         tabs.innerHTML = `
-          <button type="button" class="armory-mode-tab ${fps.shopTab === 'weapons' ? 'active' : ''}" data-tab="weapons">무기 · 장비</button>
-          <button type="button" class="armory-mode-tab ${fps.shopTab === 'parts' ? 'active' : ''}" data-tab="parts">총기 파츠 (8종)</button>
-          <button type="button" class="armory-mode-tab ${fps.shopTab === 'utils' ? 'active' : ''}" data-tab="utils">전술 유틸 (5종)</button>
+          <button type="button" class="armory-mode-tab ${fps.shopTab === 'weapons' ? 'active' : ''}" data-tab="weapons">무기 (5)</button>
+          <button type="button" class="armory-mode-tab ${fps.shopTab === 'ammo' ? 'active' : ''}" data-tab="ammo">탄약 · 장비 (5)</button>
+          <button type="button" class="armory-mode-tab ${fps.shopTab === 'parts' ? 'active' : ''}" data-tab="parts">파츠 장착 (18)</button>
+          <button type="button" class="armory-mode-tab ${fps.shopTab === 'utils' ? 'active' : ''}" data-tab="utils">유틸리티 (2)</button>
         `;
         tabs.querySelectorAll('button').forEach(b => {
           b.addEventListener('click', () => { fps.shopTab = b.dataset.tab; renderArmoryGrid(); });
@@ -2242,130 +2283,139 @@
       }
       grid.innerHTML = '';
 
+      const getImg = (k) => (weaponsHD.getShopPreview ? weaponsHD.getShopPreview(k) : '');
+
+      // Helper: Ultra-Clean Image-Click Shop Tile (Image + Name ONLY; click image to immediately buy/equip!)
+      function makeTile({ imgKey, name, badge, priceTag, active, locked, dim, onClick }) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'shop-tile' + (active ? ' equipped' : '') + (locked ? ' locked' : '') + (dim ? ' dim' : '');
+        const imgUrl = getImg(imgKey);
+        card.innerHTML = `
+          <div class="shop-tile-media">
+            ${imgUrl ? `<img src="${imgUrl}" alt="${name}">` : `<div class="shop-tile-fallback">${name}</div>`}
+            ${badge ? `<span class="shop-tile-badge">${badge}</span>` : ''}
+            ${priceTag ? `<span class="shop-tile-price">${priceTag}</span>` : ''}
+          </div>
+          <div class="shop-tile-name">${name}</div>
+        `;
+        card.addEventListener('click', onClick);
+        return card;
+      }
+
+      if (fps.shopTab === 'weapons') {
+        weaponsHD.WEAPON_CATALOG.forEach(w => {
+          const owned = fps.ownedWeapons.has(w.id);
+          const equipped = w.id === fps.weaponIdx;
+          const canBuy = curPts >= (w.price || 0);
+          grid.appendChild(makeTile({
+            imgKey: `w${w.id}`,
+            name: w.name,
+            badge: equipped ? '장착 중' : (owned ? '보유' : ''),
+            priceTag: owned ? `${fps.mags[w.id]} / ${getWeaponReserve(w.id)}` : `${w.price} P`,
+            active: equipped,
+            locked: !owned,
+            dim: !owned && !canBuy,
+            onClick: () => {
+              if (owned) { equipWeapon(w.id, false); closeArmory(); requestLock(); }
+              else buyWeapon(w.id);
+            }
+          }));
+        });
+        return;
+      }
+
+      if (fps.shopTab === 'ammo') {
+        (weaponsHD.AMMO_CATALOG || []).forEach(am => {
+          const cur = fps.ammoPools[am.id] || 0;
+          const full = cur >= am.max;
+          grid.appendChild(makeTile({
+            imgKey: `a_${am.id}`,
+            name: am.name,
+            badge: `${cur} / ${am.max}`,
+            priceTag: full ? '최대' : `+${am.pack} · ${am.price} P`,
+            active: false,
+            locked: false,
+            dim: full || curPts < am.price,
+            onClick: () => buyAmmoPool(am.id)
+          }));
+        });
+        grid.appendChild(makeTile({
+          imgKey: 'g_medkit',
+          name: '구급상자 [H]',
+          badge: `보유 ${fps.medkits}`,
+          priceTag: '45 P',
+          active: false,
+          locked: false,
+          dim: curPts < 45,
+          onClick: () => buyMedkit()
+        }));
+        grid.appendChild(makeTile({
+          imgKey: 'g_armor',
+          name: '방탄판',
+          badge: `AP ${Math.ceil(fps.armor)}/${fps.maxArmor}`,
+          priceTag: fps.armor >= fps.maxArmor ? '최대' : '55 P',
+          active: false,
+          locked: false,
+          dim: curPts < 55 || fps.armor >= fps.maxArmor,
+          onClick: () => buyArmor()
+        }));
+        return;
+      }
+
       if (fps.shopTab === 'utils') {
         UTIL_CATALOG.forEach(u => {
           const cnt = fps.utilities[u.id] || 0;
-          const isFull = cnt >= u.max;
-          const canBuy = curPts >= u.price && !isFull;
-          const card = document.createElement('div');
-          card.className = 'armory-card' + (cnt > 0 ? ' equipped' : '');
-          card.innerHTML = `
-            <div class="part-slot-tag">단축키 [${u.key}] · 보유 ${cnt} / ${u.max}</div>
-            <div class="armory-name">${u.name}</div>
-            <div class="part-effect-txt">${u.effect}</div>
-            <div class="armory-shop-actions">
-              <button type="button" class="armory-act-btn buy ${canBuy ? '' : 'dim'}">${isFull ? '최대 보유' : `구매 +1 · ${u.price} P`}</button>
-            </div>`;
-          card.querySelector('button').addEventListener('click', () => buyUtility(u.id));
-          grid.appendChild(card);
+          const full = cnt >= u.max;
+          grid.appendChild(makeTile({
+            imgKey: u.imgKey,
+            name: `${u.name} [${u.key}]`,
+            badge: `${cnt} / ${u.max}`,
+            priceTag: full ? '최대' : `${u.price} P`,
+            active: cnt > 0,
+            locked: false,
+            dim: full || curPts < u.price,
+            onClick: () => buyUtility(u.id)
+          }));
         });
         return;
       }
 
-      if (fps.shopTab === 'parts') {
-        if (!fps.ownedWeapons.has(fps.gunsmithWeaponId)) fps.gunsmithWeaponId = fps.weaponIdx;
-        const wId = fps.gunsmithWeaponId;
-        const wMeta = weaponsHD.WEAPON_CATALOG[wId];
-        const ownedSet = fps.ownedAttachments[wId];
-        const eq = fps.equippedAttachments[wId];
+      // TAB: SHARED GUNSMITH PARTS (18 PARTS) -> Pick your weapon at top, click any part image to buy/mount!
+      if (!fps.ownedWeapons.has(fps.gunsmithWeaponId)) fps.gunsmithWeaponId = fps.weaponIdx;
+      const wId = fps.gunsmithWeaponId;
+      const eq = fps.equippedAttachments[wId];
 
-        // Owned Weapon Selector Row inside Parts Shop
-        const wBar = document.createElement('div');
-        wBar.className = 'gunsmith-weapon-bar';
-        wBar.style.gridColumn = '1 / -1';
-        Array.from(fps.ownedWeapons).sort((a, b) => a - b).forEach(oid => {
-          const wm = weaponsHD.WEAPON_CATALOG[oid];
-          const b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'gunsmith-wbtn' + (oid === wId ? ' active' : '');
-          b.textContent = wm.name;
-          b.addEventListener('click', () => { fps.gunsmithWeaponId = oid; equipWeapon(oid, true); renderArmoryGrid(); });
-          wBar.appendChild(b);
-        });
-        grid.appendChild(wBar);
-
-        const slotLabels = { muzzle: '총구', optic: '조준경', underbarrel: '하부', mag: '탄창' };
-        (weaponsHD.ATTACHMENT_CATALOG || []).forEach(part => {
-          const isOwned = ownedSet.has(part.id);
-          const isEq = eq[part.slot] === part.id;
-          const canBuy = curPts >= part.price;
-          const card = document.createElement('div');
-          card.className = 'armory-card' + (isEq ? ' equipped' : '');
-          card.innerHTML = `
-            <div class="part-slot-tag">${slotLabels[part.slot] || part.slot} · ${wMeta.catLabel}</div>
-            <div class="armory-name">${part.name}</div>
-            <div class="part-effect-txt">${part.effect}</div>
-            <div class="armory-shop-actions">
-              ${isOwned
-                ? `<button type="button" class="armory-act-btn ${isEq ? 'ammo' : 'equip'}">${isEq ? '장착 중 (해제)' : '장착'}</button>`
-                : `<button type="button" class="armory-act-btn buy ${canBuy ? '' : 'dim'}">구매 · ${part.price} P</button>`
-              }
-            </div>`;
-          card.querySelector('button').addEventListener('click', () => buyOrToggleAttachment(wId, part.id));
-          grid.appendChild(card);
-        });
-        return;
-      }
-
-      // TAB 1: 5 Weapons with REAL 3D WebGL Previews + Medkit & Armor!
-      weaponsHD.WEAPON_CATALOG.forEach(w => {
-        const owned = fps.ownedWeapons.has(w.id);
-        const equipped = w.id === fps.weaponIdx;
-        const canAffordWeapon = curPts >= (w.price || 0);
-        const canAffordAmmo = curPts >= (w.ammoPrice || 20);
-        const mods = getWeaponMods(w.id);
-        const isFullAmmo = fps.reserves[w.id] >= w.maxReserve && fps.mags[w.id] >= mods.magSize;
-        const imgUrl = weaponsHD.getWeaponPreview ? weaponsHD.getWeaponPreview(w.id) : '';
-
-        const card = document.createElement('div');
-        card.className = 'armory-card' + (equipped ? ' equipped' : '') + (owned ? '' : ' locked');
-        card.innerHTML = `
-          <div class="armory-preview-box">
-            ${imgUrl ? `<img src="${imgUrl}" alt="${w.name}" class="armory-preview-img">` : `<div class="armory-preview-fallback">${w.catLabel}</div>`}
-            <span class="armory-slot-tag">${w.num}</span>
-            ${owned ? `<span class="armory-ammo-pill">${fps.mags[w.id]} / ${fps.reserves[w.id]}</span>` : ''}
-          </div>
-          <div class="armory-name">${w.name}</div>
-          <div class="armory-shop-actions">
-            ${owned
-              ? `<button type="button" class="armory-act-btn equip" data-act="equip">${equipped ? '장착 중' : '장착'}</button>
-                 <button type="button" class="armory-act-btn ammo ${(!canAffordAmmo || isFullAmmo) ? 'dim' : ''}" data-act="ammo">${isFullAmmo ? '탄약 가득' : `탄약 +${w.ammoPack} · ${w.ammoPrice}P`}</button>`
-              : `<button type="button" class="armory-act-btn buy ${canAffordWeapon ? '' : 'dim'}" data-act="buy">구매 · ${(w.price || 0).toLocaleString()} P</button>`
-            }
-          </div>`;
-        card.querySelectorAll('button[data-act]').forEach(btn => {
-          btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const act = btn.dataset.act;
-            if (act === 'buy') buyWeapon(w.id);
-            else if (act === 'ammo') buyAmmo(w.id);
-            else if (act === 'equip') { if (equipWeapon(w.id, false)) { closeArmory(); requestLock(); } }
-          });
-        });
-        grid.appendChild(card);
+      const wBar = document.createElement('div');
+      wBar.className = 'gunsmith-weapon-bar';
+      wBar.style.gridColumn = '1 / -1';
+      Array.from(fps.ownedWeapons).sort((a, b) => a - b).forEach(oid => {
+        const wm = weaponsHD.WEAPON_CATALOG[oid];
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'gunsmith-wbtn' + (oid === wId ? ' active' : '');
+        const img = getImg(`w${oid}`);
+        b.innerHTML = `${img ? `<img src="${img}" alt="${wm.name}">` : ''}<span>${wm.name}</span>`;
+        b.addEventListener('click', () => { fps.gunsmithWeaponId = oid; equipWeapon(oid, true); renderArmoryGrid(); });
+        wBar.appendChild(b);
       });
+      grid.appendChild(wBar);
 
-      const medCard = document.createElement('div');
-      medCard.className = 'armory-card gear-card';
-      medCard.innerHTML = `
-        <div class="armory-preview-box gear-icon-box" style="color:#4ade80;">✚<span class="armory-ammo-pill">보유 ${fps.medkits}개</span></div>
-        <div class="armory-name">구급상자 (+55 HP · [H])</div>
-        <div class="armory-shop-actions">
-          <button type="button" class="armory-act-btn ammo ${curPts < 45 ? 'dim' : ''}" data-act="medkit">구매 · 45 P</button>
-        </div>`;
-      medCard.querySelector('button').addEventListener('click', () => buyMedkit());
-      grid.appendChild(medCard);
-
-      const armCard = document.createElement('div');
-      armCard.className = 'armory-card gear-card';
-      armCard.innerHTML = `
-        <div class="armory-preview-box gear-icon-box" style="color:#38bdf8;">⛨<span class="armory-ammo-pill">AP ${Math.ceil(fps.armor)}/${fps.maxArmor}</span></div>
-        <div class="armory-name">방탄판 (방탄복 100%)</div>
-        <div class="armory-shop-actions">
-          <button type="button" class="armory-act-btn equip ${(curPts < 55 || fps.armor >= fps.maxArmor) ? 'dim' : ''}" data-act="armor">${fps.armor >= fps.maxArmor ? '최대' : '구매 · 55 P'}</button>
-        </div>`;
-      armCard.querySelector('button').addEventListener('click', () => buyArmor());
-      grid.appendChild(armCard);
+      const slotLabels = { muzzle: '총구', optic: '조준경', underbarrel: '하부', stock: '개머리판', mag: '탄창' };
+      (weaponsHD.ATTACHMENT_CATALOG || []).forEach(part => {
+        const isOwned = fps.ownedParts.has(part.id);
+        const isEq = eq[part.slot] === part.id;
+        grid.appendChild(makeTile({
+          imgKey: `p_${part.id}`,
+          name: part.name,
+          badge: isEq ? `장착 중 · ${slotLabels[part.slot]}` : (isOwned ? `보유 · ${slotLabels[part.slot]}` : slotLabels[part.slot]),
+          priceTag: isEq ? '해제' : (isOwned ? '장착' : `${part.price} P`),
+          active: isEq,
+          locked: !isOwned,
+          dim: !isOwned && curPts < part.price,
+          onClick: () => buyOrToggleAttachment(wId, part.id)
+        }));
+      });
     }
     function openArmory() {
       if (!fps.active) return;
@@ -2397,7 +2447,7 @@
       if (nameEl) nameEl.textContent = m.name;
       if (catEl)  catEl.textContent  = fps.reloading ? '재장전' : (fps.thirdPerson ? '3인칭 [P]' : '1인칭 [P]');
       if (ammoEl) ammoEl.textContent = fps.reloading ? '--' : String(fps.mags[wId]);
-      if (maxEl)  maxEl.textContent  = `/ ${fps.reserves[wId]}`;
+      if (maxEl)  maxEl.textContent  = `/ ${getWeaponReserve(wId)}`;
       if (scoreEl) scoreEl.textContent = `킬 ${fps.kills} · ${curPts.toLocaleString()} P`;
       if (comboEl) comboEl.style.opacity = '0';
       if (hpBar) hpBar.style.width = `${Math.max(0, Math.min(100, fps.hp))}%`;
@@ -2414,23 +2464,15 @@
         for (let i = 0; i < fps.maxDashCharges; i++) p += (i < fps.dashCharges ? '◆ ' : '◇ ');
         dashEl.textContent = `대시 [V] ${p.trim()}`;
       }
-      // Update 5-Utility Bottom Hotbar!
-      const uMap = [
-        ['util-frag', 'frag'], ['util-flash', 'flash'], ['util-smoke', 'smoke'],
-        ['util-c4', 'c4'], ['util-recon', 'recon']
-      ];
+      // Update 2-Utility Bottom Hotbar (Frag + Recon ONLY!)
+      const uMap = [['util-frag', 'frag'], ['util-recon', 'recon']];
       uMap.forEach(([domId, key]) => {
         const el = document.getElementById(domId);
         if (!el) return;
         const cnt = fps.utilities[key] || 0;
         const iEl = el.querySelector('i');
-        if (key === 'c4' && plantedC4s.length > 0) {
-          el.classList.remove('empty'); el.classList.add('armed');
-          if (iEl) iEl.textContent = `폭파(${plantedC4s.length})`;
-        } else {
-          el.classList.remove('armed'); el.classList.toggle('empty', cnt <= 0);
-          if (iEl) iEl.textContent = String(cnt);
-        }
+        el.classList.toggle('empty', cnt <= 0);
+        if (iEl) iEl.textContent = String(cnt);
       });
     }
 
@@ -2539,12 +2581,11 @@
               const d = site.defenders[e.garrisonIdx % site.defenders.length];
               e.pos.set(d.x, d.y, d.z); e.spawnPos.set(d.x, d.y, d.z);
             } else {
-              const ang = Math.random() * Math.PI * 2;
-              const r = 24 + Math.random() * 20;
-              const rx = Math.max(-165, Math.min(165, activeTargetPos.x + Math.cos(ang) * r));
-              const rz = Math.max(-165, Math.min(165, activeTargetPos.z + Math.sin(ang) * r));
-              e.pos.set(rx, 0, rz);
-              if (arenaSystem) arenaSystem.resolveCircleCollision(e.pos, 0.7, false);
+              // Spawn at hardcoded fun tactical hotspots strictly inside current Blue Zone!
+              const bz = arenaSystem && arenaSystem.getBlueZone ? arenaSystem.getBlueZone() : { radius: 350 };
+              const hs = pickSafeHotspot(bz.radius, activeTargetPos);
+              e.pos.set(hs.x, hs.y, hs.z);
+              e.spawnPos.set(hs.x, hs.y, hs.z);
             }
             e.root.visible = true;
             e.root.position.copy(e.pos); e.root.rotation.set(0, 0, 0);
@@ -2798,12 +2839,11 @@
             breachOp.progress = 0;
             fps.breachCleared++;
             if (sfx) sfx.playObjectiveClear();
-            if (onAwardPoints) onAwardPoints(220);
-            fps.hp = Math.min(fps.maxHp, fps.hp + 35);
-            fps.armor = Math.min(fps.maxArmor, fps.armor + 25);
+            if (onAwardPoints) onAwardPoints(85);
+            fps.hp = Math.min(fps.maxHp, fps.hp + 30);
+            fps.armor = Math.min(fps.maxArmor, fps.armor + 20);
             fps.utilities.frag = Math.min(5, (fps.utilities.frag || 0) + 1);
-            fps.utilities.flash = Math.min(5, (fps.utilities.flash || 0) + 1);
-            pushKillFeed(`★ ${site.name} 점령 완료! +220P · 수류탄/섬광 보급`, 'obj');
+            pushKillFeed(`★ ${site.name} 점령 완료! +85P · 수류탄 보급`, 'obj');
             breachOp.siteIdx = (breachOp.siteIdx + 1) % BREACH_SITES.length;
             syncBreachBeaconPos();
             deployGarrisonForSite(breachOp.siteIdx);
@@ -2982,7 +3022,8 @@
           }
         } else {
           b.pos.add(stepVec); b.mesh.position.copy(b.pos); b.mesh.lookAt(b.pos.clone().add(b.vel));
-          if (b.pos.y <= 0.02 || Math.hypot(b.pos.x, b.pos.z) >= 362) hit = true;
+          const maxR = (arenaSystem ? arenaSystem.ARENA_RADIUS : 720) + 40;
+          if (b.pos.y <= 0.02 || Math.hypot(b.pos.x, b.pos.z) >= maxR) hit = true;
         }
         if (hit || b.life <= 0) { scene.remove(b.mesh); activeBullets.splice(i, 1); }
       }
@@ -3010,7 +3051,8 @@
         else if (eHits.length) detPos = eHits[0].point;
         else {
           rk.pos.add(stepVec); rk.mesh.position.copy(rk.pos); rk.mesh.lookAt(rk.pos.clone().add(rk.vel));
-          if (rk.pos.y <= 0.15 || Math.hypot(rk.pos.x, rk.pos.z) >= 219 || rk.life <= 0) detPos = rk.pos.clone();
+          const maxR = (arenaSystem ? arenaSystem.ARENA_RADIUS : 720) + 40;
+          if (rk.pos.y <= 0.15 || Math.hypot(rk.pos.x, rk.pos.z) >= maxR || rk.life <= 0) detPos = rk.pos.clone();
         }
         if (detPos) { spawnVolumetricExplosion(detPos, rk.radius, true); scene.remove(rk.mesh); activeRockets.splice(i, 1); }
       }
@@ -3183,7 +3225,21 @@
       if (arenaSystem && arenaSystem.updateBlueZone) {
         const bz = arenaSystem.updateBlueZone(dt, tSec, fps.pos,
           (zDmg) => { if (sfx) sfx.playZoneZap(); damagePlayer(zDmg, tSec); },
-          () => { if (sfx) sfx.playZoneHorn(); }
+          (phaseNum) => {
+            if (sfx) sfx.playZoneHorn();
+            // Escalate enemy density as Blue Zone shrinks (Phase 1: 9 -> Phase 2: 12 -> Phase 3: 15 -> Phase 4+: 18!)
+            const targetBots = Math.min(18, 9 + phaseNum * 3);
+            ensureZoneEnemyCount(targetBots);
+            pushKillFeed(`자기장 ${phaseNum}단계 축소 시작 · 적 증원 (${targetBots}명)`, 'obj');
+          },
+          () => {
+            // Maximum Blue Zone shrink reached -> Spawn the 4-pattern APEX VALKYRIE MK-II Final Boss!
+            if (sfx) sfx.playZoneHorn();
+            if (combatDirector && combatDirector.triggerZoneMaxBoss) {
+              combatDirector.triggerZoneMaxBoss();
+              pushKillFeed('★ 자기장 최대 축소! 최종 보스 APEX VALKYRIE 출현!', 'head');
+            }
+          }
         );
         fps.zoneOutside = bz.outside;
         const zVig = document.getElementById('fps-zone-vignette');
@@ -3193,8 +3249,9 @@
           const sec = Math.ceil(bz.timer);
           zHud.textContent = bz.outside
             ? `자기장 밖! (${Math.round(bz.radius)}m)`
-            : (bz.shrinking ? `자기장 축소 중 ${Math.round(bz.radius)}m` : `자기장 ${Math.round(bz.radius)}m · ${sec}s`);
-          zHud.style.color = bz.outside ? '#f87171' : (bz.shrinking ? '#38bdf8' : '#e2e8f0');
+            : (bz.maxShrunk ? `최종 자기장 (${Math.round(bz.radius)}m) · 보스전`
+              : (bz.shrinking ? `자기장 ${bz.phase}단계 축소 중 ${Math.round(bz.radius)}m` : `자기장 ${bz.phase}단계 ${Math.round(bz.radius)}m · ${sec}s`));
+          zHud.style.color = bz.outside ? '#f87171' : (bz.maxShrunk ? '#facc15' : (bz.shrinking ? '#38bdf8' : '#e2e8f0'));
         }
       }
 
@@ -3258,10 +3315,11 @@
         relPose = applyReloadChoreography(currentVM, prog);
         if (fps.reloadTimer <= 0) {
           const wId = fps.weaponIdx;
+          const aType = getAmmoType(wId);
           const needed = curMods.magSize - fps.mags[wId];
-          const load = Math.min(needed, fps.reserves[wId]);
+          const load = Math.min(needed, fps.ammoPools[aType] || 0);
           fps.mags[wId] += load;
-          fps.reserves[wId] -= load;
+          fps.ammoPools[aType] = Math.max(0, (fps.ammoPools[aType] || 0) - load);
           fps.ammo = fps.mags[wId];
           fps.reloading = false;
           resetVMAnimParts(currentVM);
@@ -3425,7 +3483,7 @@
       closeArmory,
       toggleArmory,
       buyWeapon,
-      buyAmmo,
+      buyAmmoPool,
       buyAllAmmo,
       buyOrToggleAttachment,
       getWeaponMods,
@@ -3433,10 +3491,10 @@
       buyMedkit,
       buyArmor,
       throwUtility,
-      triggerC4,
       triggerReconPulse,
       triggerKnifeSlash,
       buyUtility,
+      spawnBossReinforcements,
       getObjectiveSite: () => (fps.pvpDuelMode ? null : BREACH_SITES[breachOp.siteIdx % BREACH_SITES.length]),
       toggleThirdPerson,
       setMultiplayerMode,

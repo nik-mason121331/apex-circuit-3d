@@ -216,24 +216,46 @@
     };
 
     /* -----------------------------------------------------------------------
-       2. 5 SIGNATURE WEAPONS CATALOG (DEFAULT: PISTOL / 4 MAP LOOT DROPS)
+       2. 5 SIGNATURE WEAPONS, 18 SHARED GUNSMITH PARTS & 3 AMMO TYPES
        ----------------------------------------------------------------------- */
     const ATTACHMENT_SLOTS = [
       { key: 'muzzle',      label: '총구' },
       { key: 'optic',       label: '조준경' },
       { key: 'underbarrel', label: '하부' },
+      { key: 'stock',       label: '개머리판' },
       { key: 'mag',         label: '탄창' }
     ];
 
     const ATTACHMENT_CATALOG = [
-      { id: 'suppressor',  slot: 'muzzle',      name: '소음기',      price: 70,  effect: '저소음 · 반동 -22%',    recoilMult: 0.78, suppressed: true },
-      { id: 'compensator', slot: 'muzzle',      name: '보정기',      price: 65,  effect: '반동 -38% · 탄착 안정', recoilMult: 0.62, spreadMult: 0.82 },
-      { id: 'reddot',      slot: 'optic',       name: '레드닷',      price: 55,  effect: '정밀 조준 · 빠른 줌',   adsFovDelta: -8, adsSpeedMult: 1.35 },
-      { id: 'acog4x',      slot: 'optic',       name: '4배율 스코프', price: 110, effect: '4× 고배율 정밀 줌',    adsFovOverride: 24 },
-      { id: 'vgrip',       slot: 'underbarrel', name: '수직 손잡이', price: 60,  effect: '지향사격 -45% · 안정',  spreadMult: 0.55, recoilMult: 0.86 },
-      { id: 'laser',       slot: 'underbarrel', name: '전술 레이저', price: 75,  effect: '3D 그린 레이저 · -60%', spreadMult: 0.40 },
-      { id: 'extmag',      slot: 'mag',         name: '대용량 탄창', price: 85,  effect: '탄창 용량 +50%',        magMult: 1.50 },
-      { id: 'quickmag',    slot: 'mag',         name: '고속 탄창',   price: 70,  effect: '재장전 속도 +35%',      reloadMult: 0.65 }
+      // Muzzle (4)
+      { id: 'suppressor',  slot: 'muzzle',      name: '소음기',          price: 90,  recoilMult: 0.80, suppressed: true },
+      { id: 'compensator', slot: 'muzzle',      name: '보정기',          price: 80,  recoilMult: 0.65, spreadMult: 0.82 },
+      { id: 'flashhider',  slot: 'muzzle',      name: '소염기',          price: 65,  recoilMult: 0.82, spreadMult: 0.88 },
+      { id: 'muzzlebrake', slot: 'muzzle',      name: '머즐 브레이크',    price: 115, recoilMult: 0.52, spreadMult: 0.90 },
+      // Optic (5) — mutually exclusive in optic slot!
+      { id: 'reddot',      slot: 'optic',       name: '레드닷',          price: 70,  adsFovDelta: -8, adsSpeedMult: 1.35 },
+      { id: 'holo',        slot: 'optic',       name: '홀로그램',        price: 85,  adsFovDelta: -10, adsSpeedMult: 1.25 },
+      { id: 'acog4x',      slot: 'optic',       name: '4배율 스코프',     price: 130, adsFovOverride: 24 },
+      { id: 'scope8x',     slot: 'optic',       name: '8배율 스코프',     price: 190, adsFovOverride: 15 },
+      { id: 'scope16x',    slot: 'optic',       name: '16배율 스코프',    price: 280, adsFovOverride: 9 },
+      // Underbarrel (4)
+      { id: 'vgrip',       slot: 'underbarrel', name: '수직 손잡이',      price: 75,  spreadMult: 0.58, recoilMult: 0.86 },
+      { id: 'agrip',       slot: 'underbarrel', name: '앵글 그립',        price: 85,  adsSpeedMult: 1.38, recoilMult: 0.90 },
+      { id: 'laser',       slot: 'underbarrel', name: '전술 레이저',      price: 95,  spreadMult: 0.42 },
+      { id: 'bipod',       slot: 'underbarrel', name: '접이식 양각대',    price: 110, recoilMult: 0.60, spreadMult: 0.72 },
+      // Stock (2)
+      { id: 'tacstock',    slot: 'stock',       name: '전술 개머리판',    price: 90,  adsSpeedMult: 1.30, recoilMult: 0.82 },
+      { id: 'heavystock',  slot: 'stock',       name: '저격용 개머리판',  price: 135, recoilMult: 0.64, spreadMult: 0.78 },
+      // Magazine (3)
+      { id: 'extmag',      slot: 'mag',         name: '대용량 탄창',      price: 100, magMult: 1.50 },
+      { id: 'quickmag',    slot: 'mag',         name: '고속 결합 탄창',   price: 95,  reloadMult: 0.62 },
+      { id: 'drum',        slot: 'mag',         name: '60발 드럼 탄창',   price: 180, magMult: 2.00, reloadMult: 1.12 }
+    ];
+
+    const AMMO_CATALOG = [
+      { id: 'light', name: '경량탄 (권총·소총)', price: 35, pack: 45, max: 240, start: 60 },
+      { id: 'shell', name: '12G 산탄',          price: 45, pack: 12, max: 64,  start: 16 },
+      { id: 'heavy', name: '중화기탄 (저격·로켓)', price: 70, pack: 6,  max: 36,  start: 8 }
     ];
 
     const CATEGORIES = [
@@ -248,10 +270,10 @@
     const WEAPON_CATALOG = [
       {
         id: 0, num: '01', cat: 'pistol', catLabel: '권총', name: '권총 (M9A3)',
-        desc: '기본 지급',
+        desc: '기본 지급', ammoType: 'light',
         fireMode: 'semi', reloadStyle: 'pistol_mag', shellType: 'brass',
-        rpm: 440, magSize: 15, startReserve: 45, maxReserve: 120, reloadSec: 1.55, damage: 38, pellets: 1,
-        price: 0, ammoPrice: 20, ammoPack: 30,
+        rpm: 440, magSize: 15, startReserve: 45, maxReserve: 240, reloadSec: 1.55, damage: 38, pellets: 1,
+        price: 0, ammoPrice: 35, ammoPack: 45,
         spread: 0.0055, adsSpread: 0.0002, adsFov: 52, adsOffset: { x: 0.0, y: -0.076, z: -0.32 },
         recoilKick: 0.036, recoilPitch: 0.012,
         muzzleColor: 0xffb84d, tracerColor: 0xffe49e, sfxType: 'pistol', explosionRadius: 0,
@@ -260,10 +282,10 @@
       },
       {
         id: 1, num: '02', cat: 'ar', catLabel: '소총', name: '돌격소총 (M4A1)',
-        desc: '자동 연사',
+        desc: '자동 연사', ammoType: 'light',
         fireMode: 'auto', reloadStyle: 'rifle_mag', shellType: 'brass',
-        rpm: 780, magSize: 30, startReserve: 60, maxReserve: 180, reloadSec: 1.85, damage: 36, pellets: 1,
-        price: 180, ammoPrice: 35, ammoPack: 60,
+        rpm: 780, magSize: 30, startReserve: 60, maxReserve: 240, reloadSec: 1.85, damage: 36, pellets: 1,
+        price: 240, ammoPrice: 35, ammoPack: 45,
         spread: 0.006, adsSpread: 0.00025, adsFov: 44, adsOffset: { x: 0.0, y: -0.114, z: -0.30 },
         recoilKick: 0.038, recoilPitch: 0.012,
         muzzleColor: 0xffb347, tracerColor: 0xffe49e, sfxType: 'ar', explosionRadius: 0,
@@ -272,10 +294,10 @@
       },
       {
         id: 2, num: '03', cat: 'shotgun', catLabel: '샷건', name: '산탄총 (M870)',
-        desc: '근거리 8발 산탄',
+        desc: '근거리 8발 산탄', ammoType: 'shell',
         fireMode: 'semi', reloadStyle: 'shotgun_pump', shellType: 'shotgun_red',
-        rpm: 84, magSize: 8, startReserve: 16, maxReserve: 48, reloadSec: 2.35, damage: 22, pellets: 8,
-        price: 260, ammoPrice: 40, ammoPack: 16,
+        rpm: 84, magSize: 8, startReserve: 16, maxReserve: 64, reloadSec: 2.35, damage: 22, pellets: 8,
+        price: 320, ammoPrice: 45, ammoPack: 12,
         spread: 0.034, adsSpread: 0.016, adsFov: 50, adsOffset: { x: 0.0, y: -0.095, z: -0.32 },
         recoilKick: 0.115, recoilPitch: 0.044,
         muzzleColor: 0xff8c2b, tracerColor: 0xffd27a, sfxType: 'shotgun', explosionRadius: 0,
@@ -284,10 +306,10 @@
       },
       {
         id: 3, num: '04', cat: 'sniper', catLabel: '저격총', name: '저격총 (BARRETT)',
-        desc: '8배율 초고화력',
+        desc: '8배율 초고화력', ammoType: 'heavy',
         fireMode: 'semi', reloadStyle: 'sniper_bolt', shellType: 'brass_heavy',
-        rpm: 72, magSize: 10, startReserve: 10, maxReserve: 40, reloadSec: 2.75, damage: 195, pellets: 1,
-        price: 420, ammoPrice: 55, ammoPack: 10,
+        rpm: 72, magSize: 10, startReserve: 8, maxReserve: 36, reloadSec: 2.75, damage: 195, pellets: 1,
+        price: 520, ammoPrice: 70, ammoPack: 6,
         spread: 0.012, adsSpread: 0.0, adsFov: 18, adsOffset: { x: 0.0, y: -0.137, z: -0.26 },
         recoilKick: 0.18, recoilPitch: 0.068,
         muzzleColor: 0xff942e, tracerColor: 0xffe799, sfxType: 'barrett', explosionRadius: 0,
@@ -296,10 +318,10 @@
       },
       {
         id: 4, num: '05', cat: 'launcher', catLabel: '로켓', name: '로켓런처 (RPG-7)',
-        desc: '광역 폭발',
+        desc: '광역 폭발', ammoType: 'heavy',
         fireMode: 'projectile', reloadStyle: 'rpg_warhead', shellType: 'none',
-        rpm: 38, magSize: 1, startReserve: 2, maxReserve: 8, reloadSec: 2.35, damage: 280, pellets: 1,
-        price: 600, ammoPrice: 80, ammoPack: 2,
+        rpm: 38, magSize: 1, startReserve: 4, maxReserve: 36, reloadSec: 2.35, damage: 280, pellets: 1,
+        price: 720, ammoPrice: 70, ammoPack: 6,
         spread: 0.003, adsSpread: 0.0, adsFov: 46, adsOffset: { x: 0.0, y: -0.128, z: -0.34 },
         recoilKick: 0.19, recoilPitch: 0.062,
         muzzleColor: 0xff6b22, tracerColor: 0xff8833, sfxType: 'launcher', explosionRadius: 16,
@@ -811,19 +833,57 @@
         for (let g = 0; g < 3; g++) addBox(compGrp, 0.048, 0.011, 0.012, MAT.gripRub, mz.x, mz.y, mz.z - 0.018 - g * 0.022);
         compGrp.visible = false; root.add(compGrp); attachments3D.compensator = compGrp;
 
+        // 2B) 3-Prong Tactical Flash Hider
+        const fhGrp = new THREE.Group();
+        addCyl(fhGrp, 0.015, 0.016, 0.068, 12, MAT.steelDark, mz.x, mz.y, mz.z - 0.032);
+        for (let p = 0; p < 3; p++) {
+          const a = (p / 3) * Math.PI * 2;
+          addBox(fhGrp, 0.005, 0.005, 0.042, MAT.steelBrsh, mz.x + Math.cos(a) * 0.013, mz.y + Math.sin(a) * 0.013, mz.z - 0.058);
+        }
+        fhGrp.visible = false; root.add(fhGrp); attachments3D.flashhider = fhGrp;
+
+        // 2C) Heavy Twin-Baffle Tank Muzzle Brake
+        const mbGrp = new THREE.Group();
+        addBox(mbGrp, 0.056, 0.038, 0.105, MAT.gunmetal, mz.x, mz.y, mz.z - 0.05);
+        addBox(mbGrp, 0.064, 0.014, 0.018, MAT.steelBrsh, mz.x, mz.y, mz.z - 0.03);
+        addBox(mbGrp, 0.064, 0.014, 0.018, MAT.steelBrsh, mz.x, mz.y, mz.z - 0.072);
+        mbGrp.visible = false; root.add(mbGrp); attachments3D.muzzlebrake = mbGrp;
+
         // 3) Reflex Red-Dot Optic (Ultra-clear glass + laser-zeroed red dot at y = railY + 0.024!)
         const rdGrp = new THREE.Group();
         addOptic(rdGrp, 'reflex', railY, railZ);
         rdGrp.visible = false; root.add(rdGrp); attachments3D.reddot = rdGrp;
 
+        // 3B) Holographic Wide-Window Optic (y = railY + 0.031!)
+        const hlGrp = new THREE.Group();
+        addOptic(hlGrp, 'holo', railY, railZ);
+        hlGrp.visible = false; root.add(hlGrp); attachments3D.holo = hlGrp;
+
         // 4) 4x ACOG Optical Scope (Sculpted Tube + Fiber Strip + Ultra-Clear Optical Lens)
         const acogGrp = new THREE.Group();
         addBox(acogGrp, 0.032, 0.018, 0.072, MAT.steelDark, 0, railY + 0.010, railZ);
-        addCyl(acogGrp, 0.017, 0.017, 0.145, 16, MAT.gunmetal, 0, railY + 0.034, railZ);
+        addCyl(acogGrp, 0.017, 0.017, 0.145, 16, MAT.tan, 0, railY + 0.034, railZ);
         addCyl(acogGrp, 0.024, 0.017, 0.045, 16, MAT.steelDark, 0, railY + 0.034, railZ - 0.075);
         addCyl(acogGrp, 0.019, 0.019, 0.002, 14, MAT.opticGlass, 0, railY + 0.034, railZ + 0.074);
         addBox(acogGrp, 0.005, 0.005, 0.068, MAT.redDot, 0, railY + 0.054, railZ - 0.01);
         acogGrp.visible = false; root.add(acogGrp); attachments3D.acog4x = acogGrp;
+
+        // 4B) 8x Tactical Rifle Scope
+        const s8Grp = new THREE.Group();
+        addOptic(s8Grp, 'sniper', railY, railZ);
+        s8Grp.visible = false; root.add(s8Grp); attachments3D.scope8x = s8Grp;
+
+        // 4C) 16x Ultra-Precision Long-Range Sniper Scope (Extended Sunshade + Oversized Turrets!)
+        const s16Grp = new THREE.Group();
+        addBox(s16Grp, 0.026, 0.028, 0.022, MAT.steelDark, 0, railY + 0.015, railZ + 0.065);
+        addBox(s16Grp, 0.026, 0.028, 0.022, MAT.steelDark, 0, railY + 0.015, railZ - 0.065);
+        addCyl(s16Grp, 0.019, 0.019, 0.34, 18, MAT.steelDark, 0, railY + 0.042, railZ - 0.03);
+        addCyl(s16Grp, 0.033, 0.020, 0.11, 18, MAT.gunmetal,  0, railY + 0.042, railZ - 0.22);
+        addCyl(s16Grp, 0.024, 0.019, 0.055, 18, MAT.gunmetal, 0, railY + 0.042, railZ + 0.14);
+        addCyl(s16Grp, 0.022, 0.022, 0.002, 16, MAT.opticGlass, 0, railY + 0.042, railZ + 0.168);
+        addCyl(s16Grp, 0.012, 0.012, 0.026, 12, MAT.gold,     0, railY + 0.066, railZ, 0, 0, 0);
+        addCyl(s16Grp, 0.011, 0.011, 0.026, 12, MAT.gold,     0.024, railY + 0.042, railZ, 0, 0, Math.PI / 2);
+        s16Grp.visible = false; root.add(s16Grp); attachments3D.scope16x = s16Grp;
 
         // 5) Tactical Vertical Foregrip
         const vgGrp = new THREE.Group();
@@ -831,6 +891,21 @@
         addCyl(vgGrp, 0.014, 0.015, 0.105, 12, MAT.gripRub, 0, underY - 0.056, underZ, 0, 0, 0);
         for (let r = 0; r < 4; r++) addCyl(vgGrp, 0.016, 0.016, 0.006, 12, MAT.carbon, 0, underY - 0.025 - r * 0.020, underZ, 0, 0, 0);
         vgGrp.visible = false; root.add(vgGrp); attachments3D.vgrip = vgGrp;
+
+        // 5B) Angled Tactical Foregrip (AFG)
+        const agGrp = new THREE.Group();
+        addBox(agGrp, 0.032, 0.014, 0.115, MAT.steelDark, 0, underY - 0.004, underZ);
+        addBox(agGrp, 0.030, 0.032, 0.088, MAT.gripRub,   0, underY - 0.024, underZ + 0.006, -0.34, 0, 0);
+        agGrp.visible = false; root.add(agGrp); attachments3D.agrip = agGrp;
+
+        // 5C) Folding Tactical Bipod
+        const bpGrp = new THREE.Group();
+        addBox(bpGrp, 0.042, 0.018, 0.042, MAT.steelDark, 0, underY - 0.008, underZ - 0.04);
+        [-0.038, 0.038].forEach(bx => {
+          addCyl(bpGrp, 0.007, 0.007, 0.18, 8, MAT.gunmetal, bx, underY - 0.022, underZ - 0.12);
+          addCyl(bpGrp, 0.011, 0.011, 0.022, 8, MAT.gripRub, bx, underY - 0.022, underZ - 0.21);
+        });
+        bpGrp.visible = false; root.add(bpGrp); attachments3D.bipod = bpGrp;
 
         // 6) Live 3D Green Tactical Laser Sight Module + Projected Laser Beam!
         const lasGrp = new THREE.Group();
@@ -845,7 +920,21 @@
         lasGrp.add(beamMesh);
         lasGrp.visible = false; root.add(lasGrp); attachments3D.laser = lasGrp;
 
-        // 7) Extended Magazine Extension Block & 8) Quick-Draw Ranger Pull Loop (Attached to magPivot!)
+        // 6B) Tactical Collapsible Stock & 6C) Precision Heavy Sniper Stock
+        const stockZ = meta.id === 0 ? 0.16 : 0.26;
+        const tsGrp = new THREE.Group();
+        addCyl(tsGrp, 0.014, 0.014, 0.16, 10, MAT.steelDark, 0, 0.036, stockZ);
+        addBox(tsGrp, 0.040, 0.11, 0.09, MAT.carbon, 0, 0.01, stockZ + 0.09);
+        addBox(tsGrp, 0.042, 0.115, 0.016, MAT.gripRub, 0, 0.01, stockZ + 0.14);
+        tsGrp.visible = false; root.add(tsGrp); attachments3D.tacstock = tsGrp;
+
+        const hsGrp = new THREE.Group();
+        addBox(hsGrp, 0.046, 0.125, 0.18, MAT.tan, 0, 0.012, stockZ + 0.07);
+        addBox(hsGrp, 0.036, 0.032, 0.11, MAT.gripRub, 0, 0.082, stockZ + 0.05);
+        addBox(hsGrp, 0.048, 0.132, 0.022, MAT.steelDark, 0, 0.012, stockZ + 0.165);
+        hsGrp.visible = false; root.add(hsGrp); attachments3D.heavystock = hsGrp;
+
+        // 7) Extended Magazine, 8) Quick-Draw Coupled Mag & 9) 60-Round Drum Mag!
         const magHost = anim.magPivot || root;
         const extGrp = new THREE.Group();
         addBox(extGrp, 0.032, 0.072, 0.052, MAT.steelDark, 0, -0.115, 0.012, 0.16, 0, 0);
@@ -858,6 +947,11 @@
         pullLoop.rotation.y = Math.PI / 2; pullLoop.position.set(0, -0.132, 0.016);
         qkGrp.add(pullLoop);
         qkGrp.visible = false; magHost.add(qkGrp); attachments3D.quickmag = qkGrp;
+
+        const drGrp = new THREE.Group();
+        addCyl(drGrp, 0.074, 0.074, 0.052, 18, MAT.steelDark, 0, -0.095, 0.0);
+        addCyl(drGrp, 0.048, 0.048, 0.056, 14, MAT.gunmetal,  0, -0.095, 0.0);
+        drGrp.visible = false; magHost.add(drGrp); attachments3D.drum = drGrp;
       }
 
       if (!includeHands) return { group: root, meta };
@@ -907,21 +1001,24 @@
       if (opticId === 'reddot') {
         const dotY = railY + 0.024;
         const z = meta.id === 0 ? -0.26 : (meta.id === 3 ? -0.24 : -0.28);
-        return {
-          adsOffset: { x: 0.0, y: -dotY, z },
-          aimY: dotY,
-          hasScopeOverlay: false,
-          scopeLabel: ''
-        };
+        return { adsOffset: { x: 0.0, y: -dotY, z }, aimY: dotY, hasScopeOverlay: false, scopeLabel: '' };
+      }
+      if (opticId === 'holo') {
+        const dotY = railY + 0.031;
+        const z = meta.id === 0 ? -0.26 : -0.28;
+        return { adsOffset: { x: 0.0, y: -dotY, z }, aimY: dotY, hasScopeOverlay: false, scopeLabel: '' };
       }
       if (opticId === 'acog4x') {
         const axisY = railY + 0.034;
-        return {
-          adsOffset: { x: 0.0, y: -axisY, z: -0.24 },
-          aimY: axisY,
-          hasScopeOverlay: true,
-          scopeLabel: '4× ACOG'
-        };
+        return { adsOffset: { x: 0.0, y: -axisY, z: -0.24 }, aimY: axisY, hasScopeOverlay: true, scopeLabel: '4× ACOG' };
+      }
+      if (opticId === 'scope8x') {
+        const axisY = railY + 0.039;
+        return { adsOffset: { x: 0.0, y: -axisY, z: -0.24 }, aimY: axisY, hasScopeOverlay: true, scopeLabel: '8× TACTICAL' };
+      }
+      if (opticId === 'scope16x') {
+        const axisY = railY + 0.042;
+        return { adsOffset: { x: 0.0, y: -axisY, z: -0.22 }, aimY: axisY, hasScopeOverlay: true, scopeLabel: '16× PRECISION' };
       }
       // Default built-in sight (M9A3 iron, M4A1 EOTech holo, M870 ghost-ring, Barrett 8x sniper, RPG ladder)
       return {
@@ -957,16 +1054,169 @@
     }
 
     const previewCache = {};
+    const shopPreviewCache = {};
+
+    // Standalone High-Craft 3D Studio Product Models for ALL Parts, Ammo, Utilities & Gear!
+    function buildShopItem3D(key) {
+      const g = new THREE.Group();
+      if (key === 'p_suppressor') {
+        addCyl(g, 0.032, 0.032, 0.34, 20, MAT.steelDark, 0, 0, 0, 0, 0, Math.PI / 2);
+        for (let b = 0; b < 5; b++) addCyl(g, 0.0345, 0.0345, 0.011, 20, MAT.gunmetal, -0.11 + b * 0.055, 0, 0, 0, 0, Math.PI / 2);
+        addCyl(g, 0.025, 0.025, 0.035, 16, MAT.steelBrsh, -0.18, 0, 0, 0, 0, Math.PI / 2);
+      } else if (key === 'p_compensator') {
+        addBox(g, 0.17, 0.075, 0.068, MAT.steelBrsh, 0, 0, 0);
+        for (let i = 0; i < 3; i++) addBox(g, 0.022, 0.082, 0.024, MAT.steelDark, -0.04 + i * 0.042, 0, 0);
+        addCyl(g, 0.028, 0.028, 0.04, 14, MAT.gunmetal, -0.10, 0, 0, 0, 0, Math.PI / 2);
+      } else if (key === 'p_flashhider') {
+        addCyl(g, 0.026, 0.028, 0.075, 16, MAT.steelDark, -0.055, 0, 0, 0, 0, Math.PI / 2);
+        for (let p = 0; p < 3; p++) {
+          const a = (p / 3) * Math.PI * 2;
+          addBox(g, 0.10, 0.012, 0.012, MAT.steelBrsh, 0.03, Math.cos(a) * 0.022, Math.sin(a) * 0.022);
+        }
+      } else if (key === 'p_muzzlebrake') {
+        addBox(g, 0.21, 0.088, 0.092, MAT.gunmetal, 0, 0, 0);
+        addBox(g, 0.034, 0.095, 0.098, MAT.steelDark, -0.045, 0, 0);
+        addBox(g, 0.034, 0.095, 0.098, MAT.steelDark,  0.045, 0, 0);
+        addCyl(g, 0.028, 0.028, 0.04, 14, MAT.steelBrsh, -0.12, 0, 0, 0, 0, Math.PI / 2);
+      } else if (key === 'p_reddot') {
+        addBox(g, 0.14, 0.028, 0.085, MAT.steelDark, 0, -0.048, 0);
+        addBox(g, 0.028, 0.095, 0.014, MAT.gunmetal, -0.02, 0.012, -0.042);
+        addBox(g, 0.028, 0.095, 0.014, MAT.gunmetal, -0.02, 0.012,  0.042);
+        addBox(g, 0.028, 0.014, 0.098, MAT.gunmetal, -0.02, 0.058,  0);
+        addBox(g, 0.006, 0.075, 0.072, MAT.lensBlue, -0.02, 0.012,  0);
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), MAT.redDot);
+        dot.position.set(-0.015, 0.012, 0); g.add(dot);
+      } else if (key === 'p_holo') {
+        addBox(g, 0.17, 0.034, 0.096, MAT.steelDark, 0, -0.055, 0);
+        addBox(g, 0.12, 0.105, 0.016, MAT.tan, 0, 0.012, -0.046);
+        addBox(g, 0.12, 0.105, 0.016, MAT.tan, 0, 0.012,  0.046);
+        addBox(g, 0.12, 0.016, 0.108, MAT.tan, 0, 0.062,  0);
+        addBox(g, 0.006, 0.076, 0.076, MAT.lensBlue, 0, 0.012, 0);
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 8), MAT.redDot);
+        dot.position.set(0.006, 0.012, 0); g.add(dot);
+      } else if (key === 'p_acog4x') {
+        addBox(g, 0.13, 0.036, 0.052, MAT.steelDark, 0, -0.048, 0);
+        addCyl(g, 0.034, 0.034, 0.22, 18, MAT.tan, -0.01, 0.012, 0, 0, 0, Math.PI / 2);
+        addCyl(g, 0.048, 0.035, 0.085, 18, MAT.steelDark, 0.11, 0.012, 0, 0, 0, Math.PI / 2);
+        addBox(g, 0.11, 0.012, 0.012, MAT.redDot, 0.01, 0.052, 0);
+      } else if (key === 'p_scope8x') {
+        addBox(g, 0.04, 0.048, 0.042, MAT.steelDark, -0.06, -0.038, 0);
+        addBox(g, 0.04, 0.048, 0.042, MAT.steelDark,  0.06, -0.038, 0);
+        addCyl(g, 0.028, 0.028, 0.29, 18, MAT.steelDark, 0, 0.01, 0, 0, 0, Math.PI / 2);
+        addCyl(g, 0.044, 0.030, 0.095, 18, MAT.gunmetal, 0.145, 0.01, 0, 0, 0, Math.PI / 2);
+        addCyl(g, 0.036, 0.030, 0.065, 18, MAT.gunmetal, -0.14, 0.01, 0, 0, 0, Math.PI / 2);
+        addCyl(g, 0.018, 0.018, 0.034, 12, MAT.steelBrsh, 0, 0.045, 0, 0, 0, 0);
+      } else if (key === 'p_scope16x') {
+        addBox(g, 0.042, 0.052, 0.045, MAT.steelDark, -0.08, -0.04, 0);
+        addBox(g, 0.042, 0.052, 0.045, MAT.steelDark,  0.08, -0.04, 0);
+        addCyl(g, 0.030, 0.030, 0.36, 18, MAT.steelDark, -0.01, 0.012, 0, 0, 0, Math.PI / 2);
+        addCyl(g, 0.054, 0.032, 0.13, 18, MAT.gunmetal,  0.19, 0.012, 0, 0, 0, Math.PI / 2);
+        addCyl(g, 0.038, 0.030, 0.075, 18, MAT.gunmetal, -0.19, 0.012, 0, 0, 0, Math.PI / 2);
+        addCyl(g, 0.022, 0.022, 0.042, 12, MAT.gold, 0, 0.054, 0, 0, 0, 0);
+        addCyl(g, 0.020, 0.020, 0.042, 12, MAT.gold, 0, 0.012, 0.038, Math.PI / 2, 0, 0);
+      } else if (key === 'p_vgrip') {
+        addBox(g, 0.085, 0.026, 0.058, MAT.steelDark, 0, 0.072, 0);
+        addCyl(g, 0.028, 0.031, 0.18, 14, MAT.gripRub, 0, -0.025, 0, 0, 0, 0);
+        for (let r = 0; r < 4; r++) addCyl(g, 0.032, 0.032, 0.012, 14, MAT.carbon, 0, 0.03 - r * 0.038, 0, 0, 0, 0);
+      } else if (key === 'p_agrip') {
+        addBox(g, 0.21, 0.026, 0.058, MAT.steelDark, 0, 0.032, 0);
+        addBox(g, 0.15, 0.058, 0.054, MAT.gripRub, 0.01, -0.016, 0, 0, 0, -0.34);
+        addBox(g, 0.035, 0.042, 0.056, MAT.carbon, -0.085, 0.005, 0);
+      } else if (key === 'p_laser') {
+        addBox(g, 0.17, 0.054, 0.092, MAT.tan, 0, 0, 0);
+        addCyl(g, 0.016, 0.016, 0.035, 12, MAT.laserGrn, 0.095, 0.008, 0.022, 0, 0, Math.PI / 2);
+        addCyl(g, 0.016, 0.016, 0.035, 12, MAT.steelDark, 0.095, 0.008, -0.022, 0, 0, Math.PI / 2);
+        addBox(g, 0.055, 0.014, 0.055, MAT.steelDark, -0.02, 0.032, 0);
+      } else if (key === 'p_bipod') {
+        addBox(g, 0.07, 0.035, 0.068, MAT.steelDark, 0, 0.068, 0);
+        addCyl(g, 0.013, 0.013, 0.21, 10, MAT.gunmetal, 0, -0.035, -0.055, -0.45, 0, 0);
+        addCyl(g, 0.013, 0.013, 0.21, 10, MAT.gunmetal, 0, -0.035,  0.055,  0.45, 0, 0);
+        addCyl(g, 0.022, 0.022, 0.026, 10, MAT.gripRub, 0, -0.125, -0.10, 0, 0, 0);
+        addCyl(g, 0.022, 0.022, 0.026, 10, MAT.gripRub, 0, -0.125,  0.10, 0, 0, 0);
+      } else if (key === 'p_tacstock') {
+        addCyl(g, 0.026, 0.026, 0.22, 14, MAT.steelDark, -0.04, 0.036, 0, 0, 0, Math.PI / 2);
+        addBox(g, 0.16, 0.14, 0.056, MAT.carbon, 0.05, -0.01, 0);
+        addBox(g, 0.026, 0.15, 0.060, MAT.gripRub, 0.135, -0.01, 0);
+      } else if (key === 'p_heavystock') {
+        addBox(g, 0.24, 0.145, 0.064, MAT.tan, 0, -0.01, 0);
+        addBox(g, 0.14, 0.042, 0.052, MAT.gripRub, -0.02, 0.078, 0);
+        addBox(g, 0.032, 0.155, 0.068, MAT.steelDark, 0.125, -0.01, 0);
+      } else if (key === 'p_extmag') {
+        addBox(g, 0.075, 0.24, 0.046, MAT.tan, 0, 0, 0, 0, 0, -0.14);
+        addBox(g, 0.086, 0.026, 0.054, MAT.steelDark, 0.018, -0.12, 0, 0, 0, -0.14);
+        addBox(g, 0.022, 0.095, 0.050, MAT.brass, -0.005, 0.01, 0, 0, 0, -0.14);
+      } else if (key === 'p_quickmag') {
+        addBox(g, 0.068, 0.20, 0.040, MAT.steelDark, 0, 0, -0.03, 0, 0, -0.12);
+        addBox(g, 0.068, 0.20, 0.040, MAT.gunmetal,  0, 0,  0.03, 0, 0, -0.12);
+        addBox(g, 0.082, 0.034, 0.115, MAT.tan, 0, 0.01, 0);
+        const lp = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.008, 8, 16), MAT.shellRed);
+        lp.position.set(0.015, -0.118, 0); g.add(lp);
+      } else if (key === 'p_drum') {
+        addCyl(g, 0.115, 0.115, 0.078, 22, MAT.steelDark, 0, -0.03, 0, Math.PI / 2, 0, 0);
+        addCyl(g, 0.072, 0.072, 0.086, 18, MAT.gunmetal,  0, -0.03, 0, Math.PI / 2, 0, 0);
+        addBox(g, 0.062, 0.095, 0.042, MAT.steelDark, 0, 0.095, 0);
+      } else if (key === 'a_light') {
+        addBox(g, 0.16, 0.11, 0.10, MAT.olive, -0.03, -0.01, -0.02);
+        addBox(g, 0.165, 0.022, 0.105, MAT.brass, -0.03, 0.03, -0.02);
+        for (let i = 0; i < 5; i++) {
+          const bx = -0.05 + i * 0.034;
+          addCyl(g, 0.012, 0.012, 0.095, 10, MAT.brass, bx, -0.01, 0.065, 0, 0, 0);
+          const tip = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.036, 10), MAT.gold);
+          tip.position.set(bx, 0.056, 0.065); g.add(tip);
+        }
+      } else if (key === 'a_shell') {
+        addBox(g, 0.16, 0.10, 0.10, MAT.shellRed, -0.03, -0.01, -0.02);
+        for (let i = 0; i < 4; i++) {
+          const bx = -0.04 + i * 0.044;
+          addCyl(g, 0.017, 0.017, 0.088, 12, MAT.shellRed, bx, 0.005, 0.062, 0, 0, 0);
+          addCyl(g, 0.0185, 0.0185, 0.026, 12, MAT.brass, bx, -0.048, 0.062, 0, 0, 0);
+        }
+      } else if (key === 'a_heavy') {
+        addBox(g, 0.18, 0.12, 0.10, MAT.olive, -0.03, -0.01, -0.02);
+        addBox(g, 0.19, 0.024, 0.108, MAT.steelDark, -0.03, 0.055, -0.02);
+        for (let i = 0; i < 3; i++) {
+          const bx = -0.03 + i * 0.052;
+          addCyl(g, 0.016, 0.018, 0.135, 12, MAT.brass, bx, 0.0, 0.068, 0, 0, 0);
+          const tip = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.055, 12), MAT.gold);
+          tip.position.set(bx, 0.095, 0.068); g.add(tip);
+        }
+      } else if (key === 'u_frag') {
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 14), MAT.olive);
+        body.scale.set(0.95, 1.08, 0.95); g.add(body);
+        addCyl(g, 0.026, 0.032, 0.045, 12, MAT.steelDark, 0, 0.115, 0, 0, 0, 0);
+        addBox(g, 0.022, 0.11, 0.014, MAT.steelBrsh, 0.055, 0.065, 0, 0, 0, -0.35);
+        const pin = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.005, 8, 16), MAT.chrome);
+        pin.position.set(-0.045, 0.122, 0); g.add(pin);
+      } else if (key === 'u_recon') {
+        addCyl(g, 0.072, 0.082, 0.14, 18, MAT.steelDark, 0, -0.01, 0, 0, 0, 0);
+        addCyl(g, 0.078, 0.078, 0.018, 18, new THREE.MeshBasicMaterial({ color: 0x00f5d4 }), 0, 0.015, 0, 0, 0, 0);
+        addCyl(g, 0.078, 0.078, 0.014, 18, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), 0, -0.032, 0, 0, 0, 0);
+        addCyl(g, 0.008, 0.010, 0.095, 8, MAT.steelBrsh, 0, 0.10, 0, 0, 0, 0);
+      } else if (key === 'g_medkit') {
+        addBox(g, 0.20, 0.15, 0.085, MAT.tan, 0, 0, 0);
+        addBox(g, 0.18, 0.022, 0.09, MAT.steelDark, 0, 0.082, 0);
+        addBox(g, 0.078, 0.024, 0.012, MAT.shellRed, 0, 0, 0.046);
+        addBox(g, 0.024, 0.078, 0.012, MAT.shellRed, 0, 0, 0.046);
+      } else if (key === 'g_armor') {
+        addBox(g, 0.18, 0.21, 0.042, MAT.steelDark, 0, 0, 0);
+        addBox(g, 0.14, 0.15, 0.052, MAT.carbon, 0, -0.01, 0);
+        addBox(g, 0.042, 0.055, 0.048, MAT.steelDark, -0.065, 0.125, 0);
+        addBox(g, 0.042, 0.055, 0.048, MAT.steelDark,  0.065, 0.125, 0);
+        addBox(g, 0.12, 0.025, 0.058, MAT.tan, 0, 0.04, 0);
+      }
+      return g;
+    }
+
     function renderWeaponPreviews(mainRenderer) {
       if (!mainRenderer || typeof document === 'undefined') return previewCache;
       try {
-        const W = 320, H = 180;
+        const W = 320, H = 200;
         const pScene = new THREE.Scene();
-        pScene.background = new THREE.Color(0x0c1322);
+        pScene.background = new THREE.Color(0x0b101b);
         const pCam = new THREE.PerspectiveCamera(34, W / H, 0.02, 20);
-        const keyL = new THREE.DirectionalLight(0xfff5e4, 2.2); keyL.position.set(2.2, 2.8, 2.5);
-        const rimL = new THREE.DirectionalLight(0x38bdf8, 1.3); rimL.position.set(-2.5, 1.5, -2.0);
-        const ambL = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.1);
+        const keyL = new THREE.DirectionalLight(0xfff5e4, 2.35); keyL.position.set(2.2, 2.8, 2.5);
+        const rimL = new THREE.DirectionalLight(0x38bdf8, 1.45); rimL.position.set(-2.5, 1.5, -2.0);
+        const ambL = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.2);
         pScene.add(keyL, rimL, ambL);
 
         const prevTarget = mainRenderer.getRenderTarget();
@@ -999,9 +1249,30 @@
           pCam.position.set(v.cam[0], v.cam[1], v.cam[2]);
           pCam.lookAt(v.look[0], v.look[1], v.look[2]);
           mainRenderer.render(pScene, pCam);
-          previewCache[id] = mainRenderer.domElement.toDataURL('image/png');
+          const url = mainRenderer.domElement.toDataURL('image/png');
+          previewCache[id] = url;
+          shopPreviewCache[`w${id}`] = url;
           pScene.remove(grp);
         }
+
+        // Render all 18 Gunsmith Parts + 3 Ammo Types + 2 Utilities + 2 Gear Items!
+        const itemKeys = [
+          ...ATTACHMENT_CATALOG.map(a => `p_${a.id}`),
+          'a_light', 'a_shell', 'a_heavy',
+          'u_frag', 'u_recon', 'g_medkit', 'g_armor'
+        ];
+        itemKeys.forEach(k => {
+          const grp = buildShopItem3D(k);
+          grp.rotation.y = -0.45;
+          grp.rotation.x = 0.18;
+          pScene.add(grp);
+          const dist = (k === 'p_scope16x' || k === 'p_suppressor' || k === 'p_scope8x') ? 0.56 : 0.44;
+          pCam.position.set(0.0, 0.06, dist);
+          pCam.lookAt(0, 0, 0);
+          mainRenderer.render(pScene, pCam);
+          shopPreviewCache[k] = mainRenderer.domElement.toDataURL('image/png');
+          pScene.remove(grp);
+        });
 
         mainRenderer.setPixelRatio(prevPR);
         mainRenderer.setSize(prevSize.x, prevSize.y, false);
@@ -1016,6 +1287,7 @@
       CATEGORIES,
       ATTACHMENT_SLOTS,
       ATTACHMENT_CATALOG,
+      AMMO_CATALOG,
       WEAPON_CATALOG,
       COUNT: WEAPON_CATALOG.length,
       getWeaponModel,
@@ -1024,7 +1296,8 @@
       getOpticAdsConfig,
       createPickupMesh,
       renderWeaponPreviews,
-      getWeaponPreview: (id) => previewCache[id] || ''
+      getWeaponPreview: (id) => previewCache[id] || '',
+      getShopPreview: (key) => shopPreviewCache[key] || ''
     };
   }
 

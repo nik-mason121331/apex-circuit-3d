@@ -112,7 +112,7 @@
       scene.background = new THREE.Color(0x0D1322);
       scene.fog = new THREE.FogExp2(0x111726, 0.00010);
 
-      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, isMobileDevice ? 4200 : 5800);
+      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, isMobileDevice ? 5600 : 9000);
       scene.add(camera);
       const renderer = new THREE.WebGLRenderer({ antialias: !isMobileDevice, powerPreference: 'high-performance' });
       renderer.setSize(window.innerWidth, window.innerHeight);
@@ -1800,6 +1800,7 @@
         onAwardPoints: (pts) => { player.points += pts; syncEconomyUI(); },
         onSpawnAirdrop: () => fpsSystem.spawnAirdropWeapons(),
         onApplyUpgrade: (id) => fpsSystem.applyUpgrade(id),
+        onBossReinforce: (cnt) => { if (fpsSystem && fpsSystem.spawnBossReinforcements) fpsSystem.spawnBossReinforcements(cnt); },
         showToast
       });
       fpsSystem.setDirector(combatDirector);
@@ -3551,12 +3552,9 @@
           keys.jump = true;
         }
 
-        // Pure FPS Controls: P (3rd-Person), H (Heal), Q (Bullet-Time), V (Dash), C (Slide/Crouch), B (Shop), R (Reload), 1-5 (Weapons), G/T/X/E/Z (5 Utilities), F (Knife)
+        // Pure FPS Controls: P (3rd-Person), H (Heal), Q (Bullet-Time), V (Dash), C (Slide/Crouch), B (Shop), R (Reload), 1-5 (Weapons), G (Frag), Z (Recon), F (Knife)
         if (gameScreen === 'race' && fpsSystem && fpsSystem.fps.active) {
           if (code === 'KeyG' && !e.repeat) { fpsSystem.throwUtility('frag'); return; }
-          if (code === 'KeyT' && !e.repeat) { fpsSystem.throwUtility('flash'); return; }
-          if (code === 'KeyX' && !e.repeat) { fpsSystem.throwUtility('smoke'); return; }
-          if (code === 'KeyE' && !e.repeat) { fpsSystem.triggerC4(); return; }
           if (code === 'KeyZ' && !e.repeat) { fpsSystem.triggerReconPulse(); return; }
           if (code === 'KeyF' && !e.repeat) { fpsSystem.triggerKnifeSlash(); return; }
           if (code === 'KeyP' && !e.repeat) {
@@ -4185,8 +4183,12 @@
             audio.boostGain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.05);
           }
           if (fpsSystem) {
-            // Start with 220P tactical deployment budget so player can buy M4A1 or parts immediately (no boring pistol grind!)
-            if ((player.points || 0) < 220) { player.points = 220; saveProfile(); }
+            // Slower, rewarding tactical economy: start with 60P (earn M4A1/parts through combat!)
+            if ((player.points || 0) < 60) { player.points = 60; saveProfile(); }
+            if (arenaSystem) {
+              arenaSystem.buildArena({ arenaGroup, scale: state.mapScale || 2 });
+              mmMetrics.dirty = true;
+            }
             fpsSystem.resetRunState();
             fpsSystem.enterFPS(new THREE.Vector3(0, 0, 14), Math.PI, 0);
           }
@@ -4230,7 +4232,7 @@
         sceneryGroup.visible = false;
         decoGroup.visible = false;
         groundMesh.visible = false;
-        if (arenaSystem) arenaSystem.buildArena({ arenaGroup });
+        if (arenaSystem) arenaSystem.buildArena({ arenaGroup, scale: state.mapScale || 2 });
         if (fpsSystem) fpsSystem.buildShootingTargets();
         updateAtmosphere();
         mmMetrics.dirty = true;
@@ -6595,6 +6597,17 @@
         if (pwInput) { pwInput.value = ''; pwInput.style.display = 'none'; }
         syncLoginUI();
         showToast('로그아웃했습니다.');
+      });
+
+      // Map Scale Selector (2x = 1.44km | 4x = 2.88km)
+      state.mapScale = 2;
+      document.querySelectorAll('.map-size-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sc = Number(btn.dataset.scale) === 4 ? 4 : 2;
+          state.mapScale = sc;
+          document.querySelectorAll('.map-size-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.scale) === sc));
+          if (arenaSystem && arenaSystem.setMapScale) arenaSystem.setMapScale(sc);
+        });
       });
 
       // Title Screen Buttons

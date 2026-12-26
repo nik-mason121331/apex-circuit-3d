@@ -4096,6 +4096,159 @@
     body.in-game #hud-lap { top: 76px !important; }
 
     /* =========================================================
+       v18.0 AAA TACTICAL UI REDESIGN: MAP SCALE SELECTOR & IMAGE-CLICK SHOP
+       ========================================================= */
+    .map-size-bar {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      padding: 6px; border-radius: 16px;
+      background: rgba(11, 16, 28, 0.82);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      margin-bottom: 4px;
+    }
+    .map-size-btn {
+      padding: 10px 12px; border-radius: 11px; border: 1px solid transparent;
+      background: transparent; color: #94a3b8;
+      font-family: 'GmarketSans', 'Orbitron', sans-serif; font-size: 13px; font-weight: 800;
+      cursor: pointer; transition: all 0.16s ease;
+    }
+    .map-size-btn:hover { color: #f8fafc; background: rgba(255,255,255,0.06); }
+    .map-size-btn.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.24), rgba(250, 204, 21, 0.18));
+      border-color: rgba(56, 189, 248, 0.72);
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.25);
+    }
+
+    #fps-armory {
+      position: fixed; inset: 0; z-index: 70;
+      display: none; align-items: stretch; justify-content: stretch;
+      background: radial-gradient(circle at 50% 0%, rgba(16, 26, 46, 0.96), rgba(6, 9, 16, 0.98));
+      backdrop-filter: blur(18px);
+      padding: 0;
+    }
+    #fps-armory.open { display: flex; }
+    .armory-modal {
+      width: 100vw; height: 100vh; max-width: none; max-height: none;
+      border-radius: 0; border: none;
+      background: transparent;
+      padding: clamp(18px, 3vw, 34px) clamp(20px, 4vw, 52px);
+      display: flex; flex-direction: column; gap: 18px;
+    }
+    .armory-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-bottom: 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    .armory-title {
+      margin: 0; font-family: 'GmarketSans', 'Orbitron', sans-serif;
+      font-size: clamp(22px, 2.6vw, 30px); font-weight: 900;
+      letter-spacing: 0.04em; color: #f8fafc;
+    }
+    .armory-points-pill {
+      padding: 8px 18px; border-radius: 999px;
+      background: rgba(250, 204, 21, 0.14);
+      border: 1.5px solid rgba(250, 204, 21, 0.65);
+      font-family: 'Orbitron', sans-serif; font-size: 16px; font-weight: 900; color: #facc15;
+    }
+    .armory-mode-tabs {
+      display: flex; gap: 10px; flex-wrap: wrap;
+    }
+    .armory-mode-tab {
+      padding: 11px 22px; border-radius: 12px;
+      background: rgba(20, 28, 44, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #94a3b8; font-family: 'GmarketSans', 'Orbitron', sans-serif;
+      font-size: 14px; font-weight: 800; cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .armory-mode-tab:hover { color: #ffffff; border-color: rgba(56, 189, 248, 0.5); }
+    .armory-mode-tab.active {
+      background: linear-gradient(135deg, #0ea5e9, #38bdf8);
+      color: #05101c; border-color: transparent;
+      box-shadow: 0 8px 24px rgba(56, 189, 248, 0.35);
+    }
+
+    .armory-grid {
+      flex: 1; overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+      align-content: start;
+      gap: 16px; padding: 4px 6px 24px 0;
+    }
+
+    /* Ultra-Clean Image-Click Shop Tile (Image + Name ONLY!) */
+    .shop-tile {
+      position: relative; display: flex; flex-direction: column;
+      padding: 0; border-radius: 16px; overflow: hidden;
+      background: linear-gradient(165deg, #111827 0%, #090e18 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.12);
+      cursor: pointer; text-align: left; color: #f8fafc;
+      transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .shop-tile:hover {
+      transform: translateY(-4px);
+      border-color: #38bdf8;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55), 0 0 22px rgba(56, 189, 248, 0.25);
+    }
+    .shop-tile:active { transform: scale(0.97); }
+    .shop-tile.equipped {
+      border-color: #facc15;
+      box-shadow: 0 10px 26px rgba(250, 204, 21, 0.22);
+    }
+    .shop-tile.dim { opacity: 0.48; }
+    .shop-tile-media {
+      position: relative; width: 100%; aspect-ratio: 16 / 10;
+      background: radial-gradient(circle at 50% 45%, #162033 0%, #0a0f1a 100%);
+      overflow: hidden; display: flex; align-items: center; justify-content: center;
+    }
+    .shop-tile-media img {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+      transition: transform 0.22s ease;
+    }
+    .shop-tile:hover .shop-tile-media img { transform: scale(1.06); }
+    .shop-tile-badge {
+      position: absolute; left: 10px; top: 10px;
+      padding: 3px 9px; border-radius: 999px;
+      background: rgba(8, 13, 24, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 11px; font-weight: 800; color: #cbd5e1;
+    }
+    .shop-tile.equipped .shop-tile-badge {
+      background: rgba(250, 204, 21, 0.92); color: #090d16; border-color: transparent;
+    }
+    .shop-tile-price {
+      position: absolute; right: 10px; bottom: 10px;
+      padding: 4px 10px; border-radius: 999px;
+      background: rgba(8, 13, 24, 0.88);
+      border: 1px solid rgba(250, 204, 21, 0.45);
+      font-family: 'Orbitron', sans-serif; font-size: 12px; font-weight: 900; color: #facc15;
+    }
+    .shop-tile-name {
+      padding: 12px 14px;
+      font-family: 'GmarketSans', 'Orbitron', sans-serif;
+      font-size: 14px; font-weight: 900; color: #ffffff;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* Gunsmith Owned Weapon Selector Strip */
+    .gunsmith-weapon-bar {
+      display: flex; gap: 10px; flex-wrap: wrap; padding-bottom: 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .gunsmith-wbtn {
+      display: flex; align-items: center; gap: 10px;
+      padding: 7px 14px 7px 8px; border-radius: 12px;
+      background: rgba(17, 24, 39, 0.85);
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      color: #cbd5e1; font-size: 13px; font-weight: 800; cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .gunsmith-wbtn img { width: 54px; height: 34px; object-fit: cover; border-radius: 7px; }
+    .gunsmith-wbtn.active {
+      border-color: #facc15; color: #ffffff;
+      background: rgba(250, 204, 21, 0.14);
+    }
+
+    /* =========================================================
        v17.0 BREACH OBJECTIVE, 5-UTILITY HOTBAR, DAMAGE NUMBERS,
        KILL FEED, RECON MARKERS & DIRECTIONAL DAMAGE ARC (ZERO BG!)
        ========================================================= */

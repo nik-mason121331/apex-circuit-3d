@@ -16,6 +16,7 @@
       onAwardPoints,
       onSpawnAirdrop,
       onApplyUpgrade,
+      onBossReinforce,
       showToast
     } = deps;
 
@@ -200,26 +201,58 @@
       const tailRotor = new THREE.Group(); tailRotor.position.set(0.65, 2.4, -12.6);
       tailRotor.add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.2, 0.32), DMAT.rotorMat));
 
-      // Sweeping Red Searchlight Cone
+      // Sweeping Red Searchlight Cone + Twin Minigun Barrels + Thermal Laser Beam!
       const searchCone = new THREE.Mesh(new THREE.ConeGeometry(8.5, 28, 16, 1, true), DMAT.searchCone);
       searchCone.position.set(0, -14.5, 4.5); searchCone.rotation.x = 0.28;
+      const laserGeo = new THREE.CylinderGeometry(0.18, 0.32, 1, 8);
+      laserGeo.rotateX(Math.PI / 2);
+      laserGeo.translate(0, 0, 0.5);
+      const laserMat = new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+      const laserBeam = new THREE.Mesh(laserGeo, laserMat);
+      laserBeam.position.set(0, -1.2, 5.2);
+      laserBeam.visible = false;
 
-      root.add(hull, nose, cockpit, tailBoom, tailFin, wingL, wingR, weakL, weakR, mainRotor, tailRotor, searchCone);
+      root.add(hull, nose, cockpit, tailBoom, tailFin, wingL, wingR, weakL, weakR, mainRotor, tailRotor, searchCone, laserBeam);
       directorGroup.add(root);
 
       boss = {
-        root, mainRotor, tailRotor,
-        pos: new THREE.Vector3(0, 32, -130),
-        orbitAngle: 0, hp: 1600, maxHp: 1600, alive: true,
-        missileCd: 3.2, dyingTimer: 0
+        root, mainRotor, tailRotor, laserBeam, laserMat,
+        pos: new THREE.Vector3(0, 34, -95),
+        orbitAngle: 0, hp: 4200, maxHp: 4200, alive: true,
+        patternIdx: 0, patternCd: 2.6,
+        burstLeft: 0, burstTick: 0,
+        laserPhase: 0, laserTimer: 0, laserTarget: new THREE.Vector3(),
+        phase2Done: false, phase3Done: false,
+        dyingTimer: 0
       };
       [hull, nose, cockpit, tailBoom, wingL, wingR].forEach(m => { m.userData.bossRef = boss; m.userData.isWeakpoint = false; });
       [weakL, weakR].forEach(m => { m.userData.bossRef = boss; m.userData.isWeakpoint = true; });
       bossHitMeshes.length = 0;
       bossHitMeshes.push(hull, nose, cockpit, tailBoom, wingL, wingR, weakL, weakR);
-
-      if (showToast) showToast('⚠️ ★5 경보! APEX VALKYRIE 건쉽 보스 출현! 주황색 엔진 약점을 파괴하세요!');
+      director.wantedLevel = 5;
       syncHud();
+    }
+
+    const bossBullets = [];
+    const empWaves = [];
+    const bossBulletGeo = new THREE.CylinderGeometry(0.06, 0.08, 1.35, 6); bossBulletGeo.rotateX(Math.PI / 2);
+    const bossBulletMat = new THREE.MeshBasicMaterial({ color: 0xff2a3c });
+
+    function spawnEmpWave(originPos) {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.85, 1.0, 48),
+        new THREE.MeshBasicMaterial({ color: 0xff8c00, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(originPos.x, 0.35, originPos.z);
+      directorGroup.add(ring);
+      empWaves.push({ mesh: ring, pos: new THREE.Vector3(originPos.x, 0.35, originPos.z), radius: 2.0, maxRadius: 56, hitPlayer: false });
+    }
+
+    function triggerZoneMaxBoss() {
+      if (director.matchState !== 'playing' || director.bossSpawned) return false;
+      spawnGunshipBoss();
+      return true;
     }
 
     function spawnMissileWarning(targetPos) {
@@ -254,20 +287,15 @@
       else if (director.streak === 4) { director.feverTimer = 10.0; showStreakBanner('QUAD KILL · FEVER ON!'); }
       else if (director.streak >= 5) { director.feverTimer = 12.0; showStreakBanner(`${director.streak} KILL RAMPAGE! 2× PTS`); }
 
-      // 5-Star Wanted Escalation Thresholds!
+      // 1..4 Star Escalation on Kills (★5 Boss ONLY spawns when Blue Zone hits max shrink!)
       const k = director.kills;
       const prevLvl = director.wantedLevel;
-      const newLvl = k >= 20 ? 5 : (k >= 14 ? 4 : (k >= 8 ? 3 : (k >= 3 ? 2 : 1)));
+      const newLvl = director.bossSpawned ? 5 : (k >= 18 ? 4 : (k >= 10 ? 3 : (k >= 4 ? 2 : 1)));
       if (newLvl > prevLvl) {
         director.wantedLevel = newLvl;
-        showStreakBanner(WANTED_LABELS[newLvl]);
-        if (newLvl === 3) {
-          if (showToast) showToast('⚡ ★3 정예 특공대 투입! 불릿타임(Q)과 대시(V)로 제압하세요!');
-        } else if (newLvl === 4 && !director.airdropDone) {
+        if (newLvl === 4 && !director.airdropDone) {
           director.airdropDone = true;
-          if (onAwardPoints) onAwardPoints(120);
-        } else if (newLvl === 5 && !director.bossSpawned) {
-          spawnGunshipBoss();
+          if (onAwardPoints) onAwardPoints(65);
         }
       }
       syncHud();
@@ -340,6 +368,8 @@
       pursuitCars.length = 0; pursuitHitMeshes.length = 0;
       boss = null; bossHitMeshes.length = 0;
       missileWarnings.length = 0;
+      bossBullets.length = 0;
+      empWaves.length = 0;
 
       director.matchState = 'playing';
       director.matchTime = 0;
@@ -443,29 +473,114 @@
         }
       }
 
-      // 2) Update ★5 APEX GUNSHIP BOSS!
+      // 2) Update ★5 APEX VALKYRIE MK-II MULTI-PATTERN BOSS (4 Attack Patterns!)
       if (boss) {
-        boss.mainRotor.rotation.y += dt * 26;
-        boss.tailRotor.rotation.x += dt * 32;
+        boss.mainRotor.rotation.y += dt * 28;
+        boss.tailRotor.rotation.x += dt * 34;
         if (boss.alive) {
-          boss.orbitAngle += dt * 0.36;
-          const r = 68;
+          const enraged = boss.hp < boss.maxHp * 0.5;
+          boss.orbitAngle += dt * (enraged ? 0.52 : 0.38);
+          const r = enraged ? 38 : 44;
           const tx = Math.cos(boss.orbitAngle) * r;
           const tz = Math.sin(boss.orbitAngle) * r;
-          boss.pos.x += (tx - boss.pos.x) * Math.min(1, dt * 1.8);
-          boss.pos.z += (tz - boss.pos.z) * Math.min(1, dt * 1.8);
-          boss.pos.y += (22.5 + Math.sin(tSec * 1.5) * 2.2 - boss.pos.y) * Math.min(1, dt * 2.0);
+          boss.pos.x += (tx - boss.pos.x) * Math.min(1, dt * 2.1);
+          boss.pos.z += (tz - boss.pos.z) * Math.min(1, dt * 2.1);
+          boss.pos.y += ((enraged ? 19.5 : 22.5) + Math.sin(tSec * 1.9) * 2.4 - boss.pos.y) * Math.min(1, dt * 2.0);
           boss.root.position.copy(boss.pos);
-          boss.root.lookAt(targetPos.x, 2, targetPos.z);
+          boss.root.lookAt(targetPos.x, 1.5, targetPos.z);
 
-          // Telegraphed Air-to-Ground Missile Barrage!
-          boss.missileCd -= dt;
-          if (boss.missileCd <= 0) {
-            boss.missileCd = 3.0;
-            spawnMissileWarning(targetPos);
-            spawnMissileWarning(new THREE.Vector3(targetPos.x + (Math.random() - 0.5) * 14, 0, targetPos.z + (Math.random() - 0.5) * 14));
+          // Phase Threshold EMP Shockwave + Elite Reinforcements (< 68% & < 32% HP)!
+          if (!boss.phase2Done && boss.hp <= boss.maxHp * 0.68) {
+            boss.phase2Done = true;
+            spawnEmpWave(boss.pos);
+            if (onBossReinforce) onBossReinforce(2);
+          }
+          if (!boss.phase3Done && boss.hp <= boss.maxHp * 0.32) {
+            boss.phase3Done = true;
+            spawnEmpWave(boss.pos);
+            if (onBossReinforce) onBossReinforce(3);
+          }
+
+          // Active Pattern: Minigun Burst
+          if (boss.burstLeft > 0) {
+            boss.burstTick -= dt;
+            if (boss.burstTick <= 0) {
+              boss.burstTick = enraged ? 0.085 : 0.11;
+              boss.burstLeft--;
+              const origin = boss.pos.clone().add(new THREE.Vector3(0, -1.6, 0));
+              const aimDir = targetPos.clone().sub(origin).normalize();
+              aimDir.x += (Math.random() - 0.5) * 0.09;
+              aimDir.y += (Math.random() - 0.5) * 0.06;
+              aimDir.z += (Math.random() - 0.5) * 0.09;
+              aimDir.normalize();
+              const bm = new THREE.Mesh(bossBulletGeo, bossBulletMat);
+              bm.position.copy(origin); bm.lookAt(origin.clone().add(aimDir));
+              directorGroup.add(bm);
+              bossBullets.push({ mesh: bm, pos: origin, vel: aimDir.multiplyScalar(145), life: 1.4 });
+            }
+          }
+
+          // Active Pattern: Thermal Laser Sweep (Phase 1: Charge Warning -> Phase 2: Lethal Sweep!)
+          if (boss.laserPhase > 0) {
+            boss.laserTimer -= dt;
+            const origin = boss.pos.clone().add(new THREE.Vector3(0, -1.2, 0));
+            if (boss.laserPhase === 1) {
+              boss.laserTarget.lerp(targetPos, Math.min(1, dt * 3.5));
+              const dist = origin.distanceTo(boss.laserTarget);
+              boss.laserBeam.visible = true;
+              boss.laserBeam.scale.set(0.35, 0.35, dist);
+              boss.laserMat.color.setHex(0xfacc15);
+              boss.laserMat.opacity = 0.45 + Math.sin(tSec * 36) * 0.3;
+              if (boss.laserTimer <= 0) { boss.laserPhase = 2; boss.laserTimer = 1.65; }
+            } else {
+              boss.laserTarget.lerp(targetPos, Math.min(1, dt * 2.4));
+              const dist = origin.distanceTo(boss.laserTarget);
+              boss.laserBeam.visible = true;
+              boss.laserBeam.scale.set(1.15, 1.15, dist);
+              boss.laserMat.color.setHex(0xff2222);
+              boss.laserMat.opacity = 0.88;
+              if (!isInCar && boss.laserTarget.distanceTo(targetPos) < 2.6 && Math.random() < dt * 8) {
+                if (onDamagePlayer) onDamagePlayer(12, tSec);
+              }
+              if (boss.laserTimer <= 0) { boss.laserPhase = 0; boss.laserBeam.visible = false; }
+            }
+          } else {
+            boss.laserBeam.visible = false;
+          }
+
+          // Cycle Between 4 Distinct Tactical Boss Patterns!
+          boss.patternCd -= dt;
+          if (boss.patternCd <= 0 && boss.burstLeft <= 0 && boss.laserPhase === 0) {
+            const pIdx = boss.patternIdx++ % 4;
+            if (pIdx === 0) {
+              // Pattern 1: Cluster Missile Barrage (4~6 rings!)
+              const cnt = enraged ? 6 : 4;
+              for (let m = 0; m < cnt; m++) {
+                const offA = (m / cnt) * Math.PI * 2;
+                const rad = m === 0 ? 0 : (7 + Math.random() * 8);
+                spawnMissileWarning(new THREE.Vector3(targetPos.x + Math.cos(offA) * rad, 0, targetPos.z + Math.sin(offA) * rad));
+              }
+              boss.patternCd = enraged ? 2.6 : 3.4;
+            } else if (pIdx === 1) {
+              // Pattern 2: Twin Minigun Strafing Run (14~18 rounds!)
+              boss.burstLeft = enraged ? 18 : 13;
+              boss.burstTick = 0.05;
+              boss.patternCd = enraged ? 2.8 : 3.6;
+            } else if (pIdx === 2) {
+              // Pattern 3: Thermal Laser Sweep!
+              boss.laserPhase = 1;
+              boss.laserTimer = 0.95;
+              boss.laserTarget.copy(targetPos);
+              boss.patternCd = enraged ? 3.2 : 4.2;
+            } else {
+              // Pattern 4: Ground EMP Shockwave Ring (Jump over or hide behind cover!)
+              spawnEmpWave(boss.pos);
+              spawnMissileWarning(targetPos);
+              boss.patternCd = enraged ? 2.8 : 3.6;
+            }
           }
         } else if (boss.dyingTimer > 0) {
+          boss.laserBeam.visible = false;
           boss.dyingTimer -= dt;
           boss.pos.y = Math.max(2, boss.pos.y - dt * 16);
           boss.root.position.copy(boss.pos);
@@ -474,6 +589,34 @@
           if (Math.random() < 0.25 && onExplosion) onExplosion(boss.pos.clone(), 10, false);
           if (boss.dyingTimer <= 0) boss.root.visible = false;
         }
+      }
+
+      // 2B) Step Boss Minigun Tracers & EMP Ground Shockwave Rings!
+      for (let i = bossBullets.length - 1; i >= 0; i--) {
+        const bb = bossBullets[i];
+        bb.life -= dt;
+        bb.pos.addScaledVector(bb.vel, dt);
+        bb.mesh.position.copy(bb.pos);
+        let dead = bb.pos.y <= 0.1 || bb.life <= 0;
+        if (!dead && !isInCar && bb.pos.distanceTo(targetPos) < 1.05) {
+          dead = true;
+          if (onDamagePlayer) onDamagePlayer(9, tSec);
+        }
+        if (dead) { directorGroup.remove(bb.mesh); bossBullets.splice(i, 1); }
+      }
+      for (let i = empWaves.length - 1; i >= 0; i--) {
+        const ew = empWaves[i];
+        ew.radius += dt * 28;
+        ew.mesh.scale.setScalar(ew.radius);
+        ew.mesh.material.opacity = Math.max(0, (1 - ew.radius / ew.maxRadius) * 0.9);
+        if (!ew.hitPlayer && !isInCar) {
+          const dp = Math.hypot(targetPos.x - ew.pos.x, targetPos.z - ew.pos.z);
+          if (Math.abs(dp - ew.radius) < 1.6 && targetPos.y < 2.35) {
+            ew.hitPlayer = true;
+            if (onDamagePlayer) onDamagePlayer(22, tSec);
+          }
+        }
+        if (ew.radius >= ew.maxRadius) { directorGroup.remove(ew.mesh); ew.mesh.material.dispose(); empWaves.splice(i, 1); }
       }
 
       // 3) Update Telegraphed Boss Missile Strikes!
@@ -500,6 +643,7 @@
       stopMatch,
       endMatch,
       registerKill,
+      triggerZoneMaxBoss,
       damagePursuitCar,
       damageBoss,
       updateDirector,

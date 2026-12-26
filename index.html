@@ -21,8 +21,8 @@
     <div class="ver-ring"></div>
     <div class="ver-badge-core">
       <span class="ver-tag">APEX STRIKE FPS</span>
-      <span class="ver-num">v17.0</span>
-      <span class="ver-sub">BREACH OPS · 5 UTILITIES · REAL HIT FEEL</span>
+      <span class="ver-num">v18.0</span>
+      <span class="ver-sub">2×/4× MEGA MAP · 18 PARTS · BOSS MK-II</span>
     </div>
   </div>
 
@@ -68,6 +68,10 @@
       </div>
 
       <nav class="title-menu" aria-label="메인 메뉴">
+        <div class="map-size-bar" role="group" aria-label="맵 크기 선택">
+          <button type="button" class="map-size-btn active" data-scale="2">2× 대형 맵 (1.44km)</button>
+          <button type="button" class="map-size-btn" data-scale="4">4× 초대형 맵 (2.88km)</button>
+        </div>
         <button id="btn-title-start" class="title-menu-btn primary">
           <span class="tmb-idx">01</span>
           <span class="tmb-label">혼자 하기</span>
@@ -222,8 +226,8 @@
         <span>좌클릭 발사 · 우클릭 정조준 · R 재장전 · F 전술 나이프 · 1~5 무기</span>
       </div>
       <div class="howto-item">
-        <strong>전술 유틸 5종</strong>
-        <span>G 수류탄 · T 섬광탄 · X 연막탄 · E C4 설치/폭파 · Z 정찰 펄스</span>
+        <strong>전술 유틸 2종 · 근접</strong>
+        <span>G 세열 수류탄 · Z 정찰 펄스 (벽 투시) · F 전술 나이프</span>
       </div>
       <div class="howto-item">
         <strong>상점 · 회복 · 시점</strong>
@@ -801,12 +805,9 @@
     <!-- Minimal Zero-Background Kill Feed (Top-Right Below Minimap) -->
     <div id="fps-killfeed"></div>
 
-    <!-- 5 Tactical Utility + Knife Hotbar (Bottom-Center, Zero Background!) -->
+    <!-- 2 Tactical Utilities + Knife Hotbar (Bottom-Center, Zero Background!) -->
     <div id="fps-utility-bar">
       <span class="util-slot" id="util-frag"><b>[G]</b> 수류탄 <i>2</i></span>
-      <span class="util-slot" id="util-flash"><b>[T]</b> 섬광 <i>2</i></span>
-      <span class="util-slot" id="util-smoke"><b>[X]</b> 연막 <i>2</i></span>
-      <span class="util-slot" id="util-c4"><b>[E]</b> C4 <i>1</i></span>
       <span class="util-slot" id="util-recon"><b>[Z]</b> 정찰 <i>2</i></span>
       <span class="util-slot" id="util-knife"><b>[F]</b> 나이프</span>
     </div>
@@ -862,10 +863,10 @@
   <div id="fps-armory">
     <div class="armory-modal">
       <div class="armory-header">
-        <h2 class="armory-title">무기 · 장비 상점</h2>
+        <h2 class="armory-title">전술 무기고</h2>
         <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
           <span id="armory-points-val" class="armory-points-pill">0 P</span>
-          <button id="btn-buy-all-ammo" class="pill-btn" type="button" style="border-color:rgba(250,204,21,0.75); color:#facc15; font-size:14px;">전체 탄약 보충</button>
+          <button id="btn-buy-all-ammo" style="display:none;" type="button"></button>
           <button id="btn-close-armory" class="pill-btn" type="button" style="font-size:14px;">전투 복귀 [B]</button>
         </div>
       </div>

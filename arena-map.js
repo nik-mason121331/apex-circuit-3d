@@ -9,9 +9,18 @@
   'use strict';
 
   function createArenaSystem() {
-    const ARENA_RADIUS = 360;
-    const PLAYER_MAX_R = 354.0;
-    const CAR_MAX_R    = 350.0;
+    let mapScale = 2; // 2 = 2x (R=720m, 1.44km) | 4 = 4x (R=1440m, 2.88km)
+    let ARENA_RADIUS = 720;
+    let PLAYER_MAX_R = 712.0;
+    let CAR_MAX_R    = 706.0;
+
+    function setMapScale(scale) {
+      mapScale = (scale === 4) ? 4 : 2;
+      ARENA_RADIUS = 360 * mapScale; // 720m (2x) or 1440m (4x)
+      PLAYER_MAX_R = ARENA_RADIUS - 8.0;
+      CAR_MAX_R    = ARENA_RADIUS - 14.0;
+      rebuildZonePhases();
+    }
 
     function mulberry32(a) {
       return function () {
@@ -208,22 +217,29 @@
       ocean: waterObj.material
     };
 
-    // BATTLE ROYALE SHRINKING BLUE ZONE (720m Expanded Urban Map!)
-    const ZONE_PHASES = [
-      { wait: 22, shrink: 28, targetR: 240, dps: 4 },
-      { wait: 18, shrink: 24, targetR: 150, dps: 7 },
-      { wait: 16, shrink: 22, targetR:  80, dps: 11 },
-      { wait: 14, shrink: 20, targetR:  30, dps: 16 }
-    ];
+    // BATTLE ROYALE SHRINKING BLUE ZONE (Dynamically scaled to 2x=720m or 4x=1440m -> Boss spawns at max shrink!)
+    let ZONE_PHASES = [];
+    function rebuildZonePhases() {
+      const R = ARENA_RADIUS;
+      ZONE_PHASES = [
+        { wait: 26, shrink: 32, targetR: Math.round(R * 0.68), dps: 4 },
+        { wait: 22, shrink: 28, targetR: Math.round(R * 0.42), dps: 6 },
+        { wait: 20, shrink: 26, targetR: Math.round(R * 0.22), dps: 9 },
+        { wait: 18, shrink: 24, targetR: Math.round(R * 0.11), dps: 13 },
+        { wait: 15, shrink: 22, targetR: 48,                   dps: 18 }
+      ];
+    }
+    rebuildZonePhases();
     const blueZone = {
-      radius: 350,
-      targetRadius: 350,
-      startRadius: 350,
+      radius: 700,
+      targetRadius: 700,
+      startRadius: 700,
       phase: 0,
       shrinking: false,
       timer: ZONE_PHASES[0].wait,
       dps: 4,
       tickAcc: 0,
+      maxShrunk: false,
       wallMesh: null,
       ringMesh: null
     };
@@ -274,7 +290,8 @@
       }
     }
 
-    function buildArena({ arenaGroup }) {
+    function buildArena({ arenaGroup, scale }) {
+      if (scale === 2 || scale === 4) setMapScale(scale);
       while (arenaGroup.children.length) arenaGroup.remove(arenaGroup.children[0]);
       arenaRootRef = arenaGroup;
       coverBoxes.length = 0;
@@ -284,8 +301,14 @@
       debrisPlanks.length = 0;
       jumpPads.length = 0;
 
-      // 1) Circular Wet-After-Rain PBR Asphalt Floor
-      const floorGeo = new THREE.CircleGeometry(ARENA_RADIUS + 2, 72);
+      // Scale asphalt texture repeat cleanly with mapScale so pavement stays razor sharp!
+      const texRep = 62 * mapScale;
+      if (MAT.tarmac.map) MAT.tarmac.map.repeat.set(texRep, texRep);
+      if (MAT.tarmac.normalMap) MAT.tarmac.normalMap.repeat.set(texRep, texRep);
+      if (MAT.tarmac.roughnessMap) MAT.tarmac.roughnessMap.repeat.set(texRep, texRep);
+
+      // 1) Circular Matte Coarse-Aggregate Asphalt Floor
+      const floorGeo = new THREE.CircleGeometry(ARENA_RADIUS + 2, 96);
       floorGeo.rotateX(-Math.PI / 2);
       floorMesh = new THREE.Mesh(floorGeo, MAT.tarmac);
       floorMesh.position.y = 0.0;
@@ -294,13 +317,16 @@
       arenaGroup.add(floorMesh);
       coverMeshes.push(floorMesh);
 
-      // Subtle weathered combat-zone tarmac lane stencil (weathered, not gym-bright)
-      const laneMat = new THREE.MeshBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.24, depthWrite: false });
-      const ring1 = new THREE.RingGeometry(132, 132.7, 72); ring1.rotateX(-Math.PI / 2);
-      const rMesh = new THREE.Mesh(ring1, laneMat); rMesh.position.y = 0.03; arenaGroup.add(rMesh);
+      // Subtle weathered combat-zone tarmac lane stencils
+      const laneMat = new THREE.MeshBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.22, depthWrite: false });
+      [132, 320, mapScale === 4 ? 760 : 520].forEach(rad => {
+        if (rad >= ARENA_RADIUS - 30) return;
+        const ringG = new THREE.RingGeometry(rad, rad + 0.85, 84); ringG.rotateX(-Math.PI / 2);
+        const rMesh = new THREE.Mesh(ringG, laneMat); rMesh.position.y = 0.03; arenaGroup.add(rMesh);
+      });
 
-      // Animated GLSL Coastal Ocean surrounding the 220m Compound Island!
-      const outGeo = new THREE.RingGeometry(ARENA_RADIUS + 1.5, 3200, 72, 16);
+      // Animated GLSL Coastal Ocean surrounding the Expanded City Island!
+      const outGeo = new THREE.RingGeometry(ARENA_RADIUS + 1.5, ARENA_RADIUS + 4200, 96, 16);
       outGeo.rotateX(-Math.PI / 2);
       const outMesh = new THREE.Mesh(outGeo, MAT.ocean);
       outMesh.position.y = -0.18;
@@ -427,16 +453,19 @@
       // =======================================================================
       // 3B) REAL URBAN STREET NETWORK (MAIN AVENUE + CROSS BLVD + SIDEWALKS + CROSSWALKS + STREETLIGHTS!)
       // =======================================================================
-      // Center Double-Yellow Lines on Extended 660m Main North-South Avenue (x = 0) & East-West Cross Blvd (z = 0)
+      // Center Double-Yellow Lines spanning the FULL 2x (1.44km) / 4x (2.88km) Main Avenues!
+      const roadHalf = ARENA_RADIUS - 32;
+      const segLen = roadHalf - 18;
+      const segMid = 18 + segLen * 0.5;
       [-0.35, 0.35].forEach(off => {
-        const nsLine1 = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 320), MAT.roadYellow);
-        nsLine1.rotation.x = -Math.PI / 2; nsLine1.position.set(off, 0.025, -178); arenaGroup.add(nsLine1);
-        const nsLine2 = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 320), MAT.roadYellow);
-        nsLine2.rotation.x = -Math.PI / 2; nsLine2.position.set(off, 0.025,  178); arenaGroup.add(nsLine2);
-        const ewLine1 = new THREE.Mesh(new THREE.PlaneGeometry(320, 0.22), MAT.roadYellow);
-        ewLine1.rotation.x = -Math.PI / 2; ewLine1.position.set(-178, 0.025, off); arenaGroup.add(ewLine1);
-        const ewLine2 = new THREE.Mesh(new THREE.PlaneGeometry(320, 0.22), MAT.roadYellow);
-        ewLine2.rotation.x = -Math.PI / 2; ewLine2.position.set( 178, 0.025, off); arenaGroup.add(ewLine2);
+        const nsLine1 = new THREE.Mesh(new THREE.PlaneGeometry(0.24, segLen), MAT.roadYellow);
+        nsLine1.rotation.x = -Math.PI / 2; nsLine1.position.set(off, 0.025, -segMid); arenaGroup.add(nsLine1);
+        const nsLine2 = new THREE.Mesh(new THREE.PlaneGeometry(0.24, segLen), MAT.roadYellow);
+        nsLine2.rotation.x = -Math.PI / 2; nsLine2.position.set(off, 0.025,  segMid); arenaGroup.add(nsLine2);
+        const ewLine1 = new THREE.Mesh(new THREE.PlaneGeometry(segLen, 0.24), MAT.roadYellow);
+        ewLine1.rotation.x = -Math.PI / 2; ewLine1.position.set(-segMid, 0.025, off); arenaGroup.add(ewLine1);
+        const ewLine2 = new THREE.Mesh(new THREE.PlaneGeometry(segLen, 0.24), MAT.roadYellow);
+        ewLine2.rotation.x = -Math.PI / 2; ewLine2.position.set( segMid, 0.025, off); arenaGroup.add(ewLine2);
       });
       // Zebra Crosswalks at Central Intersection (z = ±14, x = ±14)
       for (let i = -4; i <= 4; i++) {
@@ -792,6 +821,97 @@
       }
       buildSniperTower( 118, 0, -Math.PI / 2); // East Sniper Watchtower
       buildSniperTower(-118, 0,  Math.PI / 2); // West Sniper Watchtower
+      buildSniperTower(0, -148, 0);            // North Sniper Watchtower
+      buildSniperTower(0,  148, Math.PI);      // South Sniper Watchtower
+
+      // =======================================================================
+      // 4B) EXTRA TACTICAL HIDING SPOTS: ENTERABLE CONCRETE BUNKERS, GUARDHOUSES,
+      //     CONTAINER MAZES & OUTER DISTRICT COMPOUNDS (Scaled for 2x & 4x Maps!)
+      // =======================================================================
+      function buildEnterableBunker(bx, bz, yaw = 0, w = 12, d = 10, h = 3.8) {
+        const c = Math.cos(yaw), s = Math.sin(yaw);
+        const toW = (lx, lz) => [bx + lx * c + lz * s, bz - lx * s + lz * c];
+        const T = 0.55;
+        // Back wall, Left wall, Right wall, Front wall with 3.4m wide doorway + 2 peek slits!
+        const [bwx, bwz] = toW(0, -d * 0.5);
+        addCoverOBB(bwx, bwz, w, h, T, yaw, MAT.bldgExt, 'concrete', 'bunker_wall');
+        const [lwx, lwz] = toW(-w * 0.5, 0);
+        addCoverOBB(lwx, lwz, T, h, d, yaw, MAT.bldgExt, 'concrete', 'bunker_wall');
+        const [rwx, rwz] = toW(w * 0.5, 0);
+        addCoverOBB(rwx, rwz, T, h, d, yaw, MAT.bldgExt, 'concrete', 'bunker_wall');
+        const sideW = (w - 3.6) * 0.5;
+        const [flx, flz] = toW(-(1.8 + sideW * 0.5), d * 0.5);
+        addCoverOBB(flx, flz, sideW, h, T, yaw, MAT.bldgExt, 'concrete', 'bunker_wall');
+        const [frx, frz] = toW( (1.8 + sideW * 0.5), d * 0.5);
+        addCoverOBB(frx, frz, sideW, h, T, yaw, MAT.bldgExt, 'concrete', 'bunker_wall');
+        const [hdrx, hdrz] = toW(0, d * 0.5);
+        addCoverOBB(hdrx, hdrz, 3.6, 0.9, T, yaw, MAT.bldgExt, 'concrete', 'bunker_hdr', { baseY: h - 0.9 });
+        // Interior hiding partition + crate cover inside bunker!
+        const [inX, inZ] = toW(w * 0.18, -0.6);
+        addCoverOBB(inX, inZ, 2.8, 1.35, 1.2, yaw, MAT.sandbag, 'concrete', 'bunker_cover');
+        // Solid roof slab (ceiling) so Boss missiles & gunfire can be dodged inside!
+        const roofM = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.38, d + 0.6), MAT.concrete);
+        roofM.position.set(bx, h + 0.19, bz); roofM.rotation.y = yaw;
+        roofM.castShadow = true; roofM.receiveShadow = true; roofM.userData.surfaceMat = 'concrete';
+        arenaGroup.add(roofM); coverMeshes.push(roofM);
+        if (Math.abs(yaw) < 0.05 || Math.abs(Math.abs(yaw) - Math.PI) < 0.05) {
+          ceilingSlabs.push({ minX: bx - w * 0.5, maxX: bx + w * 0.5, minZ: bz - d * 0.5, maxZ: bz + d * 0.5, bottomY: h, topY: h + 0.38 });
+        }
+      }
+
+      // Inner Ring Tactical Hiding Bunkers & L-Shaped Ambush Alcoves (great for final circle & Boss cover!)
+      [
+        [  16,  -8, Math.PI],
+        [ -16,   8, 0],
+        [ -62, -14, Math.PI / 2],
+        [  62,  14, -Math.PI / 2],
+        [ -14, -76, 0],
+        [  14,  76, Math.PI]
+      ].forEach(([ax, az, yaw]) => {
+        // L-shaped concrete ambush wall + sandbag hiding pocket
+        addCoverOBB(ax, az, 5.2, 2.3, 0.55, yaw, MAT.concrete, 'concrete', 'ambush_wall');
+        const sx = ax + Math.cos(yaw) * 2.4, sz = az - Math.sin(yaw) * 2.4;
+        addCoverOBB(sx, sz, 0.55, 1.35, 3.6, yaw, MAT.sandbag, 'concrete', 'ambush_wing');
+      });
+
+      // Mid-Ring Enterable Concrete Bunkers (8 Bunkers around R = 185m..260m!)
+      [
+        [ 190,  110, Math.PI],
+        [-190,  110, Math.PI],
+        [ 190, -110, 0],
+        [-190, -110, 0],
+        [ 250,    0, -Math.PI / 2],
+        [-250,    0,  Math.PI / 2],
+        [   0,  250, Math.PI],
+        [   0, -250, 0]
+      ].forEach(([bx, bz, yaw]) => buildEnterableBunker(bx, bz, yaw, 13, 10, 3.9));
+
+      // Outer 2x & 4x Districts: Enterable Bunkers, Container Mazes & Roadside Checkpoints!
+      const outerRings = mapScale === 4 ? [360, 560, 820, 1120] : [360, 540];
+      const cMats = [MAT.containerBlue, MAT.containerOlive, MAT.containerRust, MAT.containerRed];
+      outerRings.forEach((ringR, rIdx) => {
+        const count = rIdx === 0 ? 10 : (rIdx === 1 ? 12 : 14);
+        for (let k = 0; k < count; k++) {
+          const ang = (k / count) * Math.PI * 2 + rIdx * 0.27;
+          const cx = Math.cos(ang) * ringR;
+          const cz = Math.sin(ang) * ringR;
+          if (k % 3 === 0) {
+            // Enterable Tactical Bunker
+            buildEnterableBunker(cx, cz, -ang + Math.PI * 0.5, 14, 11, 4.0);
+          } else if (k % 3 === 1) {
+            // U-Shaped 3-Container Hiding Maze (great ambush cover!)
+            const y0 = -ang;
+            addCoverOBB(cx, cz, 12.2, 3.1, 2.8, y0, cMats[(k + rIdx) % 4], 'metal', 'container');
+            const lx = cx + Math.sin(y0) * 6.5, lz = cz + Math.cos(y0) * 6.5;
+            addCoverOBB(lx, lz, 9.6, 3.1, 2.6, y0 + 0.55, cMats[(k + rIdx + 1) % 4], 'metal', 'container');
+            addCoverOBB(cx - Math.sin(y0) * 5.2, cz - Math.cos(y0) * 5.2, 2.2, 1.5, 2.2, y0, MAT.crate, 'wood', 'crate', { destructible: true, hp: 35 });
+          } else {
+            // Sandbag + Concrete Checkpoint Trench
+            addCoverOBB(cx, cz, 8.4, 1.35, 1.3, -ang + Math.PI * 0.5, MAT.sandbag, 'concrete', 'checkpoint');
+            addCoverOBB(cx + Math.cos(ang) * 4.5, cz + Math.sin(ang) * 4.5, 4.2, 2.6, 1.2, -ang, MAT.concrete, 'concrete', 'checkpoint_wall');
+          }
+        }
+      });
 
       // 5) FOUR VEHICLE STUNT JUMP RAMPS AROUND WIDE HIGH-SPEED OUTER RING (R = 166m — completely clear for 220km/h drifting!)
       for (let i = 0; i < 4; i++) {
@@ -895,11 +1015,11 @@
         for (let i = 0; i < count; i++) {
           const idx = i * skylineMats.length + mi;
           const a = (idx / (count * skylineMats.length)) * Math.PI * 2;
-          const dist = 560 + (idx % 4) * 110;
-          const h = 65 + ((idx * 37) % 165);
+          const dist = ARENA_RADIUS + 240 + (idx % 4) * 140;
+          const h = 85 + ((idx * 37) % 190);
           dummy.position.set(Math.cos(a) * dist, h * 0.5 - 2, Math.sin(a) * dist);
           dummy.rotation.set(0, -a, 0);
-          dummy.scale.set(28 + (idx % 3) * 14, h, 28 + ((idx * 2) % 3) * 12);
+          dummy.scale.set(34 + (idx % 3) * 16, h, 34 + ((idx * 2) % 3) * 14);
           dummy.updateMatrix();
           bInst.setMatrixAt(i, dummy.matrix);
         }
@@ -1121,11 +1241,14 @@
     }
 
     function resetBlueZone() {
-      blueZone.radius = 350;
-      blueZone.startRadius = 350;
+      rebuildZonePhases();
+      const startR = Math.round(ARENA_RADIUS * 0.97);
+      blueZone.radius = startR;
+      blueZone.startRadius = startR;
       blueZone.targetRadius = ZONE_PHASES[0].targetR;
       blueZone.phase = 0;
       blueZone.shrinking = false;
+      blueZone.maxShrunk = false;
       blueZone.timer = ZONE_PHASES[0].wait;
       blueZone.dps = ZONE_PHASES[0].dps;
       blueZone.tickAcc = 0;
@@ -1133,7 +1256,7 @@
       if (blueZone.ringMesh) blueZone.ringMesh.scale.set(blueZone.radius, blueZone.radius, 1);
     }
 
-    function updateBlueZone(dt, tSec, playerPos, onZoneDamage, onShrinkStart) {
+    function updateBlueZone(dt, tSec, playerPos, onZoneDamage, onShrinkStart, onMaxShrink) {
       const pCfg = ZONE_PHASES[Math.min(blueZone.phase, ZONE_PHASES.length - 1)];
       blueZone.dps = pCfg.dps;
       if (blueZone.phase < ZONE_PHASES.length) {
@@ -1158,6 +1281,10 @@
               blueZone.targetRadius = ZONE_PHASES[blueZone.phase].targetR;
             } else {
               blueZone.timer = 0;
+              if (!blueZone.maxShrunk) {
+                blueZone.maxShrunk = true;
+                if (onMaxShrink) onMaxShrink();
+              }
             }
           }
         }
@@ -1184,7 +1311,15 @@
           blueZone.tickAcc = 0;
         }
       }
-      return { outside, radius: blueZone.radius, targetRadius: blueZone.targetRadius, shrinking: blueZone.shrinking, timer: Math.max(0, blueZone.timer), phase: blueZone.phase + 1 };
+      return {
+        outside,
+        radius: blueZone.radius,
+        targetRadius: blueZone.targetRadius,
+        shrinking: blueZone.shrinking,
+        timer: Math.max(0, blueZone.timer),
+        phase: blueZone.phase + 1,
+        maxShrunk: blueZone.maxShrunk
+      };
     }
 
     function checkJumpPadAt(x, z, footY = 0) {
@@ -1197,9 +1332,11 @@
     }
 
     return {
-      ARENA_RADIUS,
-      PLAYER_MAX_R,
-      CAR_MAX_R,
+      get ARENA_RADIUS() { return ARENA_RADIUS; },
+      get PLAYER_MAX_R() { return PLAYER_MAX_R; },
+      get CAR_MAX_R() { return CAR_MAX_R; },
+      getMapScale: () => mapScale,
+      setMapScale,
       buildArena,
       updateArena,
       resetBlueZone,
