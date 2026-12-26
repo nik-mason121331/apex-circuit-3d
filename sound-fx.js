@@ -154,6 +154,8 @@
           scrape(0, 1200, 0.08, 0.13);
           click(0.05, 420, 140, 0.07, 0.24);
           click(0.08, 1950, 920, 0.04, 0.18);
+        } else if (surfaceMat === 'glass') {
+          playGlassShatter();
         } else { // Stage 3: Two-Part Metallic Bolt / Slide / Pump Rack!
           const heavy = (style === 'sniper_bolt' || style === 'shotgun_pump' || style === 'rpg_warhead');
           scrape(0, heavy ? 1350 : 2400, 0.09, 0.20);
@@ -198,6 +200,8 @@
           o.frequency.exponentialRampToValueAtTime(140, t + 0.045);
           const g = ctx.createGain(); g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
           o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.055);
+        } else if (surfaceMat === 'glass') {
+          playGlassShatter();
         } else {
           [0, 0.065].forEach((dly, i) => {
             const o = ctx.createOscillator(); o.type = 'sine';
@@ -278,6 +282,8 @@
           f.frequency.exponentialRampToValueAtTime(620, t + 0.24);
           const g = ctx.createGain(); g.gain.setValueAtTime(0.24, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
           s.connect(f); f.connect(g); g.connect(ctx.destination); s.start(t, 0.2, 0.28);
+        } else if (surfaceMat === 'glass') {
+          playGlassShatter();
         } else {
           const s = ctx.createBufferSource(); s.buffer = noiseBuf(ctx);
           const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = surfaceMat === 'wood' ? 680 : 1450;
@@ -314,6 +320,8 @@
           o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.16);
           const g = ctx.createGain(); g.gain.setValueAtTime(0.28, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
           o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.20);
+        } else if (surfaceMat === 'glass') {
+          playGlassShatter();
         } else {
           const o = ctx.createOscillator(); o.type = 'triangle';
           o.frequency.setValueAtTime(920, t); o.frequency.exponentialRampToValueAtTime(340, t + 0.045);
@@ -410,9 +418,38 @@
       } catch (e) {}
     }
 
+    // 27) Realistic Multi-Layer Crystal Glass Shatter + Falling Shards Tinkle!
+    function playGlassShatter() {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const nBuf = noiseBuf(ctx);
+        // Layer 1: Sharp High-Frequency Glass Fracture Burst
+        const brst = ctx.createBufferSource(); brst.buffer = nBuf;
+        const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3400;
+        const bg = ctx.createGain();
+        bg.gain.setValueAtTime(0.36, t); bg.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+        brst.connect(hp); hp.connect(bg); bg.connect(ctx.destination);
+        brst.start(t, Math.random() * 0.3, 0.16);
+        // Layer 2: 9 Cascading Crystalline Shard Tingles!
+        for (let i = 0; i < 9; i++) {
+          const dly = 0.01 + i * 0.028 + Math.random() * 0.025;
+          const o = ctx.createOscillator(); o.type = 'sine';
+          const f = 3800 + Math.random() * 4400;
+          o.frequency.setValueAtTime(f, t + dly);
+          o.frequency.exponentialRampToValueAtTime(f * 0.72, t + dly + 0.09);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.065 * (1 - i * 0.07), t + dly);
+          g.gain.exponentialRampToValueAtTime(0.0005, t + dly + 0.11);
+          o.connect(g); g.connect(ctx.destination);
+          o.start(t + dly); o.stop(t + dly + 0.12);
+        }
+      } catch (e) {}
+    }
+
     return {
       playGunshot, playDryFire, playReloadStage, playAimSfx, playEquipSfx, playShellClink,
-      playFootstep, playDash, playBulletTime, playImpact, playHit, playExplosion,
+      playFootstep, playDash, playBulletTime, playImpact, playGlassShatter, playHit, playExplosion,
       playHeal, playPurchase, playZoneHorn, playZoneZap, playHeartbeat
     };
   }

@@ -1753,6 +1753,35 @@
           player.points += pts;
           syncEconomyUI();
         },
+        onPlayerFired: (origin, dir, sfxType) => {
+          if (mp.inRace && mp.roomCode) {
+            broadcastRoom('mp_fps_shot', {
+              nick: player.nickname,
+              origin: { x: origin.x, y: origin.y, z: origin.z },
+              dir: { x: dir.x, y: dir.y, z: dir.z },
+              sfxType
+            });
+          }
+        },
+        onHitRival: (dmg, isHead) => {
+          if (mp.inRace && mp.roomCode && mp.fpsMode === 'duel') {
+            broadcastRoom('mp_fps_hit', { nick: player.nickname, dmg, isHead });
+          }
+        },
+        onPlayerDeath: () => {
+          if (mp.inRace && mp.roomCode) {
+            if (mp.fpsMode === 'duel') {
+              broadcastRoom('mp_fps_dead', { nick: player.nickname });
+              advanceMpRound(false);
+            } else {
+              // In PvE Kill Competition, respawn smoothly with brief penalty!
+              fpsSystem.fps.hp = fpsSystem.fps.maxHp;
+              fpsSystem.fps.armor = fpsSystem.fps.maxArmor;
+              fpsSystem.fps.pos.set(mp.isHost ? -18 : 18, 1.72, 18);
+              fpsSystem.updateFPSHud();
+            }
+          }
+        },
         showToast
       });
       const btnBuyAllAmmo = document.getElementById('btn-buy-all-ammo');
@@ -3383,6 +3412,13 @@
               mmCtx.beginPath(); mmCtx.arc(bx, bz, 4.5, 0, Math.PI * 2); mmCtx.fill();
             }
           }
+          // Live Multiplayer Rival Marker (Bright Magenta Diamond on Radar!)
+          const rPos = fpsSystem.getRivalRadarPos ? fpsSystem.getRivalRadarPos() : null;
+          if (rPos) {
+            const rx = toX(rPos.x), rz = toZ(rPos.z);
+            mmCtx.fillStyle = '#e879f9';
+            mmCtx.beginPath(); mmCtx.moveTo(rx, rz - 6); mmCtx.lineTo(rx + 6, rz); mmCtx.lineTo(rx, rz + 6); mmCtx.lineTo(rx - 6, rz); mmCtx.closePath(); mmCtx.fill();
+          }
           // Car icon (orange)
           const cx = toX(car.x), cz = toZ(car.z);
           mmCtx.fillStyle = '#FF5A36';
@@ -4088,6 +4124,9 @@
             mp.inRace = false;
             disposeRivalCar();
           }
+          if (fpsSystem && fpsSystem.setMultiplayerMode) fpsSystem.setMultiplayerMode({ active: false });
+          const mpHudEl = document.getElementById('hud-mp-score');
+          if (mpHudEl) mpHudEl.classList.remove('active');
         }
 
         document.getElementById('screen-title').classList.toggle('active', name === 'title');
@@ -4640,69 +4679,42 @@
         if (event === 'room_hello') {
           if (mp.isHost) {
             mp.guestNick = p.nick;
-            mp.guestCarIdx = typeof p.carIdx === 'number' ? p.carIdx : pickDefaultCarForTier(mp.tierFilter);
             broadcastRoom('room_sync', {
               nick: player.nickname,
               hostNick: mp.hostNick,
               guestNick: mp.guestNick,
-              mapKey: mp.mapKey,
-              tierFilter: mp.tierFilter,
-              hostCarIdx: mp.hostCarIdx,
-              guestCarIdx: mp.guestCarIdx
+              fpsMode: mp.fpsMode || 'duel',
+              maxRounds: mp.maxRounds || 3
             });
-            showToast(`${p.nick}님이 방에 참가했습니다.`);
             renderMultiScreen();
           }
         } else if (event === 'room_sync') {
           mp.hostNick = p.hostNick || mp.hostNick;
           mp.guestNick = p.guestNick || mp.guestNick;
-          const mapChanged = p.mapKey && p.mapKey !== mp.mapKey;
-          const tierChanged = p.tierFilter && Number(p.tierFilter) !== mp.tierFilter;
-          mp.mapKey = 'city';
-          mp.tierFilter = Number(p.tierFilter) || 1;
-          mp.hostCarIdx = Number(p.hostCarIdx) || 0;
-          if (!mp.isHost) {
-            if (tierChanged || !getTierCars(mp.tierFilter).includes(mp.myCarIdx)) {
-              mp.myCarIdx = pickDefaultCarForTier(mp.tierFilter);
-              mp.guestCarIdx = mp.myCarIdx;
-              broadcastRoom('room_car', { nick: player.nickname, carIdx: mp.myCarIdx, isHost: false });
-            } else if (typeof p.guestCarIdx === 'number') {
-              mp.guestCarIdx = p.guestCarIdx;
-            }
-          }
-          // Pre-load track immediately so start has ZERO delay!
-          if (mapChanged || state.presetKey !== mp.mapKey) loadPreset(mp.mapKey, true);
-          renderMultiScreen();
-        } else if (event === 'room_car') {
-          if (p.isHost) mp.hostCarIdx = Number(p.carIdx) || 0;
-          else mp.guestCarIdx = Number(p.carIdx) || 0;
+          if (p.fpsMode) mp.fpsMode = p.fpsMode;
+          if (p.maxRounds) mp.maxRounds = Number(p.maxRounds) || 3;
           renderMultiScreen();
         } else if (event === 'room_start') {
-          // ZERO-DELAY INSTANT RACE START FOR GUEST!
-          mp.mapKey = 'city';
-          mp.tierFilter = Number(p.tierFilter) || 1;
-          mp.hostCarIdx = Number(p.hostCarIdx) || 0;
-          mp.guestCarIdx = Number(p.guestCarIdx) || mp.myCarIdx;
-          if (!mp.isHost) mp.myCarIdx = mp.guestCarIdx;
+          mp.fpsMode = p.fpsMode || mp.fpsMode || 'duel';
+          mp.maxRounds = Number(p.maxRounds) || mp.maxRounds || 3;
           startMultiplayerRaceNow();
-        } else if (event === 'mp_pos') {
-          if (mp.inRace && mp.rival.active) {
-            mp.rival.tx = Number(p.x) || 0;
-            mp.rival.ty = Number(p.y) || 0;
-            mp.rival.tz = Number(p.z) || 0;
-            mp.rival.th = Number(p.h) || 0;
-            mp.rival.tda = Number(p.da) || 0;
-            mp.rival.tp = Number(p.p) || 0;
-            mp.rival.tr = Number(p.r) || 0;
-            mp.rival.spd = Number(p.spd) || 0;
-            mp.rival.bst = !!p.bst;
-            mp.rival.lap = Number(p.lap) || 1;
-            mp.rival.u = Number(p.u) || 0;
+        } else if (event === 'mp_fps_state') {
+          if (mp.inRace && fpsSystem) {
+            fpsSystem.updateRivalNetState(p);
+            mp.rivalKills = Number(p.kills) || 0;
+            syncMpScoreHud();
           }
-        } else if (event === 'mp_finish') {
-          mp.rivalFinished = true;
-          if (mp.inRace && !mp.finished) {
-            showToast(`${p.nick}님이 먼저 완주했습니다! (${formatTime(Number(p.time) || 0)})`);
+        } else if (event === 'mp_fps_shot') {
+          if (mp.inRace && fpsSystem && p.origin && p.dir) {
+            fpsSystem.spawnRivalShot(p.origin, p.dir, p.sfxType || 'ar');
+          }
+        } else if (event === 'mp_fps_hit') {
+          if (mp.inRace && mp.fpsMode === 'duel' && fpsSystem) {
+            fpsSystem.damagePlayer(Number(p.dmg) || 20, performance.now() * 0.001);
+          }
+        } else if (event === 'mp_fps_dead') {
+          if (mp.inRace && mp.fpsMode === 'duel') {
+            advanceMpRound(true);
           }
         } else if (event === 'room_leave') {
           if (mp.isHost) {
@@ -4744,7 +4756,7 @@
         const chan = sbClient.channel(`apex-room-${code}`, {
           config: { broadcast: { self: false } }
         });
-        ['room_hello', 'room_sync', 'room_car', 'room_start', 'mp_pos', 'mp_finish', 'room_leave'].forEach(evt => {
+        ['room_hello', 'room_sync', 'room_start', 'mp_fps_state', 'mp_fps_shot', 'mp_fps_hit', 'mp_fps_dead', 'room_leave'].forEach(evt => {
           chan.on('broadcast', { event: evt }, ({ payload }) => handleRoomEvent(evt, payload));
         });
         chan.subscribe(status => {
@@ -4844,20 +4856,87 @@
         showToast(`${target}님에게 초대를 보냈습니다.`);
       }
 
+      function syncMpScoreHud() {
+        const el = document.getElementById('hud-mp-score');
+        if (!el) return;
+        const active = mp.inRace && gameScreen === 'race';
+        el.classList.toggle('active', active);
+        if (!active) return;
+        const rEl = document.getElementById('mp-hud-round');
+        const vsEl = document.getElementById('mp-hud-vs');
+        const mEl = document.getElementById('mp-hud-mode');
+        const rivalNick = mp.isHost ? (mp.guestNick || '상대') : (mp.hostNick || '상대');
+        if (rEl) rEl.textContent = `라운드 ${mp.round || 1} / ${mp.maxRounds || 3}`;
+        if (vsEl) {
+          if (mp.fpsMode === 'pve') {
+            const myK = fpsSystem ? fpsSystem.fps.kills : 0;
+            vsEl.textContent = `나 ${mp.myWins || 0}승(${myK}킬) : ${mp.rivalWins || 0}승(${mp.rivalKills || 0}킬) ${rivalNick}`;
+          } else {
+            vsEl.textContent = `나 ${mp.myWins || 0} : ${mp.rivalWins || 0} ${rivalNick}`;
+          }
+        }
+        if (mEl) {
+          mEl.textContent = mp.fpsMode === 'pve'
+            ? `처치 경쟁 · ${Math.ceil(mp.pveRoundTimer || 0)}s`
+            : '1:1 결투';
+        }
+      }
+
+      function advanceMpRound(iWonRound) {
+        if (!mp.inRace) return;
+        if (iWonRound) {
+          mp.myWins = (mp.myWins || 0) + 1;
+          player.points += 80;
+          syncEconomyUI();
+        } else {
+          mp.rivalWins = (mp.rivalWins || 0) + 1;
+        }
+        const needWins = Math.ceil((mp.maxRounds || 3) / 2);
+        const matchOver = (mp.myWins >= needWins) || (mp.rivalWins >= needWins) || ((mp.round || 1) >= (mp.maxRounds || 3));
+        if (matchOver) {
+          mp.inRace = false;
+          if (fpsSystem) fpsSystem.setMultiplayerMode({ active: false });
+          syncMpScoreHud();
+          if (combatDirector) combatDirector.endMatch(mp.myWins >= mp.rivalWins ? 'victory' : 'wasted');
+          return;
+        }
+        mp.round = (mp.round || 1) + 1;
+        mp.pveRoundTimer = 60;
+        if (fpsSystem) {
+          fpsSystem.fps.hp = fpsSystem.fps.maxHp;
+          fpsSystem.fps.armor = fpsSystem.fps.maxArmor;
+          fpsSystem.fps.kills = 0;
+          mp.rivalKills = 0;
+          const sz = mp.isHost ? 28 : -28;
+          fpsSystem.fps.pos.set(0, 1.72, sz);
+          fpsSystem.fps.yaw = sz > 0 ? 0 : Math.PI;
+          if (arenaSystem && arenaSystem.resetBlueZone) arenaSystem.resetBlueZone();
+          fpsSystem.updateFPSHud();
+        }
+        syncMpScoreHud();
+      }
+
       function startMultiplayerRaceNow() {
         if (!mp.roomCode) return;
-        // Ensure map is ready immediately
-        if (state.presetKey !== mp.mapKey) loadPreset(mp.mapKey, true);
         mp.inRace = true;
-        mp.finished = false;
-        mp.rivalFinished = false;
-        const myLat = mp.isHost ? -4.2 : 4.2;
-        const rivalLat = mp.isHost ? 4.2 : -4.2;
-        const rivalNick = mp.isHost ? (mp.guestNick || 'GUEST') : (mp.hostNick || 'HOST');
-        const rivalCar = mp.isHost ? mp.guestCarIdx : mp.hostCarIdx;
-        car.bestLap = getBestForMap(mp.mapKey);
-        setGameScreen('race', { instant: true, lateral: myLat, carIdx: mp.myCarIdx });
-        spawnRivalCar(rivalCar, rivalNick, rivalLat);
+        mp.fpsMode = mp.fpsMode || 'duel';
+        mp.maxRounds = mp.maxRounds || 3;
+        mp.round = 1;
+        mp.myWins = 0;
+        mp.rivalWins = 0;
+        mp.rivalKills = 0;
+        mp.pveRoundTimer = 60;
+        mp.netSyncAcc = 0;
+        setGameScreen('race', { instant: true });
+        if (fpsSystem) {
+          fpsSystem.setMultiplayerMode({
+            active: true,
+            mode: mp.fpsMode,
+            spawnX: 0,
+            spawnZ: mp.isHost ? 28 : -28
+          });
+        }
+        syncMpScoreHud();
       }
 
       function renderMultiScreen() {
@@ -4886,20 +4965,20 @@
           const slotGuest = document.getElementById('mp-slot-guest');
 
           if (hostNickEl) hostNickEl.textContent = mp.hostNick || '-';
-          if (hostCarEl) hostCarEl.textContent = APEX_CAR_META[mp.hostCarIdx] ? APEX_CAR_META[mp.hostCarIdx].short : '-';
+          if (hostCarEl) hostCarEl.textContent = '준비 완료';
           if (slotHost) slotHost.classList.add('filled');
 
           const hasGuest = !!mp.guestNick;
           if (guestNickEl) guestNickEl.textContent = hasGuest ? mp.guestNick : '대기 중...';
-          if (guestCarEl) guestCarEl.textContent = hasGuest && APEX_CAR_META[mp.guestCarIdx] ? APEX_CAR_META[mp.guestCarIdx].short : '초대하여 참가';
+          if (guestCarEl) guestCarEl.textContent = hasGuest ? '준비 완료' : '초대 대기';
           if (slotGuest) slotGuest.classList.toggle('filled', hasGuest);
 
-          document.querySelectorAll('.mp-map-btn').forEach(b => {
-            b.classList.toggle('active', b.dataset.map === mp.mapKey);
+          document.querySelectorAll('.mp-mode-btn').forEach(b => {
+            b.classList.toggle('active', b.dataset.mode === (mp.fpsMode || 'duel'));
             b.disabled = !mp.isHost;
           });
-          document.querySelectorAll('.mp-tier-btn').forEach(b => {
-            b.classList.toggle('active', Number(b.dataset.tier) === mp.tierFilter);
+          document.querySelectorAll('.mp-round-btn').forEach(b => {
+            b.classList.toggle('active', Number(b.dataset.rounds) === (mp.maxRounds || 3));
             b.disabled = !mp.isHost;
           });
 
@@ -6545,27 +6624,24 @@
         showToast(`방 코드(${mp.roomCode}) 복사 완료`);
       });
       document.getElementById('btn-mp-leave').addEventListener('click', () => leaveMultiRoom(false));
-      document.querySelectorAll('.mp-map-btn').forEach(btn => {
+      document.querySelectorAll('.mp-mode-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           if (!mp.isHost || !mp.roomCode) return;
-          mp.mapKey = 'city';
-          if (state.presetKey !== mp.mapKey) loadPreset(mp.mapKey, true);
+          mp.fpsMode = btn.dataset.mode || 'duel';
           broadcastRoom('room_sync', {
             nick: player.nickname, hostNick: mp.hostNick, guestNick: mp.guestNick,
-            mapKey: mp.mapKey, tierFilter: mp.tierFilter, hostCarIdx: mp.hostCarIdx, guestCarIdx: mp.guestCarIdx
+            fpsMode: mp.fpsMode, maxRounds: mp.maxRounds || 3
           });
           renderMultiScreen();
         });
       });
-      document.querySelectorAll('.mp-tier-btn').forEach(btn => {
+      document.querySelectorAll('.mp-round-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           if (!mp.isHost || !mp.roomCode) return;
-          mp.tierFilter = Number(btn.dataset.tier) || 1;
-          mp.myCarIdx = pickDefaultCarForTier(mp.tierFilter);
-          mp.hostCarIdx = mp.myCarIdx;
+          mp.maxRounds = Number(btn.dataset.rounds) || 3;
           broadcastRoom('room_sync', {
             nick: player.nickname, hostNick: mp.hostNick, guestNick: mp.guestNick,
-            mapKey: mp.mapKey, tierFilter: mp.tierFilter, hostCarIdx: mp.hostCarIdx, guestCarIdx: mp.guestCarIdx
+            fpsMode: mp.fpsMode || 'duel', maxRounds: mp.maxRounds
           });
           renderMultiScreen();
         });
@@ -6577,14 +6653,11 @@
       });
       document.getElementById('btn-mp-start').addEventListener('click', () => {
         if (!mp.isHost || !mp.roomCode) return;
-        if (!mp.guestNick) { showToast('상대방이 참가해야 시작할 수 있습니다.'); return; }
-        // Broadcast & launch synchronously -> ZERO delay!
+        if (!mp.guestNick) return;
         broadcastRoom('room_start', {
           nick: player.nickname,
-          mapKey: mp.mapKey,
-          tierFilter: mp.tierFilter,
-          hostCarIdx: mp.hostCarIdx,
-          guestCarIdx: mp.guestCarIdx
+          fpsMode: mp.fpsMode || 'duel',
+          maxRounds: mp.maxRounds || 3
         });
         startMultiplayerRaceNow();
       });
@@ -6806,6 +6879,21 @@
             });
           }
           if (fpsSystem) fpsSystem.updateFPS(simDt, tSec, keys, null, rawDt);
+          // 20Hz Real-Time FPS Multiplayer State Broadcast + PvE Kill-Race Round Timer!
+          if (mp.inRace && mp.roomCode && fpsSystem) {
+            mp.netSyncAcc = (mp.netSyncAcc || 0) + rawDt;
+            if (mp.netSyncAcc >= 0.05) {
+              mp.netSyncAcc = 0;
+              broadcastRoom('mp_fps_state', { nick: player.nickname, ...fpsSystem.getPlayerNetState() });
+            }
+            if (mp.fpsMode === 'pve') {
+              mp.pveRoundTimer = Math.max(0, (mp.pveRoundTimer || 60) - rawDt);
+              syncMpScoreHud();
+              if (mp.pveRoundTimer <= 0) {
+                advanceMpRound(fpsSystem.fps.kills >= (mp.rivalKills || 0));
+              }
+            }
+          }
           drawMinimap();
           skyDome.position.copy(camera.position);
           if (dirLight.castShadow && (shadowTick++ & 1) === 0) renderer.shadowMap.needsUpdate = true;

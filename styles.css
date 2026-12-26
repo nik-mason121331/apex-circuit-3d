@@ -3915,8 +3915,8 @@
       width: 100%; height: 7px; border-radius: 999px;
       background: rgba(15, 23, 42, 0.75); overflow: hidden;
     }
-    #fps-ap-bar { height: 100%; width: 100%; background: linear-gradient(90deg, #38bdf8, #60a5fa); transition: width 0.14s; }
-    #fps-hp-bar { height: 100%; width: 100%; background: linear-gradient(90deg, #22c55e, #4ade80); transition: width 0.14s; }
+    #fps-ap-bar { height: 100%; width: 100%; background: linear-gradient(90deg, #0284c7, #38bdf8); transition: width 0.14s; }
+    #fps-hp-bar { height: 100%; width: 100%; background: linear-gradient(90deg, #b91c1c, #ef4444, #f87171); transition: width 0.14s; }
 
     /* Mobile FPS Touch Controls (Hidden on Desktop!) */
     body.is-desktop #mobile-fps-controls { display: none !important; }
@@ -4296,3 +4296,93 @@
     .dc-icon { font-size: 56px !important; }
     .dc-title { font-size: 26px !important; }
     .dc-desc { font-size: 16px !important; font-weight: 700 !important; }
+
+    /* =========================================================
+       v14.0 STRICT ZERO-BACKGROUND AAA TACTICAL FPS HUD + RED HP!
+       ========================================================= */
+    body.in-game #fps-hud,
+    body.in-game #fps-hud *:not(#fps-hp-bar):not(#fps-ap-bar):not(#fps-bt-bar):not(.ch-line):not(.ch-dot),
+    body.in-game #hud-minimap,
+    body.in-game #hud-minimap *,
+    body.in-game #hud-wanted,
+    body.in-game #hud-wanted *,
+    body.in-game #hud-boss-wrap,
+    body.in-game #hud-boss-wrap *:not(#hud-boss-bar),
+    body.in-game #hud-mp-score,
+    body.in-game #hud-mp-score *,
+    body.in-game #global-utils,
+    body.in-game #global-utils *,
+    body.in-game #version-splash.docked,
+    body.in-game #version-splash.docked * {
+      background: transparent !important;
+      background-color: transparent !important;
+      background-image: none !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      box-shadow: none !important;
+    }
+    /* Remove even subtle screen edge tints if strict zero-background is desired — crisp outlines & bars only! */
+    body.in-game #fps-vitals-panel {
+      left: 28px; bottom: 52px; width: 270px; padding: 0; gap: 7px;
+      transform: skewX(-10deg);
+    }
+    body.in-game #fps-hp-val {
+      font-size: 15px; font-weight: 900; color: #f87171;
+      letter-spacing: 0.08em; transform: skewX(10deg);
+    }
+    body.in-game .vitals-track {
+      height: 10px; border-radius: 2px;
+      border: 1.5px solid rgba(255, 255, 255, 0.42);
+    }
+    body.in-game .vitals-track.hp {
+      height: 13px; border-color: rgba(248, 113, 113, 0.85);
+    }
+    body.in-game .vitals-track.bt {
+      height: 7px; border-color: rgba(0, 245, 212, 0.72);
+    }
+    body.in-game #fps-bt-label,
+    body.in-game #fps-dash-pips,
+    body.in-game #fps-upgrades-row {
+      transform: skewX(10deg);
+    }
+    body.in-game #fps-weapon-panel {
+      right: 28px; bottom: 38px; padding: 0; gap: 18px;
+      align-items: flex-end;
+    }
+    body.in-game #fps-weapon-name {
+      font-size: 22px; font-weight: 900; color: #ffffff; letter-spacing: 0.04em;
+    }
+    body.in-game #fps-weapon-cat {
+      font-size: 12px; font-weight: 800; color: #38bdf8;
+    }
+    body.in-game #fps-ammo-cur {
+      font-family: 'Orbitron', sans-serif; font-size: 52px; font-weight: 900;
+      line-height: 0.92; color: #ffffff;
+    }
+    body.in-game #fps-ammo-max {
+      font-family: 'Orbitron', sans-serif; font-size: 20px; font-weight: 700;
+      color: #cbd5e1;
+    }
+    body.in-game #fps-top-bar {
+      top: 16px; left: 50%; transform: translateX(-50%);
+      padding: 0; gap: 18px;
+    }
+    body.in-game #fps-target-score {
+      font-family: 'Orbitron', 'GmarketSans', sans-serif;
+      font-size: 16px; font-weight: 900; color: #facc15;
+    }
+    body.in-game #hud-minimap {
+      border: 1.5px solid rgba(56, 189, 248, 0.55) !important;
+    }
+    /* Zero-Background Live Multiplayer Round Scoreboard */
+    #hud-mp-score {
+      position: fixed; left: 50%; top: 54px; transform: translateX(-50%);
+      z-index: 41; pointer-events: none;
+      display: none; align-items: center; gap: 18px;
+      font-family: 'Orbitron', 'GmarketSans', sans-serif;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+    }
+    #hud-mp-score.active { display: flex; }
+    #mp-hud-round { font-size: 13px; font-weight: 800; color: #38bdf8; }
+    #mp-hud-vs { font-size: 22px; font-weight: 900; color: #ffffff; letter-spacing: 0.06em; }
+    #mp-hud-mode { font-size: 12px; font-weight: 800; color: #facc15; }

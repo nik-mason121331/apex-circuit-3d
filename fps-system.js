@@ -23,6 +23,9 @@
       getPoints,
       onSpendPoints,
       onAwardPoints,
+      onPlayerFired,
+      onHitRival,
+      onPlayerDeath,
       showToast
     } = deps;
 
@@ -95,6 +98,9 @@
       healCooldown: 0,
       thirdPerson: false,
       playerStride: 0,
+      curPose: 'idle',
+      pvpDuelMode: false,
+      mpActive: false,
       heartbeatAcc: 0,
       zoneOutside: false,
       lastDamageTime: -10,
@@ -184,6 +190,94 @@
       wm.scale.setScalar(1.05);
       playerRig.weaponSocket.add(wm);
       player3pWeaponMesh = wm;
+    }
+
+    // Real-Time Multiplayer Rival Human Operator (Full Joint Rig + Face + Weapon + PvP Hitboxes!)
+    const mpRival = {
+      active: false, alive: true, rig: null, weaponMesh: null, weaponIdx: -1,
+      pos: new THREE.Vector3(0, 0, -28), targetPos: new THREE.Vector3(0, 0, -28),
+      yaw: 0, targetYaw: 0, pitch: 0, pose: 'idle', stride: 0, hp: 100, hitFlash: 0,
+      hitMeshes: []
+    };
+
+    function setMultiplayerMode({ active = false, mode = 'pve', spawnX = 0, spawnZ = 18 } = {}) {
+      fps.mpActive = !!active;
+      fps.pvpDuelMode = active && mode === 'duel';
+      // Hide/show NPC bots cleanly (PvP Duel = pure 1v1 human vs human; PvE = both players vs bots & boss!)
+      enemyGroup.visible = !fps.pvpDuelMode;
+
+      if (active) {
+        if (!mpRival.rig && window.ApexHumanRig) {
+          mpRival.rig = window.ApexHumanRig.createHumanRig({ role: 'rival' });
+          mpRival.rig.bodyMesh.userData.rivalRef = mpRival;
+          mpRival.rig.bodyMesh.userData.isHead = false;
+          mpRival.rig.headMesh.userData.rivalRef = mpRival;
+          mpRival.rig.headMesh.userData.isHead = true;
+          mpRival.hitMeshes = [mpRival.rig.bodyMesh, mpRival.rig.headMesh];
+          scene.add(mpRival.rig.root);
+        }
+        mpRival.active = true;
+        mpRival.alive = true;
+        mpRival.hp = 100;
+        if (mpRival.rig) mpRival.rig.root.visible = true;
+        syncRivalWeapon(0);
+        fps.pos.set(spawnX, 1.72, spawnZ);
+        fps.yaw = spawnZ > 0 ? 0 : Math.PI;
+      } else {
+        mpRival.active = false;
+        if (mpRival.rig) mpRival.rig.root.visible = false;
+      }
+    }
+
+    function syncRivalWeapon(wId) {
+      if (!mpRival.rig || mpRival.weaponIdx === wId) return;
+      mpRival.weaponIdx = wId;
+      if (mpRival.weaponMesh) { mpRival.rig.weaponSocket.remove(mpRival.weaponMesh); mpRival.weaponMesh = null; }
+      const wm = weaponsHD.createPickupMesh(wId);
+      wm.rotation.y = Math.PI; wm.scale.setScalar(1.05);
+      mpRival.rig.weaponSocket.add(wm);
+      mpRival.weaponMesh = wm;
+    }
+
+    function updateRivalNetState(st) {
+      if (!mpRival.active || !st) return;
+      mpRival.targetPos.set(Number(st.x) || 0, Number(st.y) || 0, Number(st.z) || 0);
+      mpRival.targetYaw = Number(st.yaw) || 0;
+      mpRival.pitch = Number(st.pitch) || 0;
+      mpRival.pose = st.pose || 'idle';
+      mpRival.hp = Number(st.hp) ?? 100;
+      mpRival.alive = st.alive !== false;
+      if (typeof st.weaponIdx === 'number') syncRivalWeapon(st.weaponIdx);
+      if (mpRival.rig) mpRival.rig.root.visible = mpRival.alive;
+    }
+
+    function spawnRivalShot(origin, dir, sfxType = 'ar') {
+      const o = new THREE.Vector3(origin.x, origin.y, origin.z);
+      const d = new THREE.Vector3(dir.x, dir.y, dir.z).normalize();
+      const bGrp = new THREE.Group();
+      bGrp.add(new THREE.Mesh(bulletGeo, enemyBulletMat));
+      const tl = new THREE.Mesh(trailGeo, enemyTrailMat); tl.position.z = -0.78; bGrp.add(tl);
+      bGrp.position.copy(o); bGrp.lookAt(o.clone().add(d));
+      scene.add(bGrp);
+      enemyBullets.push({ mesh: bGrp, pos: o, vel: d.multiplyScalar(320), life: 0.9, visualOnly: true });
+      const dist = o.distanceTo(fps.pos);
+      playWeaponSfx(sfxType, Math.max(0.15, 0.85 - dist / 140));
+    }
+
+    function getPlayerNetState() {
+      return {
+        x: Math.round(fps.pos.x * 100) / 100,
+        y: Math.round((fps.pos.y - fps.eyeHeight) * 100) / 100,
+        z: Math.round(fps.pos.z * 100) / 100,
+        yaw: Math.round((fps.yaw + Math.PI) * 1000) / 1000,
+        pitch: Math.round(fps.pitch * 1000) / 1000,
+        pose: fps.curPose,
+        weaponIdx: fps.weaponIdx,
+        hp: Math.ceil(fps.hp),
+        armor: Math.ceil(fps.armor),
+        kills: fps.kills,
+        alive: fps.hp > 0
+      };
     }
 
     const vmSway = new THREE.Group();
@@ -697,19 +791,27 @@
       shockRings.push({ mesh: ring, life: 0.32, maxLife: 0.32, growSpeed: 5.5 });
     }
 
-    function spawnEnemyBot(spawnX, spawnZ, patrolPts) {
-      const rig = window.ApexHumanRig.createHumanRig({ isPlayer: false });
+    function spawnEnemyBot(spawnX, spawnZ, patrolPts, role = 'assault') {
+      const rig = window.ApexHumanRig.createHumanRig({ isPlayer: false, role });
       rig.root.position.set(spawnX, 0, spawnZ);
       enemyGroup.add(rig.root);
 
+      const stats = {
+        assault: { hp: 100, pts: 25, spd: 4.5, range: 46, dmg: 10 },
+        rusher:  { hp: 85,  pts: 30, spd: 7.8, range: 18, dmg: 14 },
+        sniper:  { hp: 90,  pts: 45, spd: 3.4, range: 82, dmg: 26 },
+        heavy:   { hp: 240, pts: 70, spd: 2.9, range: 42, dmg: 13 }
+      }[role] || { hp: 100, pts: 25, spd: 4.5, range: 46, dmg: 10 };
+
       const bot = {
-        rig, root: rig.root, bodyMesh: rig.bodyMesh, torsoMat: rig.torsoMat, headMesh: rig.headMesh,
-        flashMesh: rig.flashMesh, stridePhase: Math.random() * 6.28, moveSpd: 0, recoilAnim: 0,
-        hp: 100, maxHp: 100, alive: true, respawnTimer: 0, fallTimer: 0,
+        rig, role, root: rig.root, bodyMesh: rig.bodyMesh, torsoMat: rig.torsoMat, headMesh: rig.headMesh,
+        flashMesh: rig.flashMesh, laserBeam: rig.laserBeam, stridePhase: Math.random() * 6.28, moveSpd: 0, recoilAnim: 0,
+        aimCharge: 0, baseSpd: stats.spd, attackRange: stats.range, bulletDmg: stats.dmg, bounty: stats.pts,
+        hp: stats.hp, maxHp: stats.hp, alive: true, respawnTimer: 0, fallTimer: 0,
         hitFlash: 0, knockVel: new THREE.Vector3(),
         pos: new THREE.Vector3(spawnX, 0, spawnZ),
         spawnPos: new THREE.Vector3(spawnX, 0, spawnZ),
-        patrolPts, patrolIdx: 0, fireCd: 1.2 + Math.random() * 1.5, flashTimer: 0, strafeDir: 1
+        patrolPts, patrolIdx: 0, fireCd: 1.1 + Math.random() * 1.4, flashTimer: 0, strafeDir: 1
       };
       rig.bodyMesh.userData.enemyRef = bot; rig.bodyMesh.userData.isHead = false;
       rig.headMesh.userData.enemyRef = bot; rig.headMesh.userData.isHead = true;
@@ -779,16 +881,17 @@
         addTarget('drone', Math.cos(a) * 78, 8.2 + (i % 2) * 2.5, Math.sin(a) * 78, -a, { speed: 1.2 + (i % 3) * 0.2 });
       }
 
-      // 2) 6 Tactical Enemy AI Bots patrolling cover & outer lanes!
+      // 2) 7 Tactical Human Soldiers across 4 Distinct Archetypes (Assault, Fast Rusher, Laser Sniper, Gold Heavy!)
       const botRoutes = [
-        { x:  32, z: -38, pts: [[32, -38], [58, -28], [46, -60]] },
-        { x: -32, z: -38, pts: [[-32, -38], [-58, -28], [-46, -60]] },
-        { x:  54, z:  42, pts: [[54, 42], [28, 62], [70, 56]] },
-        { x: -54, z:  42, pts: [[-54, 42], [-28, 62], [-70, 56]] },
-        { x:   0, z: -96, pts: [[-26, -96], [26, -96]] },
-        { x:   0, z:  96, pts: [[-26, 96], [26, 96]] }
+        { x:  32, z: -38, role: 'assault', pts: [[32, -38], [58, -28], [46, -60]] },
+        { x: -32, z: -38, role: 'rusher',  pts: [[-32, -38], [-58, -28], [-46, -60]] },
+        { x:  54, z:  42, role: 'sniper',  pts: [[54, 42], [28, 62], [70, 56]] },
+        { x: -54, z:  42, role: 'assault', pts: [[-54, 42], [-28, 62], [-70, 56]] },
+        { x:   0, z: -88, role: 'heavy',   pts: [[-26, -88], [26, -88]] },
+        { x:  24, z:  78, role: 'rusher',  pts: [[-24, 78], [24, 78]] },
+        { x: -64, z: -12, role: 'sniper',  pts: [[-64, -12], [-44, -22]] }
       ];
-      botRoutes.forEach(r => spawnEnemyBot(r.x, r.z, r.pts));
+      botRoutes.forEach(r => spawnEnemyBot(r.x, r.z, r.pts, r.role));
 
       // 3) Weapons & Ammo are 100% purchased via [B] Armory Points Shop (No free map weapon drops!)
       // 4) 6 Tactical Medkit / Armor Crates around Cover (HP & Armor ONLY — Ammo must be bought with Points!)
@@ -1002,7 +1105,9 @@
       }
       if (fps.hp <= 0) {
         fps.hp = 0;
-        if (combatDirector && combatDirector.director.matchState === 'playing') {
+        if (fps.mpActive && onPlayerDeath) {
+          onPlayerDeath();
+        } else if (combatDirector && combatDirector.director.matchState === 'playing') {
           combatDirector.endMatch('wasted');
         } else {
           fps.hp = fps.maxHp; fps.armor = fps.maxArmor;
@@ -1040,9 +1145,10 @@
           fps.armor = Math.min(fps.maxArmor, fps.armor + 10 * fps.upgrades.vampiric);
         }
 
-        // Tightened Realistic Point Economy (Every Kill Matters!)
+        // Tightened Realistic Point Economy (Archetype Bounty + Headshot Bonus!)
         const feverMult = (combatDirector && combatDirector.director.feverTimer > 0) ? 1.5 : 1;
-        const pts = Math.round((isHead ? 40 : 25) * feverMult);
+        const baseBounty = bot.bounty || 25;
+        const pts = Math.round((isHead ? baseBounty + 15 : baseBounty) * feverMult);
         fps.sessionScore += pts;
         if (onAwardPoints) onAwardPoints(pts);
 
@@ -1497,6 +1603,10 @@
         }
       }
 
+      if (fps.mpActive && onPlayerFired) {
+        onPlayerFired(muzzleWorld, convergePoint.clone().sub(muzzleWorld).normalize(), meta.sfxType);
+      }
+
       if (fps.mags[wId] <= 0 && fps.reserves[wId] > 0) startReload();
       updateFPSHud();
     }
@@ -1870,26 +1980,48 @@
         }
       }
 
-      // 1B) Update 6 Tactical Enemy AI Bots (Actively Close In toward Player — ZERO empty 20-second walks!)
+      // 1B) Update 7 Articulated Human Enemy Soldiers (4 Archetypes: Assault, Fast Rusher, Laser Sniper, Gold Heavy!)
       if (carCannonCd > 0) carCannonCd -= dt;
       const envTargets = getWorldRaycastTargets ? getWorldRaycastTargets() : [];
       const activeTargetPos = fps.active ? fps.pos : (carPos || fps.pos);
       const wantedLvl = combatDirector ? combatDirector.director.wantedLevel : 1;
-      for (let i = 0; i < enemies.length; i++) {
+
+      // Update Real-Time Multiplayer Rival Human Operator!
+      if (mpRival.active && mpRival.rig) {
+        const prevX = mpRival.pos.x, prevZ = mpRival.pos.z;
+        mpRival.pos.lerp(mpRival.targetPos, Math.min(1, rawDt * 14));
+        let dYaw = mpRival.targetYaw - mpRival.yaw;
+        while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+        while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+        mpRival.yaw += dYaw * Math.min(1, rawDt * 14);
+        const rSpd = Math.hypot(mpRival.pos.x - prevX, mpRival.pos.z - prevZ) / Math.max(0.004, rawDt);
+        mpRival.stride += rawDt * (rSpd > 0.3 ? rSpd * 1.5 : 1.0);
+        mpRival.rig.root.position.copy(mpRival.pos);
+        mpRival.rig.root.rotation.y = mpRival.yaw;
+        if (mpRival.hitFlash > 0) {
+          mpRival.hitFlash -= rawDt;
+          if (mpRival.hitFlash <= 0 && mpRival.rig.torsoMat) { mpRival.rig.torsoMat.emissive.setHex(0x000000); mpRival.rig.torsoMat.emissiveIntensity = 0; }
+        }
+        if (window.ApexHumanRig) {
+          window.ApexHumanRig.animateHumanRig(mpRival.rig, mpRival.stride, {
+            pose: mpRival.pose, speed: rSpd, aim: mpRival.pose === 'aim', slide: mpRival.pose === 'slide',
+            crouch: mpRival.pose === 'crouch', reload: mpRival.pose === 'reload', airborne: mpRival.pose === 'airborne',
+            aimPitch: mpRival.pitch
+          });
+        }
+      }
+
+      for (let i = 0; i < (fps.pvpDuelMode ? 0 : enemies.length); i++) {
         const e = enemies[i];
         if (!e.alive) {
-          if (e.fallTimer > 0) {
-            e.fallTimer -= dt;
-            e.root.rotation.x = Math.min(Math.PI * 0.48, e.root.rotation.x + dt * 4.5);
-          }
+          if (e.laserBeam) e.laserBeam.visible = false;
           e.respawnTimer -= dt;
           if (e.respawnTimer <= 0) {
-            // Respawn tactically 34..56m away from player so action stays nonstop!
             const ang = Math.random() * Math.PI * 2;
             const r = 34 + Math.random() * 22;
-            const rx = Math.max(-180, Math.min(180, activeTargetPos.x + Math.cos(ang) * r));
-            const rz = Math.max(-180, Math.min(180, activeTargetPos.z + Math.sin(ang) * r));
-            e.alive = true; e.hp = wantedLvl >= 2 ? 115 : 95; e.maxHp = e.hp;
+            const rx = Math.max(-175, Math.min(175, activeTargetPos.x + Math.cos(ang) * r));
+            const rz = Math.max(-175, Math.min(175, activeTargetPos.z + Math.sin(ang) * r));
+            e.alive = true; e.hp = e.maxHp; e.aimCharge = 0;
             e.hitFlash = 0; e.knockVel.set(0, 0, 0);
             if (e.torsoMat) { e.torsoMat.emissive.setHex(0x000000); e.torsoMat.emissiveIntensity = 0; }
             e.pos.set(rx, 0, rz);
@@ -1904,7 +2036,6 @@
           e.hitFlash -= dt;
           if (e.hitFlash <= 0 && e.torsoMat) { e.torsoMat.emissive.setHex(0x000000); e.torsoMat.emissiveIntensity = 0; }
         }
-        // Apply physical knockback impulse from bullets!
         if (e.knockVel.lengthSq() > 0.04) {
           e.pos.x += e.knockVel.x * dt;
           e.pos.z += e.knockVel.z * dt;
@@ -1914,7 +2045,7 @@
 
         const dToPlayer = e.pos.distanceTo(activeTargetPos);
         let hasLOS = false;
-        if (fps.active && dToPlayer < 75) {
+        if (fps.active && dToPlayer < (e.role === 'sniper' ? 92 : 75)) {
           const eyeOrigin = new THREE.Vector3(e.pos.x, e.pos.y + 1.55, e.pos.z);
           const toP = fps.pos.clone().sub(eyeOrigin);
           const distP = toP.length();
@@ -1924,50 +2055,73 @@
           hasLOS = !blocked;
         }
 
-        const runSpd = wantedLvl >= 2 ? 5.2 : 3.9;
+        const runSpd = (e.baseSpd || 4.5) * (wantedLvl >= 3 ? 1.15 : 1.0);
         let curSpd = 0;
+        let isAiming = false;
         if (e.recoilAnim > 0) e.recoilAnim = Math.max(0, e.recoilAnim - dt * 5.0);
-        if (hasLOS && dToPlayer < 46) {
+
+        if (hasLOS && dToPlayer < (e.attackRange || 46)) {
           const dx = fps.pos.x - e.pos.x, dz = fps.pos.z - e.pos.z;
           const yawToP = Math.atan2(dx, dz);
           e.root.rotation.y = yawToP;
-          const sx = Math.cos(yawToP) * e.strafeDir, sz = -Math.sin(yawToP) * e.strafeDir;
-          e.pos.x += sx * 3.0 * dt; e.pos.z += sz * 3.0 * dt;
-          curSpd = 3.0;
-          if (arenaSystem && arenaSystem.resolveCircleCollision(e.pos, 0.55, false).hitWall) e.strafeDir *= -1;
+          isAiming = true;
 
-          e.fireCd -= dt;
-          if (e.fireCd <= 0) {
-            e.fireCd = Math.max(0.45, 0.92 - wantedLvl * 0.09) + Math.random() * 0.45;
-            e.flashMesh.visible = true; e.flashTimer = 0.06; e.recoilAnim = 0.28;
-            const mOrigin = new THREE.Vector3(e.pos.x, e.pos.y + 1.38, e.pos.z);
-            const aimDir = fps.pos.clone().sub(mOrigin).normalize();
-            aimDir.x += (Math.random() - 0.5) * 0.07;
-            aimDir.y += (Math.random() - 0.5) * 0.05;
-            aimDir.z += (Math.random() - 0.5) * 0.07;
-            aimDir.normalize();
-            const bGrp = new THREE.Group();
-            bGrp.add(new THREE.Mesh(bulletGeo, enemyBulletMat));
-            const tl = new THREE.Mesh(trailGeo, enemyTrailMat); tl.position.z = -0.78; bGrp.add(tl);
-            bGrp.position.copy(mOrigin); bGrp.lookAt(mOrigin.clone().add(aimDir));
-            scene.add(bGrp);
-            enemyBullets.push({ mesh: bGrp, pos: mOrigin, vel: aimDir.multiplyScalar(118), life: 1.4 });
-            playWeaponSfx('ar', Math.max(0.12, 0.55 - dToPlayer / 140));
+          // Snipers hold still & project a dramatic red laser sight before firing!
+          if (e.role === 'sniper') {
+            if (e.laserBeam) e.laserBeam.visible = true;
+            e.aimCharge += dt;
+            if (e.aimCharge >= 1.15) {
+              e.aimCharge = 0; e.flashMesh.visible = true; e.flashTimer = 0.07; e.recoilAnim = 0.45;
+              const mOrigin = new THREE.Vector3(e.pos.x, e.pos.y + 1.42, e.pos.z);
+              const aimDir = fps.pos.clone().sub(mOrigin).normalize();
+              aimDir.x += (Math.random() - 0.5) * 0.025; aimDir.y += (Math.random() - 0.5) * 0.02; aimDir.z += (Math.random() - 0.5) * 0.025; aimDir.normalize();
+              const bGrp = new THREE.Group();
+              bGrp.add(new THREE.Mesh(bulletGeo, enemyBulletMat));
+              const tl = new THREE.Mesh(trailGeo, enemyTrailMat); tl.position.z = -0.78; bGrp.add(tl);
+              bGrp.position.copy(mOrigin); bGrp.lookAt(mOrigin.clone().add(aimDir)); scene.add(bGrp);
+              enemyBullets.push({ mesh: bGrp, pos: mOrigin, vel: aimDir.multiplyScalar(220), dmg: e.bulletDmg, life: 1.2 });
+              playWeaponSfx('barrett', Math.max(0.20, 0.72 - dToPlayer / 150));
+            }
+          } else {
+            // Assault / Rusher / Heavy strafe & fire!
+            const sx = Math.cos(yawToP) * e.strafeDir, sz = -Math.sin(yawToP) * e.strafeDir;
+            const stSpd = e.role === 'heavy' ? 1.6 : (e.role === 'rusher' ? 4.8 : 3.1);
+            e.pos.x += sx * stSpd * dt; e.pos.z += sz * stSpd * dt;
+            curSpd = stSpd;
+            if (arenaSystem && arenaSystem.resolveCircleCollision(e.pos, 0.55, false).hitWall) e.strafeDir *= -1;
+
+            e.fireCd -= dt;
+            if (e.fireCd <= 0) {
+              e.fireCd = Math.max(0.42, (e.role === 'heavy' ? 0.55 : 0.88) - wantedLvl * 0.08) + Math.random() * 0.35;
+              e.flashMesh.visible = true; e.flashTimer = 0.06; e.recoilAnim = 0.28;
+              const mOrigin = new THREE.Vector3(e.pos.x, e.pos.y + 1.38, e.pos.z);
+              const aimDir = fps.pos.clone().sub(mOrigin).normalize();
+              aimDir.x += (Math.random() - 0.5) * 0.07; aimDir.y += (Math.random() - 0.5) * 0.05; aimDir.z += (Math.random() - 0.5) * 0.07; aimDir.normalize();
+              const bGrp = new THREE.Group();
+              bGrp.add(new THREE.Mesh(bulletGeo, enemyBulletMat));
+              const tl = new THREE.Mesh(trailGeo, enemyTrailMat); tl.position.z = -0.78; bGrp.add(tl);
+              bGrp.position.copy(mOrigin); bGrp.lookAt(mOrigin.clone().add(aimDir)); scene.add(bGrp);
+              enemyBullets.push({ mesh: bGrp, pos: mOrigin, vel: aimDir.multiplyScalar(128), dmg: e.bulletDmg || 11, life: 1.4 });
+              playWeaponSfx(e.role === 'rusher' ? 'shotgun' : 'ar', Math.max(0.14, 0.56 - dToPlayer / 140));
+            }
           }
         } else {
-          // Actively hunt & close distance toward the player!
+          if (e.laserBeam) e.laserBeam.visible = false;
+          e.aimCharge = 0;
           const dx = activeTargetPos.x - e.pos.x, dz = activeTargetPos.z - e.pos.z;
           const dist = Math.hypot(dx, dz) || 1;
-          if (dist > 14) {
+          const minDist = e.role === 'rusher' ? 5 : (e.role === 'sniper' ? 32 : 14);
+          if (dist > minDist) {
             e.pos.x += (dx / dist) * runSpd * dt; e.pos.z += (dz / dist) * runSpd * dt;
             e.root.rotation.y = Math.atan2(dx, dz);
             curSpd = runSpd;
             if (arenaSystem) arenaSystem.resolveCircleCollision(e.pos, 0.55, false);
           }
         }
-        e.stridePhase += dt * (curSpd > 0.2 ? curSpd * 2.1 : 1.2);
+        e.stridePhase += dt * (curSpd > 0.2 ? curSpd * 1.9 : 1.1);
         if (window.ApexHumanRig && e.rig) {
-          window.ApexHumanRig.animateHumanRig(e.rig, e.stridePhase, { speed: curSpd, recoil: e.recoilAnim });
+          const botPose = curSpd > 6.0 ? 'run' : (curSpd > 0.35 ? 'walk' : (isAiming ? 'aim' : 'idle'));
+          window.ApexHumanRig.animateHumanRig(e.rig, e.stridePhase, { pose: botPose, speed: curSpd, aim: isAiming, recoil: e.recoilAnim });
         }
         e.root.position.copy(e.pos);
       }
@@ -1988,9 +2142,9 @@
           spawnSurfaceImpact(h.point, (h.object.userData && h.object.userData.surfaceMat) || 'concrete', wn);
         } else {
           eb.pos.add(step); eb.mesh.position.copy(eb.pos);
-          if (fps.active && eb.pos.distanceTo(fps.pos) < 0.72) {
+          if (!eb.visualOnly && fps.active && eb.pos.distanceTo(fps.pos) < 0.72) {
             dead = true;
-            damagePlayer(11, tSec);
+            damagePlayer(eb.dmg || 11, tSec);
           }
         }
         if (dead || eb.life <= 0) { scene.remove(eb.mesh); enemyBullets.splice(i, 1); }
@@ -2048,7 +2202,8 @@
         const dir = stepVec.clone().normalize();
 
         _segRay.set(b.pos, dir); _segRay.far = stepVec.length() + 0.42;
-        const bHits = _segRay.intersectObjects(enemyHitMeshes, false);
+        const bHits = fps.pvpDuelMode ? [] : _segRay.intersectObjects(enemyHitMeshes, false);
+        const rHits = (fps.pvpDuelMode && mpRival.active && mpRival.alive && mpRival.hitMeshes.length) ? _segRay.intersectObjects(mpRival.hitMeshes, false) : [];
         const pHits = pursuitMeshes.length ? _segRay.intersectObjects(pursuitMeshes, false) : [];
         const gHits = bossMeshes.length ? _segRay.intersectObjects(bossMeshes, false) : [];
         const tHits = _segRay.intersectObjects(hitMeshes, false);
@@ -2056,6 +2211,7 @@
         const cHits = (carObj && fps.active && !b.fromCar) ? _segRay.intersectObject(carObj, true) : [];
 
         const candidates = [];
+        if (rHits.length) candidates.push({ kind: 'rival', hit: rHits[0] });
         if (bHits.length && bHits[0].object.userData.enemyRef && bHits[0].object.userData.enemyRef.alive) candidates.push({ kind: 'enemy', hit: bHits[0] });
         if (pHits.length && pHits[0].object.userData.pursuitRef && pHits[0].object.userData.pursuitRef.alive) candidates.push({ kind: 'pursuit', hit: pHits[0] });
         if (gHits.length) candidates.push({ kind: 'boss', hit: gHits[0] });
@@ -2070,7 +2226,16 @@
           const top = candidates[0], h = top.hit;
           const worldNormal = h.face ? h.face.normal.clone().applyMatrix3(_nMat.getNormalMatrix(h.object.matrixWorld)).normalize() : new THREE.Vector3(0, 1, 0);
 
-          if (top.kind === 'enemy') {
+          if (top.kind === 'rival') {
+            const isHead = !!h.object.userData.isHead;
+            const pvpDmg = Math.round(isHead ? b.damage * 2.2 : b.damage);
+            mpRival.hitFlash = 0.12;
+            if (mpRival.rig && mpRival.rig.torsoMat) { mpRival.rig.torsoMat.emissive.setHex(isHead ? 0xfacc15 : 0xffffff); mpRival.rig.torsoMat.emissiveIntensity = 2.6; }
+            if (sfx) sfx.playHit(isHead ? 'headshot' : 'hit');
+            flashHitMarker(isHead);
+            spawnSmokePuff(h.point, new THREE.Vector3(0, 1.0, 0), 0.14, 0.45, 0.26, 0x991b1b, 0.65);
+            if (onHitRival) onHitRival(pvpDmg, isHead);
+          } else if (top.kind === 'enemy') {
             damageEnemy(h.object.userData.enemyRef, b.damage, !!h.object.userData.isHead, h.point, false, dir, b.knockForce || 6.5);
             spawnSmokePuff(h.point, new THREE.Vector3(0, 1.0, 0), 0.14, 0.45, 0.26, 0x991b1b, 0.65);
             if (b.explosiveCar) spawnVolumetricExplosion(h.point, 7.5, false);
@@ -2321,15 +2486,23 @@
         }
       }
 
-      // Animate Articulated 3rd-Person Player Character Rig!
+      // Animate Articulated 3rd-Person Player Character Rig with ALL 8 Full-Body Poses!
       const actualSpeed = (fps.dashTimer > 0) ? 14 : (fps.slideTimer > 0 ? 10 : (mLen > 0.001 ? moveSpeed : 0));
+      fps.curPose = fps.slideTimer > 0 ? 'slide'
+        : (!fps.onGround ? 'airborne'
+        : (fps.crouch ? 'crouch'
+        : (fps.reloading ? 'reload'
+        : (fps.ads ? 'aim'
+        : (actualSpeed > 10.5 ? 'run'
+        : (actualSpeed > 0.35 ? 'walk' : 'idle'))))));
       fps.playerStride += pDt * (actualSpeed > 0.2 ? actualSpeed * 1.45 : 1.0);
       if (playerRig) {
         playerRig.root.position.set(fps.pos.x, fps.pos.y - fps.eyeHeight, fps.pos.z);
         playerRig.root.rotation.y = fps.yaw + Math.PI;
         if (window.ApexHumanRig) {
           window.ApexHumanRig.animateHumanRig(playerRig, fps.playerStride, {
-            speed: actualSpeed, crouch: fps.crouch || fps.slideTimer > 0, airborne: !fps.onGround,
+            pose: fps.curPose, speed: actualSpeed, crouch: fps.crouch, slide: fps.slideTimer > 0,
+            airborne: !fps.onGround, aim: fps.ads, reload: fps.reloading,
             aimPitch: fps.pitch, recoil: fps.recoilKick
           });
         }
@@ -2478,6 +2651,11 @@
       buyMedkit,
       buyArmor,
       toggleThirdPerson,
+      setMultiplayerMode,
+      updateRivalNetState,
+      spawnRivalShot,
+      getPlayerNetState,
+      getRivalRadarPos: () => (mpRival.active && mpRival.alive ? mpRival.pos : null),
       getAdsBlend: () => fps.adsBlend,
       buildShootingTargets,
       spawnAirdropWeapons,
