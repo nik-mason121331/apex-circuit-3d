@@ -113,6 +113,7 @@
       scene.fog = new THREE.FogExp2(0x111726, 0.00010);
 
       const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, isMobileDevice ? 4200 : 5800);
+      scene.add(camera);
       const renderer = new THREE.WebGLRenderer({ antialias: !isMobileDevice, powerPreference: 'high-performance' });
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -217,7 +218,8 @@
       const padGroup = new THREE.Group();
       const decoGroup = new THREE.Group();
       const skidGroup = new THREE.Group();
-      scene.add(sceneryGroup, trackGroup, padGroup, decoGroup, skidGroup);
+      const arenaGroup = new THREE.Group();
+      scene.add(sceneryGroup, trackGroup, padGroup, decoGroup, skidGroup, arenaGroup);
 
       /* =========================================================
          3. PROCEDURAL CANVAS TEXTURES (CHECKER + BOOST/JUMP PADS)
@@ -1673,6 +1675,10 @@
          ========================================================= */
       let worldHD = null;
       let landmarksHD = null;
+      let arenaSystem = null;
+      let weaponsHD = null;
+      let combatDirector = null;
+      let fpsSystem = null;
       let fireflyPoints = null;
 
       function buildWorldScenery() {
@@ -1724,6 +1730,46 @@
         registerSharedMats,
         buildingMats: worldHD.MATS.buildings
       });
+      arenaSystem = window.ApexArena.createArenaSystem();
+      weaponsHD = window.ApexWeaponsHD.createWeaponSystem();
+      fpsSystem = window.ApexFPS.createFPSSystem({
+        scene,
+        camera,
+        weaponsHD,
+        arenaSystem,
+        getCarObject: () => carGroup,
+        getWorldRaycastTargets: () => arenaSystem.getRaycastMeshes(),
+        getAudioCtx: () => { initAudio(); return audio.ctx; },
+        isSoundOn: () => state.soundOn,
+        getPoints: () => player.points,
+        onSpendPoints: (cost) => {
+          if (player.points < cost) return false;
+          player.points -= cost;
+          syncEconomyUI();
+          saveProfile();
+          return true;
+        },
+        onAwardPoints: (pts) => {
+          player.points += pts;
+          syncEconomyUI();
+        },
+        showToast
+      });
+      const btnBuyAllAmmo = document.getElementById('btn-buy-all-ammo');
+      if (btnBuyAllAmmo) btnBuyAllAmmo.addEventListener('click', () => fpsSystem && fpsSystem.buyAllAmmo());
+      combatDirector = window.ApexDirector.createCombatDirector({
+        scene,
+        arenaSystem,
+        getAudioCtx: () => { initAudio(); return audio.ctx; },
+        isSoundOn: () => state.soundOn,
+        onExplosion: (pos, radius, chain) => fpsSystem.spawnVolumetricExplosion(pos, radius, chain),
+        onDamagePlayer: (dmg, tSec) => fpsSystem.damagePlayer(dmg, tSec),
+        onAwardPoints: (pts) => { player.points += pts; syncEconomyUI(); },
+        onSpawnAirdrop: () => fpsSystem.spawnAirdropWeapons(),
+        onApplyUpgrade: (id) => fpsSystem.applyUpgrade(id),
+        showToast
+      });
+      fpsSystem.setDirector(combatDirector);
       registerSharedMats({ extra: carSystemHD.sharedExtraMats });
 
       function disposeObjectTree(root) {
@@ -2164,7 +2210,7 @@
       /* =========================================================
          10. DRIVING PHYSICS (REDUCED NORMAL TURN + 2-STOCK BOOSTER)
          ========================================================= */
-      const keys = { up: false, down: false, left: false, right: false, drift: false };
+      const keys = { up: false, down: false, left: false, right: false, drift: false, jump: false };
       const touchInput = { up: false, down: false, left: false, right: false, drift: false };
 
       const car = {
@@ -2307,13 +2353,13 @@
       }
 
       function resetCarToStart(keepLaps = false, latOffset = 0) {
-        const info = getSampleAtU(state.track.startU);
-        car.x = info.pos.x + info.right.x * latOffset;
-        car.y = info.pos.y;
-        car.z = info.pos.z + info.right.z * latOffset;
+        // Spawn cleanly inside the Circular Tactical Arena facing North toward cover & targets!
+        car.x = latOffset;
+        car.y = 0;
+        car.z = 12;
         car.vy = 0;
         car.speed = 0;
-        car.heading = Math.atan2(info.tan.x, info.tan.z);
+        car.heading = Math.PI;
         car.pitch = 0;
         car.roll = 0;
         car.isDrifting = false;
@@ -2327,8 +2373,8 @@
         car.activeBoostTimer = 0;
         car.isAirborne = false;
         car.airTime = 0;
-        car.lastTrackIdx = Math.floor(state.track.startU * SAMPLE_COUNT) % SAMPLE_COUNT;
-        car.lastU = state.track.startU;
+        car.lastTrackIdx = 0;
+        car.lastU = 0;
         car.padCooldown = 0;
         car.wallBounceVel = 0;
         resetAllCones();
@@ -2346,23 +2392,8 @@
       }
 
       function recoverCarToNearestTrack() {
-        const info = getContinuousTrackInfo(car.x, car.z, -1);
-        if (!info) return;
-        car.x = info.roadX;
-        car.y = info.roadY + 0.1;
-        car.z = info.roadZ;
-        car.vy = 0;
-        car.speed = 0;
-        car.heading = Math.atan2(info.tan.x, info.tan.z);
-        car.isDrifting = false;
-        car.driftAngle = 0;
-        car.driftTimer = 0;
-        car.driftSwitchTimer = 0;
-        car.isAirborne = false;
-        car.airTime = 0;
-        car.lastTrackIdx = info.idx;
-        car.wallBounceVel = 0;
-        showBanner('트랙 복귀!');
+        resetCarToStart(true, 0);
+        showToast('아레나 중앙으로 차량을 복귀시켰습니다.');
       }
 
       function syncCarTransform() {
@@ -2897,7 +2928,8 @@
           hudEl.slot1.classList.toggle('filled', car.boostStocks >= 1);
           hudEl.slot2.classList.toggle('filled', car.boostStocks >= 2);
         }
-        if (car.lap !== hudPrev.lap) { hudPrev.lap = car.lap; hudEl.lap.textContent = car.lap; }
+        const curKills = fpsSystem ? fpsSystem.fps.kills : 0;
+        if (curKills !== hudPrev.lap) { hudPrev.lap = curKills; hudEl.lap.textContent = curKills; }
         const timeStr = formatTime(car.lapTime);
         if (timeStr !== hudPrev.time) { hudPrev.time = timeStr; hudEl.time.textContent = timeStr; }
         if (car.bestLap !== hudPrev.best) {
@@ -2951,10 +2983,6 @@
         if (car.activeBoostTimer > 0) car.activeBoostTimer -= dt;
 
         const info = getContinuousTrackInfo(car.x, car.z, car.lastTrackIdx);
-        const halfW = state.track.width * 0.5;
-        const onMainRoad = !!info;
-        if (info) car.lastTrackIdx = info.idx;
-
         const carPhys = APEX_CAR_META[selectedCarIdx].phys;
         const isBoosting = car.activeBoostTimer > 0 || car.padBoostTimer > 0 || car.miniTurboTimer > 0;
         const baseMaxSpeed = carPhys.maxSpeed;
@@ -2965,18 +2993,9 @@
           addBoostGauge(2.4 * carPhys.boostCharge * dt);
         }
 
-        let slopeAccel = 0;
-        const activeTan = onMainRoad && info ? info.tan : null;
-        if (!car.isAirborne && activeTan) {
-          const fwdX = Math.sin(car.heading);
-          const fwdZ = Math.cos(car.heading);
-          const align = fwdX * activeTan.x + fwdZ * activeTan.z;
-          slopeAccel = -(activeTan.y * align) * 22;
-        }
-
         if (gas) {
           const acc = isBoosting ? carPhys.accel * 1.65 : carPhys.accel;
-          car.speed += (acc + slopeAccel) * dt;
+          car.speed += acc * dt;
         } else if (brake) {
           if (car.speed > 2) car.speed -= 70 * dt;
           else car.speed -= 28 * dt;
@@ -2984,7 +3003,6 @@
           const drag = 15;
           if (Math.abs(car.speed) < 0.8) car.speed = 0;
           else car.speed -= Math.sign(car.speed) * drag * dt;
-          car.speed += slopeAccel * dt;
         }
 
         if (car.speed > maxSpeed) car.speed += (maxSpeed - car.speed) * Math.min(1, 5 * dt);
@@ -3060,45 +3078,42 @@
           car.wallBounceVel = 0;
         }
 
-        // Re-query surface after XZ move
-        const info2 = getContinuousTrackInfo(car.x, car.z, car.lastTrackIdx);
-        const onMain2 = !!info2;
-        if (info2) car.lastTrackIdx = info2.idx;
-
-        // Unconditional Guardrail Containment + Smooth Velocity-Based Rebound
-        if (info2) {
-          const maxLat = Math.max(2, halfW - 1.05);
-          if (info2.absLat > maxLat) {
-            const sign = Math.sign(info2.lateral) || 1;
-            const hitStrength = Math.min(1, Math.abs(car.speed) / 60);
-            // Clamp flush to the rail (zero teleport jump!)
-            car.x = info2.roadX + info2.right.x * (maxLat * sign);
-            car.z = info2.roadZ + info2.right.z * (maxLat * sign);
-
-            // Impart smooth inward rebound velocity that glides the car off the wall
-            car.wallBounceVel = -sign * (10 + hitStrength * 14);
-
-            // Gently deflect heading slightly inward toward the road direction
-            const fwdX = Math.sin(car.heading);
-            const fwdZ = Math.cos(car.heading);
-            const intoWall = (fwdX * info2.right.x + fwdZ * info2.right.z) * sign;
-            if (intoWall > 0) {
-              const roadYaw = Math.atan2(info2.tan.x, info2.tan.z);
-              let diff = roadYaw - car.heading;
-              while (diff > Math.PI) diff -= Math.PI * 2;
-              while (diff < -Math.PI) diff += Math.PI * 2;
-              car.heading += diff * (0.22 + hitStrength * 0.18);
+        // Free Circular Arena Driving with Angled OBB Cover, Destructible Crates, Jump Ramps, Crashes & Roadkills!
+        const _carColPos = new THREE.Vector3(car.x, car.y, car.z);
+        const _carVelVec = new THREE.Vector3(Math.sin(moveAngle) * car.speed, 0, Math.cos(moveAngle) * car.speed);
+        if (arenaSystem) {
+          const colRes = arenaSystem.resolveCircleCollision(_carColPos, 2.45, true, car.speed, _carVelVec);
+          if (colRes.smashedCrate && fpsSystem) {
+            fpsSystem.playCarCrashSfx(0.45);
+          }
+          if (colRes.hitWall) {
+            const impactMag = Math.min(1, Math.abs(car.speed) / 48);
+            car.x = _carColPos.x;
+            car.z = _carColPos.z;
+            if (impactMag > 0.28 && fpsSystem && (car.padCooldown <= 0)) {
+              car.padCooldown = 0.28;
+              fpsSystem.playCarCrashSfx(impactMag);
+              for (let s = 0; s < 5; s++) {
+                _driftPos.set(car.x, car.y + 0.7, car.z);
+                _driftVel.set((Math.random() - 0.5) * 10, 3 + Math.random() * 5, (Math.random() - 0.5) * 10);
+                spawnSpark(_driftPos, _driftVel, 0xffcc44);
+              }
             }
-            car.driftAngle *= -0.20;
-            car.speed *= 0.90;
-            if (hitStrength > 0.25) {
-              car.roll += -sign * 0.12 * hitStrength;
-            }
+            car.speed *= 0.65;
+            car.driftAngle *= -0.25;
           }
         }
+        if (fpsSystem) fpsSystem.checkCarRoadkill(carGroup.position, car.speed);
 
-        // Unconditional Road Ground Y (never drops to 0 off elevated decks!)
-        const targetGroundY = info2 ? info2.roadY : car.y;
+        const floorInfo = arenaSystem ? arenaSystem.getFloorHeightAt(car.x, car.z, car.y) : { y: 0, onJumpLip: false };
+        const targetGroundY = floorInfo.y;
+        if (!car.isAirborne && floorInfo.onJumpLip && Math.abs(car.speed) > 16) {
+          car.isAirborne = true;
+          car.vy = Math.max(14, Math.abs(car.speed) * 0.40);
+          car.airTime = 0;
+          playSFX('jump');
+          showBanner('ARENA STUNT JUMP!');
+        }
 
         if (!car.isAirborne) {
           car.y = targetGroundY;
@@ -3111,26 +3126,13 @@
             car.y = targetGroundY;
             car.vy = 0;
             car.isAirborne = false;
-            if (car.airTime > 0.38) {
-              playSFX('land');
-              showBanner(`AIR TIME ${car.airTime.toFixed(2)}s!`);
-            }
+            if (car.airTime > 0.35) playSFX('land');
             car.airTime = 0;
           }
         }
 
         // Pitch & Roll
-        let targetPitch = 0;
-        const tan2 = onMain2 && info2 ? info2.tan : null;
-        if (!car.isAirborne && tan2) {
-          const fwdX = Math.sin(car.heading);
-          const fwdZ = Math.cos(car.heading);
-          const align = fwdX * tan2.x + fwdZ * tan2.z;
-          targetPitch = -Math.asin(Math.max(-0.85, Math.min(0.85, tan2.y * align)));
-        } else if (car.isAirborne) {
-          targetPitch = Math.max(-0.45, Math.min(0.45, -car.vy * 0.015));
-        }
-        car.pitch += (targetPitch - car.pitch) * Math.min(1, 10 * dt);
+        car.pitch += (0 - car.pitch) * Math.min(1, 10 * dt);
         const targetRoll = -steerIn * (car.isDrifting ? 0.14 : 0.06) * speedFactor;
         car.roll += (targetRoll - car.roll) * Math.min(1, 10 * dt);
 
@@ -3193,70 +3195,6 @@
           }
         }
 
-        // Main Track Pads Check
-        if (info2 && onMain2 && car.padCooldown <= 0 && !car.isAirborne) {
-          for (let i = 0; i < state.track.pads.length; i++) {
-            const pad = state.track.pads[i];
-            if (uDistCircular(info2.u, pad.u) * state.totalLength < 7.5 && info2.absLat < halfW * 0.65) {
-              car.padCooldown = 0.7;
-              if (pad.type === 'jump') {
-                car.isAirborne = true;
-                car.vy = Math.max(19, Math.abs(car.speed) * 0.44);
-                car.airTime = 0;
-                playSFX('jump');
-                showBanner('JUMP!');
-              } else {
-                car.padBoostTimer = 1.15;
-                addBoostGauge(35);
-                car.speed = Math.min(car.speed + 24, baseMaxSpeed + 38);
-                playSFX('boostPad');
-                showBanner('SPEED BOOST!');
-              }
-              break;
-            }
-          }
-        }
-
-        // Range-Crossing Checkpoints & Lap Logic
-        if (info2) {
-          const relU = (((info2.u - state.track.startU) % 1) + 1) % 1;
-          const prevRelU = (((car.lastU - state.track.startU) % 1) + 1) % 1;
-          const deltaU = relU - prevRelU;
-
-          if (deltaU > 0 && deltaU < 0.45) {
-            const cpTargets = [0.20, 0.45, 0.70, 0.90];
-            for (let c = 0; c < 4; c++) {
-              if (prevRelU <= cpTargets[c] && relU >= cpTargets[c]) {
-                car.checkpoints[c] = true;
-              }
-            }
-          }
-
-          if (prevRelU > 0.80 && relU < 0.20 && car.checkpoints.every(Boolean)) {
-            const finishedTime = car.lapTime;
-            const reward = calcLapReward(finishedTime);
-            if (mp.inRace) {
-              broadcastRoom('mp_finish', { nick: player.nickname, lap: car.lap, time: finishedTime });
-              if (!mp.finished) {
-                mp.finished = true;
-                const won = !mp.rivalFinished;
-                showBanner(won ? `1ST VICTORY! ${formatTime(finishedTime)} +${reward.pts}P` : `2ND FINISH ${formatTime(finishedTime)} +${reward.pts}P`);
-              }
-            } else if (car.bestLap === null || finishedTime < car.bestLap) {
-              car.bestLap = finishedTime;
-              showBanner(`NEW BEST ${formatTime(car.bestLap)}  +${reward.pts}P`);
-            } else {
-              showBanner(`LAP ${car.lap}  +${reward.pts}P (${reward.rank})`);
-            }
-            playSFX('lap');
-            recordLapCompletion(finishedTime, reward);
-            car.lap += 1;
-            car.lapTime = 0;
-            car.checkpoints = [false, false, false, false];
-          }
-          car.lastU = info2.u;
-        }
-
         // Road Skidmarks + Bespoke APEX Drift Smoke / Dirt / Gravel Dust & Sparks
         const visualYaw = car.heading + car.driftAngle;
         const sinY = Math.sin(visualYaw), cosY = Math.cos(visualYaw);
@@ -3302,6 +3240,7 @@
         _desiredLook.set(car.x + Math.sin(car.heading) * 6.8, car.y + 1.48, car.z + Math.cos(car.heading) * 6.8);
         camState.pos.lerp(_desiredCamPos, Math.min(1, 7.8 * dt));
         camState.look.lerp(_desiredLook, Math.min(1, 10.5 * dt));
+        camera.rotation.order = 'XYZ';
         camera.position.copy(camState.pos);
         camera.lookAt(camState.look);
 
@@ -3320,9 +3259,10 @@
           const rpm = aMeta.base + spd * (1.85 + aMeta.base * 0.008) * (isBoosting ? (aMeta.boostMult * 0.58) : 1.0);
           audio.engOsc1.frequency.setTargetAtTime(rpm, audio.ctx.currentTime, 0.05);
           audio.engOsc2.frequency.setTargetAtTime(rpm * aMeta.harm, audio.ctx.currentTime, 0.05);
-          audio.engGain.gain.setTargetAtTime(0.18 + Math.min(0.2, spd / 280), audio.ctx.currentTime, 0.05);
-          audio.skidGain.gain.setTargetAtTime(car.isDrifting && !car.isAirborne ? 0.24 : 0, audio.ctx.currentTime, 0.04);
-          audio.boostGain.gain.setTargetAtTime(isBoosting ? 0.30 : 0, audio.ctx.currentTime, 0.05);
+          // Reduced comfortable car engine/rolling volume!
+          audio.engGain.gain.setTargetAtTime(0.065 + Math.min(0.085, spd / 340), audio.ctx.currentTime, 0.05);
+          audio.skidGain.gain.setTargetAtTime(car.isDrifting && !car.isAirborne ? 0.10 : 0, audio.ctx.currentTime, 0.04);
+          audio.boostGain.gain.setTargetAtTime(isBoosting ? 0.14 : 0, audio.ctx.currentTime, 0.05);
         }
 
         // Dirty-checked HUD updates (zero unnecessary DOM writes)
@@ -3351,49 +3291,36 @@
       function rebuildMinimapCache() {
         const W = mmBgCanvas.width, H = mmBgCanvas.height;
         mmBgCtx.clearRect(0, 0, W, H);
-        if (!state.samples.length) return;
-
-        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-        for (const s of state.samples) {
-          if (s.pos.x < minX) minX = s.pos.x;
-          if (s.pos.x > maxX) maxX = s.pos.x;
-          if (s.pos.z < minZ) minZ = s.pos.z;
-          if (s.pos.z > maxZ) maxZ = s.pos.z;
-        }
-        const pad = 22;
-        const span = Math.max(maxX - minX, maxZ - minZ, 1);
-        const scale = (W - pad * 2) / span;
-        const ox = (W - (maxX - minX) * scale) * 0.5;
-        const oz = (H - (maxZ - minZ) * scale) * 0.5;
-        mmMetrics.minX = minX; mmMetrics.minZ = minZ;
-        mmMetrics.scale = scale; mmMetrics.ox = ox; mmMetrics.oz = oz;
+        const R = arenaSystem ? arenaSystem.ARENA_RADIUS : 220;
+        const pad = 14;
+        const scale = (W - pad * 2) / (R * 2);
+        mmMetrics.minX = -R; mmMetrics.minZ = -R;
+        mmMetrics.scale = scale; mmMetrics.ox = pad; mmMetrics.oz = pad;
         mmMetrics.dirty = false;
 
-        const mapX = x => ox + (x - minX) * scale;
-        const mapZ = z => oz + (z - minZ) * scale;
+        // Zero-Background Transparent Circular Perimeter Ring (NO dark opaque fill!)
+        mmBgCtx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+        mmBgCtx.lineWidth = 2.5;
+        mmBgCtx.beginPath(); mmBgCtx.arc(W * 0.5, H * 0.5, R * scale, 0, Math.PI * 2); mmBgCtx.stroke();
 
-        mmBgCtx.beginPath();
-        state.samples.forEach((s, i) => {
-          const mx = mapX(s.pos.x), mz = mapZ(s.pos.z);
-          if (i === 0) mmBgCtx.moveTo(mx, mz);
-          else mmBgCtx.lineTo(mx, mz);
-        });
-        mmBgCtx.closePath();
-        mmBgCtx.strokeStyle = state.dark ? 'rgba(255,255,255,0.75)' : 'rgba(40,42,48,0.75)';
-        mmBgCtx.lineWidth = 7;
-        mmBgCtx.lineJoin = 'round';
-        mmBgCtx.stroke();
-
-        const st = getSampleAtU(state.track.startU);
-        mmBgCtx.fillStyle = '#06D6A0';
-        mmBgCtx.beginPath();
-        mmBgCtx.arc(mapX(st.pos.x), mapZ(st.pos.z), 5, 0, Math.PI * 2);
-        mmBgCtx.fill();
+        // Tactical Angled OBB Cover Outlines on Transparent Radar!
+        if (arenaSystem) {
+          arenaSystem.getCoverBoxes().forEach(b => {
+            if (b.broken) return;
+            const bx = pad + (b.cx + R) * scale;
+            const bz = pad + (b.cz + R) * scale;
+            mmBgCtx.save();
+            mmBgCtx.translate(bx, bz);
+            mmBgCtx.rotate(-b.yaw);
+            mmBgCtx.fillStyle = b.destructible ? 'rgba(250, 204, 21, 0.45)' : 'rgba(226, 232, 240, 0.48)';
+            mmBgCtx.fillRect(-b.hx * scale, -b.hz * scale, Math.max(2, b.hx * 2 * scale), Math.max(2, b.hz * 2 * scale));
+            mmBgCtx.restore();
+          });
+        }
       }
 
       let lastMinimapTs = 0;
       function drawMinimap() {
-        if (!state.samples.length) return;
         const now = performance.now();
         const minGap = isMobileDevice ? 58 : 32;
         if (!mmMetrics.dirty && (now - lastMinimapTs) < minGap) return;
@@ -3402,26 +3329,83 @@
         mmCtx.clearRect(0, 0, mmCanvas.width, mmCanvas.height);
         mmCtx.drawImage(mmBgCanvas, 0, 0);
 
-        const cx = mmMetrics.ox + (car.x - mmMetrics.minX) * mmMetrics.scale;
-        const cz = mmMetrics.oz + (car.z - mmMetrics.minZ) * mmMetrics.scale;
-        if (mp.inRace && mp.rival.active) {
-          const rx = mmMetrics.ox + (mp.rival.x - mmMetrics.minX) * mmMetrics.scale;
-          const rz = mmMetrics.oz + (mp.rival.z - mmMetrics.minZ) * mmMetrics.scale;
-          mmCtx.fillStyle = '#E879F9';
+        const toX = x => mmMetrics.ox + (x - mmMetrics.minX) * mmMetrics.scale;
+        const toZ = z => mmMetrics.oz + (z - mmMetrics.minZ) * mmMetrics.scale;
+
+        // Draw Battle Royale Blue Zone Safe Circle on Tactical Radar!
+        if (arenaSystem && arenaSystem.getBlueZone) {
+          const bz = arenaSystem.getBlueZone();
+          mmCtx.strokeStyle = '#38bdf8';
+          mmCtx.lineWidth = 2.2;
           mmCtx.beginPath();
-          mmCtx.arc(rx, rz, 6.2, 0, Math.PI * 2);
-          mmCtx.fill();
-          mmCtx.strokeStyle = '#FFFFFF';
-          mmCtx.lineWidth = 2;
+          mmCtx.arc(toX(0), toZ(0), bz.radius * mmMetrics.scale, 0, Math.PI * 2);
           mmCtx.stroke();
         }
+        // Live Tactical Radar: Jump Pads, Ammo Supplies, Red Enemy Bots & Player View Cone!
+        if (arenaSystem && arenaSystem.getJumpPads) {
+          mmCtx.strokeStyle = '#00f5d4';
+          mmCtx.lineWidth = 1.6;
+          arenaSystem.getJumpPads().forEach(jp => {
+            mmCtx.beginPath(); mmCtx.arc(toX(jp.x), toZ(jp.z), 4.0, 0, Math.PI * 2); mmCtx.stroke();
+          });
+        }
+        if (fpsSystem && fpsSystem.getRadarData) {
+          const rd = fpsSystem.getRadarData();
+          // Green ammo/medkit crates
+          mmCtx.fillStyle = '#4ade80';
+          rd.supplies.forEach(s => { if (s.active) mmCtx.fillRect(toX(s.pos.x) - 2, toZ(s.pos.z) - 2, 4, 4); });
+          // Gold rare weapon drops (diamonds)
+          mmCtx.fillStyle = '#facc15';
+          rd.drops.forEach(d => {
+            if (!d.active) return;
+            const dx = toX(d.pos.x), dz = toZ(d.pos.z);
+            mmCtx.beginPath(); mmCtx.moveTo(dx, dz - 4.5); mmCtx.lineTo(dx + 4.5, dz); mmCtx.lineTo(dx, dz + 4.5); mmCtx.lineTo(dx - 4.5, dz); mmCtx.closePath(); mmCtx.fill();
+          });
+          // Red enemy AI bot dots
+          mmCtx.fillStyle = '#ef4444';
+          rd.enemies.forEach(e => {
+            if (!e.alive) return;
+            mmCtx.beginPath(); mmCtx.arc(toX(e.pos.x), toZ(e.pos.z), 4.0, 0, Math.PI * 2); mmCtx.fill();
+          });
+          // ★3+ Pursuit Cars (Flashing Magenta Squares) & ★5 Boss Gunship (Giant Pulsing Skull/Star Ring!)
+          if (combatDirector) {
+            const de = combatDirector.getRadarEntities();
+            mmCtx.fillStyle = '#f43f5e';
+            de.pursuitCars.forEach(pc => {
+              if (!pc.alive) return;
+              mmCtx.fillRect(toX(pc.pos.x) - 4, toZ(pc.pos.z) - 4, 8, 8);
+            });
+            if (de.boss && de.boss.alive) {
+              const bx = toX(de.boss.pos.x), bz = toZ(de.boss.pos.z);
+              mmCtx.strokeStyle = '#facc15'; mmCtx.lineWidth = 2.5;
+              mmCtx.beginPath(); mmCtx.arc(bx, bz, 8.5, 0, Math.PI * 2); mmCtx.stroke();
+              mmCtx.fillStyle = '#ef4444';
+              mmCtx.beginPath(); mmCtx.arc(bx, bz, 4.5, 0, Math.PI * 2); mmCtx.fill();
+            }
+          }
+          // Car icon (orange)
+          const cx = toX(car.x), cz = toZ(car.z);
+          mmCtx.fillStyle = '#FF5A36';
+          mmCtx.beginPath(); mmCtx.arc(cx, cz, 5.5, 0, Math.PI * 2); mmCtx.fill();
+          mmCtx.strokeStyle = '#FFFFFF'; mmCtx.lineWidth = 1.6; mmCtx.stroke();
+
+          // On-foot Player Cyan Marker + View Cone!
+          if (rd.active) {
+            const px = toX(rd.pos.x), pz = toZ(rd.pos.z);
+            const lookAng = Math.atan2(-Math.cos(rd.yaw), -Math.sin(rd.yaw));
+            mmCtx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+            mmCtx.beginPath(); mmCtx.moveTo(px, pz); mmCtx.arc(px, pz, 24, lookAng - 0.5, lookAng + 0.5); mmCtx.closePath(); mmCtx.fill();
+            mmCtx.fillStyle = '#38bdf8';
+            mmCtx.beginPath(); mmCtx.arc(px, pz, 5.2, 0, Math.PI * 2); mmCtx.fill();
+            mmCtx.strokeStyle = '#FFFFFF'; mmCtx.lineWidth = 1.8; mmCtx.stroke();
+          }
+          return;
+        }
+
+        const cx = toX(car.x), cz = toZ(car.z);
         mmCtx.fillStyle = '#FF5A36';
-        mmCtx.beginPath();
-        mmCtx.arc(cx, cz, 6.5, 0, Math.PI * 2);
-        mmCtx.fill();
-        mmCtx.strokeStyle = '#FFFFFF';
-        mmCtx.lineWidth = 2;
-        mmCtx.stroke();
+        mmCtx.beginPath(); mmCtx.arc(cx, cz, 6.5, 0, Math.PI * 2); mmCtx.fill();
+        mmCtx.strokeStyle = '#FFFFFF'; mmCtx.lineWidth = 2; mmCtx.stroke();
       }
 
       renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
@@ -3433,12 +3417,26 @@
         const code = e.code;
 
         if (code === 'Escape') {
+          if (gameScreen === 'race' && fpsSystem && fpsSystem.fps.active) {
+            if (fpsSystem.fps.armoryOpen) {
+              fpsSystem.closeArmory();
+              return;
+            }
+            if (!fpsSystem.fps.pointerLocked) {
+              fpsSystem.exitFPS();
+              document.getElementById('drive-hud').classList.add('visible');
+              return;
+            }
+            return;
+          }
           if (gameScreen === 'howto') {
-            setGameScreen('title');
+            if (weaponsHD && weaponsHD.renderWeaponPreviews) weaponsHD.renderWeaponPreviews(renderer);
+        setGameScreen('title');
           } else if (gameScreen === 'gift') {
             setGameScreen(giftReturnScreen);
           } else if (gameScreen === 'multi') {
-            setGameScreen('title');
+            if (weaponsHD && weaponsHD.renderWeaponPreviews) weaponsHD.renderWeaponPreviews(renderer);
+        setGameScreen('title');
           } else if (gameScreen === 'race') {
             if (mp.inRace) {
               mp.inRace = false;
@@ -3450,7 +3448,8 @@
           } else if (gameScreen === 'car') {
             setGameScreen(carReturnScreen);
           } else if (gameScreen === 'map') {
-            setGameScreen('title');
+            if (weaponsHD && weaponsHD.renderWeaponPreviews) weaponsHD.renderWeaponPreviews(renderer);
+        setGameScreen('title');
           }
           return;
         }
@@ -3481,11 +3480,69 @@
           return;
         }
 
+        // 3-Card Roguelike Power-Up Draft Selection via [1 / 2 / 3] Keys!
+        if (gameScreen === 'race' && combatDirector && combatDirector.director.draftOpen) {
+          if (code === 'Digit1' && !e.repeat) { combatDirector.pickDraftCard(0); return; }
+          if (code === 'Digit2' && !e.repeat) { combatDirector.pickDraftCard(1); return; }
+          if (code === 'Digit3' && !e.repeat) { combatDirector.pickDraftCard(2); return; }
+          return;
+        }
+
         if (code === 'KeyW' || code === 'ArrowUp') keys.up = true;
         if (code === 'KeyS' || code === 'ArrowDown') keys.down = true;
         if (code === 'KeyA' || code === 'ArrowLeft') keys.left = true;
         if (code === 'KeyD' || code === 'ArrowRight') keys.right = true;
         if (code === 'ShiftLeft' || code === 'ShiftRight') keys.drift = true;
+        if (code === 'Space') {
+          if (gameScreen === 'race' && fpsSystem && fpsSystem.fps.active) {
+            e.preventDefault();
+            if (!e.repeat) fpsSystem.triggerJump();
+          }
+          keys.jump = true;
+        }
+
+        // Pure FPS Controls: P (3rd-Person), H (Heal), Q (Bullet-Time), V (Dash), C (Slide/Crouch), B (Shop), R (Reload), 1-5 (Weapons)
+        if (gameScreen === 'race' && fpsSystem && fpsSystem.fps.active) {
+          if (code === 'KeyP' && !e.repeat) {
+            fpsSystem.toggleThirdPerson();
+            return;
+          }
+          if (code === 'KeyH' && !e.repeat) {
+            fpsSystem.useMedkit();
+            return;
+          }
+          if (code === 'KeyQ' && !e.repeat) {
+            fpsSystem.toggleBulletTime();
+            return;
+          }
+          if (code === 'KeyV' && !e.repeat) {
+            fpsSystem.triggerDash(keys);
+            return;
+          }
+          if ((code === 'KeyC' || code === 'ControlLeft' || code === 'ControlRight') && !e.repeat) {
+            e.preventDefault();
+            fpsSystem.toggleCrouch(keys);
+            return;
+          }
+          if ((code === 'KeyB' || code === 'Tab') && !e.repeat) {
+            e.preventDefault();
+            fpsSystem.toggleArmory();
+            return;
+          }
+          if (code === 'KeyR' && !e.repeat) {
+            fpsSystem.startReload();
+            return;
+          }
+          if (code.startsWith('Digit') && !e.repeat) {
+            const d = Number(code.replace('Digit', ''));
+            if (d >= 1 && d <= 5) {
+              fpsSystem.equipWeapon(d - 1, false);
+              return;
+            }
+          }
+          return;
+        }
+
         if (code === 'ControlLeft' || code === 'ControlRight') {
           e.preventDefault();
           if (!e.repeat) triggerNitroBoost();
@@ -3500,6 +3557,7 @@
         if (code === 'KeyA' || code === 'ArrowLeft') keys.left = false;
         if (code === 'KeyD' || code === 'ArrowRight') keys.right = false;
         if (code === 'ShiftLeft' || code === 'ShiftRight') keys.drift = false;
+        if (code === 'Space') keys.jump = false;
       });
 
       // Mobile Touch Controls (bound cleanly, hidden on Desktop)
@@ -3924,13 +3982,8 @@
       }
 
       let toastTimer = null;
-      function showToast(msg) {
-        const t = document.getElementById('toast');
-        if (!t) return;
-        t.textContent = msg;
-        t.classList.add('show');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => t.classList.remove('show'), 1900);
+      function showToast() {
+        // Popups disabled completely for pure immersion!
       }
 
       function updateAtmosphere() {
@@ -4024,6 +4077,10 @@
         gameScreen = name;
         state.mode = name === 'race' ? 'drive' : 'editor';
         if (name !== 'race') {
+          window._carFireDown = false;
+          document.body.classList.remove('in-game');
+          if (fpsSystem && fpsSystem.fps.active) fpsSystem.exitFPS();
+          if (combatDirector) combatDirector.stopMatch();
           raceCountdown = 0;
           lastCountdownStep = 0;
           hideCountdownVisual();
@@ -4042,6 +4099,8 @@
         const multiEl = document.getElementById('screen-multi');
         if (multiEl) multiEl.classList.toggle('active', name === 'multi');
         document.getElementById('drive-hud').classList.toggle('visible', name === 'race');
+        const mmWrap = document.getElementById('hud-minimap');
+        if (mmWrap) mmWrap.classList.toggle('visible', name === 'race');
         document.getElementById('touch-controls').classList.toggle('visible', name === 'race' && state.touchUI && isMobileDevice);
         const mpHudRow = document.getElementById('hud-mp-row');
         if (mpHudRow) mpHudRow.style.display = (name === 'race' && mp.inRace) ? '' : 'none';
@@ -4053,45 +4112,28 @@
           renderMultiScreen();
         }
 
-        carGroup.visible = name === 'race' || name === 'title';
-        garageStage.visible = name === 'car';
+        carGroup.visible = false; // PURE FPS MODE — Cars completely removed!
+        garageStage.visible = false;
         updateAtmosphere();
         renderer.shadowMap.needsUpdate = true;
 
-        if (name === 'car') {
-          const backBtn = document.getElementById('btn-car-back');
-          if (backBtn) backBtn.textContent = carReturnScreen === 'title' ? '타이틀로' : '맵 선택';
-          garagePreviewBoost = false;
-          garageMorph = 0;
-          showGarageCar(selectedCarIdx);
-          document.querySelectorAll('.car-thumb-card').forEach(el => {
-            el.classList.toggle('active', Number(el.dataset.carIdx) === selectedCarIdx);
-          });
+        if (name === 'race') {
+          initAudio();
+          document.body.classList.add('in-game');
           if (audio.ready) {
             audio.engGain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.05);
             audio.skidGain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.05);
             audio.boostGain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.05);
           }
-        } else if (name === 'race') {
-          const driveCarIdx = typeof opts.carIdx === 'number' ? opts.carIdx : selectedCarIdx;
-          selectCar(driveCarIdx, false);
-          releaseUnusedCars(driveCarIdx);
-          initAudio();
-          applyCarAudioProfile();
-          resetCarToStart(false, opts.lateral || 0);
-          if (opts.instant) {
-            raceCountdown = 0;
-            lastCountdownStep = 0;
-            hideCountdownVisual();
-            showBanner('GO! 2P RACE!');
-          } else {
-            startRaceCountdown();
+          if (fpsSystem) {
+            fpsSystem.resetRunState();
+            fpsSystem.enterFPS(new THREE.Vector3(0, 0, 14), Math.PI, 0);
           }
+          if (combatDirector) combatDirector.startMatch();
+          raceCountdown = 0;
+          lastCountdownStep = 0;
+          hideCountdownVisual();
         } else {
-          // Title or Map select: place hero car at start line for live showcase
-          const heroIdx = isCarOwned(selectedCarIdx) ? selectedCarIdx : player.ownedCars[0];
-          selectCar(heroIdx, false);
-          resetCarToStart(false, 0);
           if (audio.ready) {
             audio.engGain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.05);
             audio.skidGain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.05);
@@ -4121,11 +4163,14 @@
         groundMat.needsUpdate = true;
 
         rebuildTrack();
-        freezeStaticGroup(trackGroup);
-        freezeStaticGroup(padGroup);
-        buildWorldScenery();
-        freezeStaticGroup(sceneryGroup, fireflyPoints);
-        generateAutoDecos();
+        // Switch playable world cleanly to the Circular Tactical Arena (R=220m with Cover & Fence!)
+        trackGroup.visible = false;
+        padGroup.visible = false;
+        sceneryGroup.visible = false;
+        decoGroup.visible = false;
+        groundMesh.visible = false;
+        if (arenaSystem) arenaSystem.buildArena({ arenaGroup });
+        if (fpsSystem) fpsSystem.buildShootingTargets();
         updateAtmosphere();
         mmMetrics.dirty = true;
         renderer.shadowMap.needsUpdate = true;
@@ -4150,7 +4195,85 @@
         showToast(`시간대: ${labelMap[next]}`);
         saveProfile();
       });
-      document.getElementById('btn-sound-toggle').addEventListener('click', () => {
+        const armoryOpenBtn = document.getElementById('btn-open-armory');
+        if (armoryOpenBtn) armoryOpenBtn.addEventListener('click', () => { if (fpsSystem) fpsSystem.toggleArmory(); });
+        const armoryCloseBtn = document.getElementById('btn-close-armory');
+        if (armoryCloseBtn) armoryCloseBtn.addEventListener('click', () => { if (fpsSystem) fpsSystem.toggleArmory(); });
+        window._carFireDown = false;
+        window.addEventListener('mousedown', e => {
+          if (e.button === 0 && gameScreen === 'race' && (!fpsSystem || !fpsSystem.fps.active)) {
+            if (e.target && e.target.closest && e.target.closest('button, #global-utils, #match-result-overlay')) return;
+            window._carFireDown = true;
+          }
+        });
+        window.addEventListener('mouseup', e => { if (e.button === 0) window._carFireDown = false; });
+
+        const retryBtn = document.getElementById('btn-mr-retry');
+        if (retryBtn) retryBtn.addEventListener('click', () => {
+          if (fpsSystem && fpsSystem.fps.active) fpsSystem.exitFPS();
+          setGameScreen('race');
+        });
+        const mrMenuBtn = document.getElementById('btn-mr-menu');
+        if (mrMenuBtn) mrMenuBtn.addEventListener('click', () => {
+          if (fpsSystem && fpsSystem.fps.active) fpsSystem.exitFPS();
+          if (weaponsHD && weaponsHD.renderWeaponPreviews) weaponsHD.renderWeaponPreviews(renderer);
+        setGameScreen('title');
+        });
+        const driveExitCarBtn = document.getElementById('btn-drive-exit-car');
+        if (driveExitCarBtn) driveExitCarBtn.addEventListener('click', () => {
+          if (gameScreen === 'race' && fpsSystem && !fpsSystem.fps.active) {
+            car.speed *= 0.25;
+            document.getElementById('drive-hud').classList.remove('visible');
+            document.getElementById('touch-controls').classList.remove('visible');
+            fpsSystem.enterFPS(carGroup.position, car.heading);
+          }
+        });
+        const exitFpsBtn = document.getElementById('btn-exit-fps');
+        if (exitFpsBtn) exitFpsBtn.addEventListener('click', () => {
+          setGameScreen('title');
+        });
+
+        // Mobile FPS Touch Controls Wiring (Move Pad, Look Drag Zone, Fire/ADS/Reload/Crouch/Pickup)
+        const mMovePad = document.getElementById('mfps-move-pad');
+        if (mMovePad) {
+          let mPid = null;
+          const updM = (e) => {
+            const r = mMovePad.getBoundingClientRect();
+            const nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) * 2.2));
+            const nz = Math.max(-1, Math.min(1, -((e.clientY - r.top) / r.height - 0.5) * 2.2));
+            if (fpsSystem) fpsSystem.setTouchMove(nx, nz);
+          };
+          mMovePad.addEventListener('pointerdown', e => { e.preventDefault(); mPid = e.pointerId; mMovePad.setPointerCapture(e.pointerId); updM(e); });
+          mMovePad.addEventListener('pointermove', e => { if (e.pointerId === mPid) updM(e); });
+          const clrM = () => { mPid = null; if (fpsSystem) fpsSystem.setTouchMove(0, 0); };
+          mMovePad.addEventListener('pointerup', clrM); mMovePad.addEventListener('pointercancel', clrM);
+        }
+        const mLookZone = document.getElementById('mfps-look-zone');
+        if (mLookZone) {
+          let lPid = null, lx = 0, ly = 0;
+          mLookZone.addEventListener('pointerdown', e => { e.preventDefault(); lPid = e.pointerId; lx = e.clientX; ly = e.clientY; mLookZone.setPointerCapture(e.pointerId); });
+          mLookZone.addEventListener('pointermove', e => {
+            if (e.pointerId !== lPid) return;
+            if (fpsSystem) fpsSystem.addTouchLook(e.clientX - lx, e.clientY - ly);
+            lx = e.clientX; ly = e.clientY;
+          });
+          mLookZone.addEventListener('pointerup', () => { lPid = null; });
+        }
+        const mFire = document.getElementById('mfps-fire');
+        if (mFire) {
+          mFire.addEventListener('pointerdown', e => { e.preventDefault(); if (fpsSystem) fpsSystem.setTouchFire(true); });
+          mFire.addEventListener('pointerup', () => { if (fpsSystem) fpsSystem.setTouchFire(false); });
+          mFire.addEventListener('pointercancel', () => { if (fpsSystem) fpsSystem.setTouchFire(false); });
+        }
+        const mAds = document.getElementById('mfps-ads');
+        if (mAds) mAds.addEventListener('click', () => { if (fpsSystem) fpsSystem.toggleAds(); });
+        const mRel = document.getElementById('mfps-reload');
+        if (mRel) mRel.addEventListener('click', () => { if (fpsSystem) fpsSystem.startReload(); });
+        const mCr = document.getElementById('mfps-crouch');
+        if (mCr) mCr.addEventListener('click', () => { if (fpsSystem) fpsSystem.toggleCrouch(); });
+        const mPick = document.getElementById('mfps-pickup');
+        if (mPick) mPick.addEventListener('click', () => { if (fpsSystem) fpsSystem.pickupNearestWeapon(); });
+        document.getElementById('btn-sound-toggle').addEventListener('click', () => {
         state.soundOn = !state.soundOn;
         document.getElementById('btn-sound-toggle').textContent = state.soundOn ? 'SFX ON' : 'SFX OFF';
         if (audio.ready) audio.master.gain.value = state.soundOn ? 0.35 : 0;
@@ -6331,7 +6454,7 @@
           const ok = await loginWithNickname(typed, false);
           if (!ok && typed.toLowerCase() === 'mason') return;
         }
-        setGameScreen('map');
+        setGameScreen('race');
       });
       document.getElementById('btn-title-multi').addEventListener('click', async () => {
         initAudio();
@@ -6367,6 +6490,7 @@
         setGameScreen('howto');
       });
       document.getElementById('btn-howto-back').addEventListener('click', () => {
+        if (weaponsHD && weaponsHD.renderWeaponPreviews) weaponsHD.renderWeaponPreviews(renderer);
         setGameScreen('title');
       });
 
@@ -6653,27 +6777,36 @@
         skyObj.uniforms.uTime.value = tSec;
 
         if (gameScreen === 'race') {
-          boostPadTex.offset.y -= dt * 1.8;
-          jumpPadTex.offset.y -= dt * 1.2;
-          if (fireflyPoints) fireflyPoints.position.y = Math.sin(now * 0.0018) * 1.4;
-          updateDriving(dt);
-          updateMultiplayerRace(dt, tSec);
-          updateObstacles(tSec, dt);
-          updateApexParticles(dt);
-          const isBoostingNow = car.activeBoostTimer > 0 || car.padBoostTimer > 0 || car.miniTurboTimer > 0;
-          const brakingNow = keys.down || touchInput.down;
-          worldHD.updateWorld(dt, tSec, {
-            carPos: carGroup.position,
-            carHeading: car.heading,
-            carDriftAngle: car.driftAngle,
-            isBraking: brakingNow,
-            boostIntensity: isBoostingNow ? 1.0 : 0.0,
-            boostColorHex: APEX_CAR_META[selectedCarIdx].boostColor,
-            timeMode: state.timeMode,
-            fogColor: scene.fog.color,
-            fogDensity: scene.fog.density
-          });
-          if (landmarksHD) landmarksHD.updateLandmarks(dt, tSec);
+          // Pause world simulation cleanly while choosing a Roguelike Power-Up Card OR shopping in [B] Armory!
+          const draftPaused = (combatDirector && combatDirector.director.draftOpen) || (fpsSystem && fpsSystem.fps.armoryOpen);
+          if (draftPaused) {
+            postFX.render(scene, camera);
+            return;
+          }
+
+          const rawDt = dt;
+          const timeScale = fpsSystem ? fpsSystem.getTimeScale() : 1.0;
+          const simDt = rawDt * timeScale;
+
+          if (fpsSystem) {
+            updateShadowFollow(fpsSystem.fps.pos.x, fpsSystem.fps.pos.y, fpsSystem.fps.pos.z);
+            // RAZOR-SHARP ZOOM CLARITY: Suppress Fog & Bloom while Aiming/Scoped so zoomed sights are 100% crystal clear!
+            const adsZ = fpsSystem.getAdsBlend ? fpsSystem.getAdsBlend() : 0;
+            postFX.adsZoom = adsZ;
+            const baseFog = state.timeMode === 'day' ? 0.00018 : (state.timeMode === 'sunset' ? 0.00022 : 0.00028);
+            scene.fog.density = baseFog * (1.0 - adsZ * 0.88);
+          }
+          if (combatDirector && fpsSystem) {
+            combatDirector.updateDirector(simDt, tSec, fpsSystem.fps.pos, false, true);
+          }
+          if (arenaSystem) {
+            arenaSystem.updateArena(simDt, tSec, state.timeMode, null, 0, {
+              fogColor: scene.fog.color,
+              fogDensity: scene.fog.density
+            });
+          }
+          if (fpsSystem) fpsSystem.updateFPS(simDt, tSec, keys, null, rawDt);
+          drawMinimap();
           skyDome.position.copy(camera.position);
           if (dirLight.castShadow && (shadowTick++ & 1) === 0) renderer.shadowMap.needsUpdate = true;
           postFX.render(scene, camera);
@@ -6708,31 +6841,18 @@
 
         if (gameScreen === 'title') {
           const ang = tSec * 0.24;
-          const st = state.samples.length ? getSampleAtU(state.track.startU).pos : new THREE.Vector3(0, 0, 260);
-          camera.position.set(st.x + Math.sin(ang) * 24, st.y + 6.8 + Math.sin(tSec * 0.45) * 1.6, st.z + Math.cos(ang) * 24);
-          camera.lookAt(st.x, st.y + 1.8, st.z);
+          camera.position.set(Math.sin(ang) * 22, 6.2 + Math.sin(tSec * 0.45) * 1.4, 12 + Math.cos(ang) * 22);
+          camera.lookAt(0, 1.8, 12);
           if (camera.fov !== 44) { camera.fov = 44; camera.updateProjectionMatrix(); }
-          updateShadowFollow(st.x, st.y, st.z);
-          worldHD.updateWorld(dt, tSec, {
-            carPos: carGroup.position, carHeading: car.heading, carDriftAngle: 0,
-            isBraking: false, boostIntensity: 0.25, boostColorHex: APEX_CAR_META[selectedCarIdx].boostColor,
-            timeMode: state.timeMode,
-            fogColor: scene.fog.color, fogDensity: scene.fog.density
-          });
-          if (landmarksHD) landmarksHD.updateLandmarks(dt, tSec);
+          updateShadowFollow(0, 0, 12);
+          if (arenaSystem) arenaSystem.updateArena(dt, tSec, state.timeMode, carGroup.position, car.heading, { boostIntensity: 0.25, boostColorHex: APEX_CAR_META[selectedCarIdx].boostColor, fogColor: scene.fog.color, fogDensity: scene.fog.density });
         } else if (gameScreen === 'map') {
-          const ang = tSec * 0.14;
-          const rad = 1020;
-          camera.position.set(Math.sin(ang) * rad, 460, Math.cos(ang) * rad);
+          const ang = tSec * 0.16;
+          const rad = 185;
+          camera.position.set(Math.sin(ang) * rad, 95, Math.cos(ang) * rad);
           camera.lookAt(0, 0, 0);
           if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
-          worldHD.updateWorld(dt, tSec, {
-            carPos: carGroup.position, carHeading: car.heading, carDriftAngle: 0,
-            isBraking: false, boostIntensity: 0, boostColorHex: 0x00f5d4,
-            timeMode: state.timeMode,
-            fogColor: scene.fog.color, fogDensity: scene.fog.density
-          });
-          if (landmarksHD) landmarksHD.updateLandmarks(dt, tSec);
+          if (arenaSystem) arenaSystem.updateArena(dt, tSec, state.timeMode, carGroup.position, car.heading, { fogColor: scene.fog.color, fogDensity: scene.fog.density });
         } else if (gameScreen === 'car') {
           // Live Interactive 3D Luxury Penthouse Garage Showcase
           if (!garageDragging) {
@@ -6795,7 +6915,14 @@
           } catch (e) {}
           syncLoginUI();
         }
+        if (weaponsHD && weaponsHD.renderWeaponPreviews) weaponsHD.renderWeaponPreviews(renderer);
         setGameScreen('title');
         requestAnimationFrame(animate);
+
+        // Animate Launch Version Splash (v10.0 HUGE center -> Smoothly dock into Bottom-Left!)
+        const vSplash = document.getElementById('version-splash');
+        if (vSplash) {
+          setTimeout(() => { vSplash.classList.add('docked'); }, 1350);
+        }
       };
     })();

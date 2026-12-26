@@ -1,0 +1,421 @@
+/* =========================================================================
+   APEX FPS — STUDIO MULTI-LAYER PROCEDURAL SOUND ENGINE (26 REALISTIC SFX)
+   Combines multi-band filtered noise, waveshaper saturation, sub-bass punch,
+   mechanical action clacks, and urban acoustic reverb tails!
+   ========================================================================= */
+(() => {
+  'use strict';
+
+  function createSoundEngine(getAudioCtx, isSoundOn) {
+    let cachedNoise = null;
+    const curveCache = new Map();
+
+    function ctxReady() {
+      if (isSoundOn && !isSoundOn()) return null;
+      const ctx = getAudioCtx ? getAudioCtx() : null;
+      if (!ctx) return null;
+      if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
+      return ctx;
+    }
+
+    function noiseBuf(ctx) {
+      if (cachedNoise && cachedNoise.sampleRate === ctx.sampleRate) return cachedNoise;
+      const len = Math.floor(ctx.sampleRate * 1.6);
+      const b = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = b.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      cachedNoise = b;
+      return b;
+    }
+
+    function distCurve(amount) {
+      if (curveCache.has(amount)) return curveCache.get(amount);
+      const n = 256, c = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const x = (i * 2) / n - 1;
+        c[i] = ((3 + amount) * x * 20 * (Math.PI / 180)) / (Math.PI + amount * Math.abs(x));
+      }
+      curveCache.set(amount, c);
+      return c;
+    }
+
+    // 1..5) MULTI-LAYER REALISTIC GUNSHOTS (Pistol / M4A1 AR / M870 Shotgun / Barrett .50 / RPG-7)
+    function playGunshot(type, gainScale = 1.0) {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const nBuf = noiseBuf(ctx);
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(0.48 * gainScale, t);
+        master.connect(ctx.destination);
+
+        const P = {
+          pistol:   { crackHz: 4200, crackDur: 0.024, blastHz: 2100, dur: 0.13, subStart: 165, subEnd: 42, mechHz: 2800, tail: 0.28, drive: 28 },
+          ar:       { crackHz: 3900, crackDur: 0.028, blastHz: 1850, dur: 0.15, subStart: 145, subEnd: 36, mechHz: 2400, tail: 0.38, drive: 44 },
+          shotgun:  { crackHz: 2600, crackDur: 0.042, blastHz: 1050, dur: 0.32, subStart: 118, subEnd: 26, mechHz: 1400, tail: 0.58, drive: 62 },
+          barrett:  { crackHz: 3200, crackDur: 0.055, blastHz: 920,  dur: 0.48, subStart: 95,  subEnd: 20, mechHz: 1750, tail: 1.05, drive: 84 },
+          launcher: { crackHz: 1600, crackDur: 0.060, blastHz: 680,  dur: 0.62, subStart: 110, subEnd: 30, mechHz: 950,  tail: 0.72, drive: 40 }
+        }[type] || { crackHz: 3800, crackDur: 0.028, blastHz: 1800, dur: 0.15, subStart: 140, subEnd: 35, mechHz: 2400, tail: 0.35, drive: 40 };
+
+        // Layer 1: Supersonic Muzzle Transient Crack
+        const crack = ctx.createBufferSource(); crack.buffer = nBuf;
+        const cf = ctx.createBiquadFilter(); cf.type = 'bandpass'; cf.frequency.setValueAtTime(P.crackHz, t); cf.Q.value = 1.3;
+        const cg = ctx.createGain(); cg.gain.setValueAtTime(1.25, t); cg.gain.exponentialRampToValueAtTime(0.001, t + P.crackDur);
+        crack.connect(cf); cf.connect(cg); cg.connect(master);
+        crack.start(t, Math.random() * 0.4, P.crackDur + 0.02);
+
+        // Layer 2: Saturated Chamber Gas Blast
+        const blast = ctx.createBufferSource(); blast.buffer = nBuf;
+        const bf = ctx.createBiquadFilter(); bf.type = 'lowpass';
+        bf.frequency.setValueAtTime(P.blastHz * 2.0, t); bf.frequency.exponentialRampToValueAtTime(190, t + P.dur);
+        const ws = ctx.createWaveShaper(); ws.curve = distCurve(P.drive);
+        const bg = ctx.createGain(); bg.gain.setValueAtTime(1.0, t); bg.gain.exponentialRampToValueAtTime(0.001, t + P.dur);
+        blast.connect(bf); bf.connect(ws); ws.connect(bg); bg.connect(master);
+        blast.start(t, Math.random() * 0.4, P.dur + 0.04);
+
+        // Layer 3: Chest-Thumping Sub-Bass Punch
+        const sub = ctx.createOscillator(); sub.type = type === 'barrett' ? 'sawtooth' : 'triangle';
+        sub.frequency.setValueAtTime(P.subStart, t); sub.frequency.exponentialRampToValueAtTime(P.subEnd, t + Math.min(0.26, P.dur));
+        const subFlt = ctx.createBiquadFilter(); subFlt.type = 'lowpass'; subFlt.frequency.value = 180;
+        const sg = ctx.createGain(); sg.gain.setValueAtTime(type === 'barrett' ? 1.15 : 0.88, t);
+        sg.gain.exponentialRampToValueAtTime(0.001, t + Math.min(0.32, P.dur + 0.06));
+        sub.connect(subFlt); subFlt.connect(sg); sg.connect(master);
+        sub.start(t); sub.stop(t + Math.min(0.34, P.dur + 0.08));
+
+        // Layer 4: Mechanical Slide / Bolt Carrier Metallic Clack (14ms post-ignition!)
+        const mech = ctx.createOscillator(); mech.type = 'square';
+        mech.frequency.setValueAtTime(P.mechHz, t + 0.014);
+        mech.frequency.exponentialRampToValueAtTime(P.mechHz * 0.42, t + 0.042);
+        const mf = ctx.createBiquadFilter(); mf.type = 'bandpass'; mf.frequency.value = P.mechHz; mf.Q.value = 3.2;
+        const mg = ctx.createGain(); mg.gain.setValueAtTime(0.001, t); mg.gain.setValueAtTime(0.24, t + 0.014);
+        mg.gain.exponentialRampToValueAtTime(0.001, t + 0.048);
+        mech.connect(mf); mf.connect(mg); mg.connect(master);
+        mech.start(t + 0.012); mech.stop(t + 0.052);
+
+        // RPG-7 Rocket Motor Whoosh Ignition Tail
+        if (type === 'launcher') {
+          const rkt = ctx.createBufferSource(); rkt.buffer = nBuf;
+          const rf = ctx.createBiquadFilter(); rf.type = 'bandpass';
+          rf.frequency.setValueAtTime(1400, t + 0.04); rf.frequency.exponentialRampToValueAtTime(420, t + 0.65); rf.Q.value = 1.6;
+          const rg = ctx.createGain(); rg.gain.setValueAtTime(0.01, t); rg.gain.linearRampToValueAtTime(0.75, t + 0.09);
+          rg.gain.exponentialRampToValueAtTime(0.001, t + 0.68);
+          rkt.connect(rf); rf.connect(rg); rg.connect(master);
+          rkt.start(t + 0.02, 0.1, 0.72);
+        }
+
+        // Layer 5: Multi-Tap Urban Concrete Acoustic Reflections (Slapback + Far Valley Tail)
+        if (gainScale > 0.45) {
+          [[0.075, 920, 0.28], [0.185, 520, 0.15], [0.34, 340, 0.08]].forEach(([dly, hz, amp]) => {
+            const es = ctx.createBufferSource(); es.buffer = nBuf;
+            const ef = ctx.createBiquadFilter(); ef.type = 'bandpass'; ef.frequency.setValueAtTime(hz, t + dly); ef.Q.value = 0.85;
+            const eg = ctx.createGain(); eg.gain.setValueAtTime(amp, t + dly); eg.gain.exponentialRampToValueAtTime(0.001, t + dly + P.tail);
+            es.connect(ef); ef.connect(eg); eg.connect(master);
+            es.start(t + dly, Math.random() * 0.3, P.tail + 0.04);
+          });
+        }
+      } catch (e) {}
+    }
+
+    // 6) Dry Fire Empty Chamber Click
+    function playDryFire() {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const o = ctx.createOscillator(); o.type = 'square';
+        o.frequency.setValueAtTime(2200, t); o.frequency.exponentialRampToValueAtTime(680, t + 0.025);
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
+        o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.035);
+      } catch (e) {}
+    }
+
+    // 7..10) Multi-Stage Authentic Reload Sounds (Mag Out / Mag In / Slide-Bolt-Pump Rack / Warhead Lock)
+    function playReloadStage(stage, style = 'rifle_mag') {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const nBuf = noiseBuf(ctx);
+        const click = (delay, f0, f1, dur, vol) => {
+          const o = ctx.createOscillator(); o.type = 'triangle';
+          o.frequency.setValueAtTime(f0, t + delay); o.frequency.exponentialRampToValueAtTime(f1, t + delay + dur);
+          const g = ctx.createGain(); g.gain.setValueAtTime(vol, t + delay); g.gain.exponentialRampToValueAtTime(0.001, t + delay + dur);
+          o.connect(g); g.connect(ctx.destination); o.start(t + delay); o.stop(t + delay + dur + 0.01);
+        };
+        const scrape = (delay, hz, dur, vol) => {
+          const s = ctx.createBufferSource(); s.buffer = nBuf;
+          const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(hz, t + delay); f.Q.value = 3.0;
+          const g = ctx.createGain(); g.gain.setValueAtTime(vol, t + delay); g.gain.exponentialRampToValueAtTime(0.001, t + delay + dur);
+          s.connect(f); f.connect(g); g.connect(ctx.destination); s.start(t + delay, 0.2, dur + 0.02);
+        };
+
+        if (stage === 1) { // Mag Release & Pull Out
+          click(0, 1450, 520, 0.04, 0.16);
+          scrape(0.03, 1800, 0.11, 0.14);
+        } else if (stage === 2) { // Mag Insert / Warhead Seat
+          scrape(0, 1200, 0.08, 0.13);
+          click(0.05, 420, 140, 0.07, 0.24);
+          click(0.08, 1950, 920, 0.04, 0.18);
+        } else { // Stage 3: Two-Part Metallic Bolt / Slide / Pump Rack!
+          const heavy = (style === 'sniper_bolt' || style === 'shotgun_pump' || style === 'rpg_warhead');
+          scrape(0, heavy ? 1350 : 2400, 0.09, 0.20);
+          click(0.01, heavy ? 880 : 1750, heavy ? 420 : 880, 0.055, 0.20);
+          scrape(0.11, heavy ? 1650 : 2800, 0.08, 0.22);
+          click(0.13, heavy ? 1120 : 2300, heavy ? 320 : 760, 0.06, 0.24);
+        }
+      } catch (e) {}
+    }
+
+    // 11..12) Aim Down Sights & Weapon Equip Foley
+    function playAimSfx(entering) {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const s = ctx.createBufferSource(); s.buffer = noiseBuf(ctx);
+        const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(entering ? 1900 : 1200, t); f.Q.value = 2.0;
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.065);
+        s.connect(f); f.connect(g); g.connect(ctx.destination); s.start(t, 0.1, 0.08);
+      } catch (e) {}
+    }
+
+    function playEquipSfx() {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const o = ctx.createOscillator(); o.type = 'triangle';
+        o.frequency.setValueAtTime(620, t); o.frequency.exponentialRampToValueAtTime(240, t + 0.08);
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+        o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.10);
+      } catch (e) {}
+    }
+
+    // 13) Brass Shell Casing Clink / Plastic Shotgun Hull Clatter
+    function playShellClink(isRedHull) {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        if (isRedHull) {
+          const o = ctx.createOscillator(); o.type = 'triangle';
+          o.frequency.setValueAtTime(340 + Math.random() * 80, t);
+          o.frequency.exponentialRampToValueAtTime(140, t + 0.045);
+          const g = ctx.createGain(); g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+          o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.055);
+        } else {
+          [0, 0.065].forEach((dly, i) => {
+            const o = ctx.createOscillator(); o.type = 'sine';
+            const f = (5400 + Math.random() * 1400) * (i === 0 ? 1 : 1.08);
+            o.frequency.setValueAtTime(f, t + dly);
+            const g = ctx.createGain(); g.gain.setValueAtTime(i === 0 ? 0.055 : 0.025, t + dly);
+            g.gain.exponentialRampToValueAtTime(0.0005, t + dly + 0.06);
+            o.connect(g); g.connect(ctx.destination); o.start(t + dly); o.stop(t + dly + 0.065);
+          });
+        }
+      } catch (e) {}
+    }
+
+    // 14..18) Footsteps (Dry Asphalt / Wet Puddle), Jump/Land, Dash, Slide, Jump Pad
+    function playFootstep(isWet, isLand = false) {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const s = ctx.createBufferSource(); s.buffer = noiseBuf(ctx);
+        const f = ctx.createBiquadFilter(); f.type = isWet ? 'bandpass' : 'lowpass';
+        f.frequency.setValueAtTime(isWet ? (isLand ? 1650 : 2200) : (isLand ? 520 : 380), t);
+        f.Q.value = isWet ? 1.4 : 0.9;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(isLand ? 0.24 : (isWet ? 0.13 : 0.10), t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + (isWet ? 0.14 : (isLand ? 0.13 : 0.075)));
+        s.connect(f); f.connect(g); g.connect(ctx.destination);
+        s.start(t, Math.random() * 0.5, 0.18);
+      } catch (e) {}
+    }
+
+    function playDash(isJumpPad = false) {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const s = ctx.createBufferSource(); s.buffer = noiseBuf(ctx);
+        const f = ctx.createBiquadFilter(); f.type = 'bandpass';
+        f.frequency.setValueAtTime(isJumpPad ? 380 : 1400, t);
+        f.frequency.exponentialRampToValueAtTime(isJumpPad ? 2400 : 280, t + 0.22);
+        const g = ctx.createGain(); g.gain.setValueAtTime(isJumpPad ? 0.30 : 0.22, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+        s.connect(f); f.connect(g); g.connect(ctx.destination); s.start(t, 0, 0.26);
+        if (isJumpPad) {
+          const o = ctx.createOscillator(); o.type = 'triangle';
+          o.frequency.setValueAtTime(210, t); o.frequency.exponentialRampToValueAtTime(920, t + 0.26);
+          const og = ctx.createGain(); og.gain.setValueAtTime(0.22, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+          o.connect(og); og.connect(ctx.destination); o.start(t); o.stop(t + 0.30);
+        }
+      } catch (e) {}
+    }
+
+    // 19) Bullet-Time Bass Drop / Time Resume
+    function playBulletTime(entering) {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const o = ctx.createOscillator(); o.type = 'sine';
+        o.frequency.setValueAtTime(entering ? 210 : 44, t);
+        o.frequency.exponentialRampToValueAtTime(entering ? 36 : 240, t + 0.34);
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.30, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+        o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.38);
+      } catch (e) {}
+    }
+
+    // 20) Surface Bullet Impacts (Concrete / Metal / Wood / Water)
+    function playImpact(surfaceMat) {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        if (surfaceMat === 'metal') {
+          const o = ctx.createOscillator(); o.type = 'sine';
+          o.frequency.setValueAtTime(2200 + Math.random() * 900, t);
+          o.frequency.exponentialRampToValueAtTime(840, t + 0.14);
+          const g = ctx.createGain(); g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+          o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.17);
+        } else if (surfaceMat === 'water') {
+          const s = ctx.createBufferSource(); s.buffer = noiseBuf(ctx);
+          const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(1950, t);
+          f.frequency.exponentialRampToValueAtTime(620, t + 0.24);
+          const g = ctx.createGain(); g.gain.setValueAtTime(0.24, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+          s.connect(f); f.connect(g); g.connect(ctx.destination); s.start(t, 0.2, 0.28);
+        } else {
+          const s = ctx.createBufferSource(); s.buffer = noiseBuf(ctx);
+          const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = surfaceMat === 'wood' ? 680 : 1450;
+          const g = ctx.createGain(); g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.085);
+          s.connect(f); f.connect(g); g.connect(ctx.destination); s.start(t, 0.3, 0.10);
+        }
+      } catch (e) {}
+    }
+
+    // 21 & 23) Combat Feedback (Hit Flesh / Headshot Helmet Crack / Kill Chime / Player Hurt)
+    function playHit(kind) {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        if (kind === 'headshot') {
+          // Crisp helmet crack + high chime!
+          const s = ctx.createBufferSource(); s.buffer = noiseBuf(ctx);
+          const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 2600;
+          const sg = ctx.createGain(); sg.gain.setValueAtTime(0.28, t); sg.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+          s.connect(f); f.connect(sg); sg.connect(ctx.destination); s.start(t, 0, 0.05);
+          [1174.6, 1760].forEach((hz, i) => {
+            const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(hz, t + i * 0.025);
+            const g = ctx.createGain(); g.gain.setValueAtTime(0.20, t + i * 0.025); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.025 + 0.16);
+            o.connect(g); g.connect(ctx.destination); o.start(t + i * 0.025); o.stop(t + i * 0.025 + 0.18);
+          });
+        } else if (kind === 'kill') {
+          [659.2, 987.8].forEach((hz, i) => {
+            const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(hz, t + i * 0.032);
+            const g = ctx.createGain(); g.gain.setValueAtTime(0.18, t + i * 0.032); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.032 + 0.20);
+            o.connect(g); g.connect(ctx.destination); o.start(t + i * 0.032); o.stop(t + i * 0.032 + 0.22);
+          });
+        } else if (kind === 'hurt') {
+          const o = ctx.createOscillator(); o.type = 'sawtooth';
+          o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.16);
+          const g = ctx.createGain(); g.gain.setValueAtTime(0.28, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+          o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.20);
+        } else {
+          const o = ctx.createOscillator(); o.type = 'triangle';
+          o.frequency.setValueAtTime(920, t); o.frequency.exponentialRampToValueAtTime(340, t + 0.045);
+          const g = ctx.createGain(); g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+          o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.055);
+        }
+      } catch (e) {}
+    }
+
+    // 22) Volumetric Multi-Layer Explosion (Shockwave + Roar + Debris)
+    function playExplosion(big = true) {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const dur = big ? 1.15 : 0.65;
+        const sub = ctx.createOscillator(); sub.type = 'sine';
+        sub.frequency.setValueAtTime(big ? 92 : 115, t); sub.frequency.exponentialRampToValueAtTime(22, t + dur * 0.7);
+        const sg = ctx.createGain(); sg.gain.setValueAtTime(big ? 0.65 : 0.42, t); sg.gain.exponentialRampToValueAtTime(0.001, t + dur * 0.75);
+        sub.connect(sg); sg.connect(ctx.destination); sub.start(t); sub.stop(t + dur * 0.8);
+
+        const s = ctx.createBufferSource(); s.buffer = noiseBuf(ctx);
+        const f = ctx.createBiquadFilter(); f.type = 'lowpass';
+        f.frequency.setValueAtTime(big ? 1600 : 1200, t); f.frequency.exponentialRampToValueAtTime(110, t + dur);
+        const ws = ctx.createWaveShaper(); ws.curve = distCurve(55);
+        const g = ctx.createGain(); g.gain.setValueAtTime(big ? 0.58 : 0.36, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        s.connect(f); f.connect(ws); ws.connect(g); g.connect(ctx.destination); s.start(t, 0, dur + 0.05);
+      } catch (e) {}
+    }
+
+    // 24..26) Medkit Heal, Shop Purchase, Blue Zone Horn / Electric Zap / Low-HP Heartbeat
+    function playHeal() {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const s = ctx.createBufferSource(); s.buffer = noiseBuf(ctx);
+        const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 3200;
+        const sg = ctx.createGain(); sg.gain.setValueAtTime(0.14, t); sg.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+        s.connect(f); f.connect(sg); sg.connect(ctx.destination); s.start(t, 0, 0.28);
+        [523.2, 659.2, 783.9].forEach((hz, i) => {
+          const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(hz, t + 0.08 + i * 0.07);
+          const g = ctx.createGain(); g.gain.setValueAtTime(0.14, t + 0.08 + i * 0.07); g.gain.exponentialRampToValueAtTime(0.001, t + 0.36 + i * 0.07);
+          o.connect(g); g.connect(ctx.destination); o.start(t + 0.08 + i * 0.07); o.stop(t + 0.40 + i * 0.07);
+        });
+      } catch (e) {}
+    }
+
+    function playPurchase() {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        [587.3, 880].forEach((hz, i) => {
+          const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(hz, t + i * 0.055);
+          const g = ctx.createGain(); g.gain.setValueAtTime(0.18, t + i * 0.055); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.055 + 0.16);
+          o.connect(g); g.connect(ctx.destination); o.start(t + i * 0.055); o.stop(t + i * 0.055 + 0.18);
+        });
+      } catch (e) {}
+    }
+
+    function playZoneHorn() {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const o = ctx.createOscillator(); o.type = 'sawtooth';
+        o.frequency.setValueAtTime(98, t); o.frequency.linearRampToValueAtTime(73.4, t + 0.9);
+        const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 380;
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.01, t); g.gain.linearRampToValueAtTime(0.24, t + 0.12);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 1.05);
+        o.connect(f); f.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 1.1);
+      } catch (e) {}
+    }
+
+    function playZoneZap() {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const o = ctx.createOscillator(); o.type = 'sawtooth';
+        o.frequency.setValueAtTime(340, t); o.frequency.exponentialRampToValueAtTime(85, t + 0.12);
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+        o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.15);
+      } catch (e) {}
+    }
+
+    function playHeartbeat() {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        [0, 0.22].forEach((dly, i) => {
+          const o = ctx.createOscillator(); o.type = 'sine';
+          o.frequency.setValueAtTime(68, t + dly); o.frequency.exponentialRampToValueAtTime(32, t + dly + 0.11);
+          const g = ctx.createGain(); g.gain.setValueAtTime(i === 0 ? 0.24 : 0.16, t + dly);
+          g.gain.exponentialRampToValueAtTime(0.001, t + dly + 0.13);
+          o.connect(g); g.connect(ctx.destination); o.start(t + dly); o.stop(t + dly + 0.14);
+        });
+      } catch (e) {}
+    }
+
+    return {
+      playGunshot, playDryFire, playReloadStage, playAimSfx, playEquipSfx, playShellClink,
+      playFootstep, playDash, playBulletTime, playImpact, playHit, playExplosion,
+      playHeal, playPurchase, playZoneHorn, playZoneZap, playHeartbeat
+    };
+  }
+
+  window.ApexSoundFX = { createSoundEngine };
+})();

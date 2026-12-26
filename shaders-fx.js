@@ -432,6 +432,185 @@
     return { map, roughnessMap, normalMap };
   }
 
+  // 1F-2) GTA6-GRADE PHOTOREALISTIC TACTICAL ASPHALT SUITE (1024x1024 Matte Coarse Aggregate + Real Sobel Normal + Roughness!)
+  function createTacticalAsphaltSuite(aniso = 16) {
+    const W = 1024, H = 1024;
+    const albedoC = document.createElement('canvas'); albedoC.width = W; albedoC.height = H;
+    const actx = albedoC.getContext('2d');
+    const roughC = document.createElement('canvas'); roughC.width = W; roughC.height = H;
+    const rctx = roughC.getContext('2d');
+
+    const aImg = actx.createImageData(W, H);
+    const rImg = rctx.createImageData(W, H);
+    const aD = aImg.data, rD = rImg.data;
+    const hData = new Float32Array(W * H);
+
+    const macroN = makeNoise2D(91827);
+    const midN   = makeNoise2D(44719);
+    const rng    = mulberry32(66109);
+
+    for (let y = 0; y < H; y++) {
+      const v = y / H;
+      for (let x = 0; x < W; x++) {
+        const u = x / W;
+        const mac = macroN.fbm(u * 5, v * 5, 4, 5, 5);
+        const mid = midN.fbm(u * 16, v * 16, 3, 16, 16);
+        const grain = (rng() - 0.5) * 0.42;
+        // Real crushed-stone aggregate flecks (light granite pebbles + dark basalt chips!)
+        const chipR = rng();
+        const pebble = chipR > 0.89 ? (0.30 + rng() * 0.22) : (chipR < 0.14 ? -0.22 : 0.0);
+
+        // Authentic weathered dry asphalt tone (warm-cool charcoal stone, NOT flat dark plastic!)
+        const lum = Math.max(28, Math.min(128, 62 + (mac - 0.5) * 28 + (mid - 0.5) * 18 + grain * 18 + pebble * 42));
+        const warmShift = (chipR > 0.93) ? 6 : 0;
+        const idx = (y * W + x) * 4;
+        aD[idx]     = Math.min(255, Math.round(lum * 1.01 + warmShift));
+        aD[idx + 1] = Math.min(255, Math.round(lum * 1.00 + warmShift * 0.6));
+        aD[idx + 2] = Math.min(255, Math.round(lum * 0.98));
+        aD[idx + 3] = 255;
+
+        // True Matte Stone Roughness (0.80 .. 0.96 -> ZERO fake glossy plastic sheen!)
+        const rough = Math.max(0.76, Math.min(0.97, 0.88 + (mid - 0.5) * 0.12 - pebble * 0.08 + grain * 0.06));
+        const rv = Math.round(rough * 255);
+        rD[idx] = rD[idx + 1] = rD[idx + 2] = rv;
+        rD[idx + 3] = 255;
+
+        hData[y * W + x] = Math.max(0, Math.min(1, 0.5 + (mid - 0.5) * 0.35 + grain * 0.35 + pebble * 0.55));
+      }
+    }
+    actx.putImageData(aImg, 0, 0);
+    rctx.putImageData(rImg, 0, 0);
+
+    // Subtle weathered concrete/asphalt expansion seams & organic jagged hairline cracks
+    actx.strokeStyle = 'rgba(22, 24, 28, 0.68)';
+    rctx.strokeStyle = 'rgb(165, 165, 165)';
+    for (let k = 0; k < 22; k++) {
+      let cx = rng() * W, cy = rng() * H;
+      actx.lineWidth = 1.0 + rng() * 1.6;
+      rctx.lineWidth = actx.lineWidth + 1.0;
+      actx.beginPath(); actx.moveTo(cx, cy);
+      rctx.beginPath(); rctx.moveTo(cx, cy);
+      for (let s = 0; s < 16; s++) {
+        cx += (rng() - 0.5) * 44;
+        cy += (rng() - 0.5) * 44;
+        actx.lineTo(cx, cy); rctx.lineTo(cx, cy);
+      }
+      actx.stroke(); rctx.stroke();
+    }
+    // Subtle sun-faded dusty aggregate patches & oil drips
+    for (let i = 0; i < 38; i++) {
+      const px = rng() * W, py = rng() * H, pr = 18 + rng() * 64;
+      const g = actx.createRadialGradient(px, py, 2, px, py, pr);
+      const isOil = rng() < 0.25;
+      g.addColorStop(0, isOil ? 'rgba(18,20,24,0.34)' : 'rgba(128,124,118,0.16)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      actx.fillStyle = g;
+      actx.beginPath(); actx.arc(px, py, pr, 0, Math.PI * 2); actx.fill();
+    }
+
+    const map = new THREE.CanvasTexture(albedoC);
+    map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = aniso; map.encoding = THREE.sRGBEncoding;
+    const roughnessMap = new THREE.CanvasTexture(roughC);
+    roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping; roughnessMap.anisotropy = aniso;
+    const normalMap = heightToNormalTexture(hData, W, H, 3.4, 1, 1, aniso);
+    normalMap.wrapS = normalMap.wrapT = THREE.RepeatWrapping;
+    return { map, roughnessMap, normalMap };
+  }
+
+  // 1F-3) ULTRA-DETAILED ARCHITECTURAL BOARD-FORMED CONCRETE PBR SUITE (512x512 Albedo + Normal + Roughness)
+  function createBoardConcreteSuite(aniso = 16) {
+    const W = 512, H = 512;
+    const ac = document.createElement('canvas'); ac.width = W; ac.height = H;
+    const actx = ac.getContext('2d');
+    const rc = document.createElement('canvas'); rc.width = W; rc.height = H;
+    const rctx = rc.getContext('2d');
+    const hData = new Float32Array(W * H);
+    const n1 = makeNoise2D(51923);
+    const rng = mulberry32(81234);
+
+    const aImg = actx.createImageData(W, H), rImg = rctx.createImageData(W, H);
+    for (let y = 0; y < H; y++) {
+      const boardBand = Math.floor(y / 64);
+      const boardShade = ((boardBand * 37) % 11) - 5;
+      const isSeam = (y % 64) < 3;
+      for (let x = 0; x < W; x++) {
+        const f = n1.fbm((x / W) * 6, (y / H) * 6, 4, 6, 6);
+        const pit = rng() < 0.04 ? -0.28 : (rng() - 0.5) * 0.16;
+        const dirtBottom = Math.pow(y / H, 2.2) * 28;
+        let lum = 148 + boardShade + (f - 0.5) * 34 + pit * 36 - dirtBottom;
+        if (isSeam) lum -= 28;
+        lum = Math.max(42, Math.min(205, lum));
+        const idx = (y * W + x) * 4;
+        aImg.data[idx]     = Math.round(lum * 1.01);
+        aImg.data[idx + 1] = Math.round(lum * 0.99);
+        aImg.data[idx + 2] = Math.round(lum * 0.95);
+        aImg.data[idx + 3] = 255;
+        const rv = Math.round(Math.max(0.78, Math.min(0.98, 0.89 + (f - 0.5) * 0.12 - pit * 0.1)) * 255);
+        rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = rv; rImg.data[idx + 3] = 255;
+        hData[y * W + x] = isSeam ? 0.15 : Math.max(0, Math.min(1, 0.55 + (f - 0.5) * 0.3 + pit * 0.6));
+      }
+    }
+    actx.putImageData(aImg, 0, 0);
+    rctx.putImageData(rImg, 0, 0);
+    // Cast tie-rod holes + rust rain runoff streaks
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        const hx = 64 + c * 128, hy = 32 + r * 128;
+        actx.fillStyle = '#36393e'; actx.beginPath(); actx.arc(hx, hy, 5.5, 0, Math.PI * 2); actx.fill();
+        const sg = actx.createLinearGradient(hx, hy, hx, hy + 72);
+        sg.addColorStop(0, 'rgba(92, 58, 36, 0.36)'); sg.addColorStop(1, 'rgba(92, 58, 36, 0)');
+        actx.fillStyle = sg; actx.fillRect(hx - 4, hy + 4, 8, 72);
+      }
+    }
+    const map = new THREE.CanvasTexture(ac); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = aniso; map.encoding = THREE.sRGBEncoding;
+    const roughnessMap = new THREE.CanvasTexture(rc); roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping; roughnessMap.anisotropy = aniso;
+    const normalMap = heightToNormalTexture(hData, W, H, 2.8, 1, 1, aniso);
+    return { map, roughnessMap, normalMap };
+  }
+
+  // 1F-4) TRUE CORRUGATED STEEL SHIPPING CONTAINER PBR SUITE (512x512 Albedo + Real Corrugation Normal + Roughness!)
+  function createCorrugatedSteelSuite(baseHex, rustHex, code, aniso = 16) {
+    const W = 512, H = 512;
+    const ac = document.createElement('canvas'); ac.width = W; ac.height = H;
+    const actx = ac.getContext('2d');
+    const rc = document.createElement('canvas'); rc.width = W; rc.height = H;
+    const rctx = rc.getContext('2d');
+    const hData = new Float32Array(W * H);
+    const rng = mulberry32((code.charCodeAt(0) * 997) + 12345);
+
+    actx.fillStyle = baseHex; actx.fillRect(0, 0, W, H);
+    rctx.fillStyle = '#9e9e9e'; rctx.fillRect(0, 0, W, H);
+    // Real trapezoidal corrugated steel ribs!
+    for (let x = 0; x < W; x++) {
+      const phase = (x % 24) / 24;
+      const rib = phase < 0.35 ? 1.0 : (phase < 0.5 ? 1.0 - (phase - 0.35) / 0.15 : (phase < 0.85 ? 0.0 : (phase - 0.85) / 0.15));
+      for (let y = 0; y < H; y++) {
+        const edgeFrame = (y < 28 || y > H - 28 || x < 18 || x > W - 18);
+        hData[y * W + x] = edgeFrame ? 0.92 : (0.18 + rib * 0.72);
+      }
+      if (rib < 0.25) { actx.fillStyle = 'rgba(0,0,0,0.22)'; actx.fillRect(x, 28, 1, H - 56); }
+      else if (rib > 0.85) { actx.fillStyle = 'rgba(255,255,255,0.08)'; actx.fillRect(x, 28, 1, H - 56); }
+    }
+    // Weathered rust chips, edge scrapes & rain grime
+    for (let i = 0; i < 220; i++) {
+      const rx = rng() * W, ry = rng() * H, rw = 4 + rng() * 26, rh = 3 + rng() * 14;
+      actx.fillStyle = rng() < 0.55 ? rustHex : 'rgba(18, 20, 24, 0.28)';
+      actx.globalAlpha = 0.22 + rng() * 0.35;
+      actx.fillRect(rx, ry, rw, rh);
+      rctx.fillStyle = '#e5e5e5'; rctx.globalAlpha = 0.55; rctx.fillRect(rx, ry, rw, rh);
+    }
+    actx.globalAlpha = 1; rctx.globalAlpha = 1;
+    // Heavy steel structural perimeter beams + industrial stencil
+    actx.strokeStyle = 'rgba(12, 16, 22, 0.75)'; actx.lineWidth = 22; actx.strokeRect(11, 11, W - 22, H - 22);
+    actx.fillStyle = 'rgba(241, 245, 249, 0.72)'; actx.font = 'bold 42px monospace'; actx.fillText(code, 42, 108);
+    actx.font = 'bold 20px monospace'; actx.fillText('MAX GROSS 30,480 KG', 42, 142);
+
+    const map = new THREE.CanvasTexture(ac); map.anisotropy = aniso; map.encoding = THREE.sRGBEncoding;
+    const roughnessMap = new THREE.CanvasTexture(rc); roughnessMap.anisotropy = aniso;
+    const normalMap = heightToNormalTexture(hData, W, H, 4.2, 1, 1, aniso);
+    return { map, roughnessMap, normalMap };
+  }
+
   // 1G) 10 REALISTIC ARCHITECTURAL FACADE SUITES (Limestone, Brick, Art-Deco Stucco, Curtain-Wall Glass, Miami Condos — ZERO cheap neon stripes!)
   function createBuildingFacadeSuites(aniso = 8) {
     const styles = [
@@ -1324,6 +1503,68 @@
     return uniforms;
   }
 
+  function enhanceTacticalGroundMaterial(groundMat) {
+    const uniforms = {
+      uTime: { value: 0 },
+      uDusk: { value: 0.0 },
+      uDay:  { value: 0.0 }
+    };
+    groundMat.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, uniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vTacWorld;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvTacWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', /* glsl */`
+          #include <common>
+          uniform float uTime;
+          uniform float uDusk;
+          uniform float uDay;
+          varying vec3 vTacWorld;
+          float tHash(vec2 p) {
+            p = fract(p * vec2(127.1, 311.7));
+            p += dot(p, p + 34.5);
+            return fract(p.x * p.y);
+          }
+          float tNoise(vec2 p) {
+            vec2 i = floor(p); vec2 f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(tHash(i), tHash(i + vec2(1.0, 0.0)), f.x), mix(tHash(i + vec2(0.0, 1.0)), tHash(i + vec2(1.0, 1.0)), f.x), f.y);
+          }
+        `)
+        .replace('#include <map_fragment>', /* glsl */`
+          #include <map_fragment>
+          {
+            // World-space anti-tiling weathered asphalt & concrete aggregate patches (ZERO plastic repetition!)
+            float wMac = tNoise(vTacWorld.xz * 0.015);
+            float wMid = tNoise(vTacWorld.xz * 0.055 + vec2(5.1, 9.4));
+            float wFine = tNoise(vTacWorld.xz * 0.24 + vec2(1.7, 3.2));
+            float repair = smoothstep(0.73, 0.79, tNoise(vTacWorld.xz * 0.028 + vec2(12.0, 18.0)));
+            float dust = smoothstep(0.58, 0.85, tNoise(vTacWorld.xz * 0.021 + vec2(31.0, 7.0)));
+            vec3 tone = diffuseColor.rgb * (0.82 + wMac * 0.28 + (wMid - 0.5) * 0.14 + (wFine - 0.5) * 0.08);
+            tone = mix(tone, tone * 0.68, repair * 0.48);
+            tone = mix(tone, tone + vec3(0.045, 0.040, 0.032), dust * 0.35);
+            // Localized subtle damp rain puddles (<10% surface only — crisp dark wet rim!)
+            float pN = tNoise(vTacWorld.xz * 0.025) * 0.65 + tNoise(vTacWorld.xz * 0.09) * 0.35;
+            float puddleRim = smoothstep(0.71, 0.77, pN);
+            tone *= (1.0 - puddleRim * 0.34);
+            diffuseColor.rgb = tone;
+          }
+        `)
+        .replace('#include <roughnessmap_fragment>', /* glsl */`
+          #include <roughnessmap_fragment>
+          {
+            float pN = tNoise(vTacWorld.xz * 0.025) * 0.65 + tNoise(vTacWorld.xz * 0.09) * 0.35;
+            float puddle = smoothstep(0.75, 0.83, pN);
+            // Dry matte asphalt everywhere (0.84..0.95), ONLY tiny recessed puddles reflect!
+            roughnessFactor = mix(max(0.80, roughnessFactor), 0.14, puddle);
+          }
+        `);
+    };
+    groundMat.customProgramCacheKey = () => 'apex-tactical-ground-v1';
+    return uniforms;
+  }
+
   /* =========================================================================
      6. ZERO-DEPENDENCY MULTI-PASS HDR BLOOM + FILMIC COLOR GRADING PIPELINE
      ========================================================================= */
@@ -1337,6 +1578,7 @@
       this.boostFactor = 0.0;
       this.duskFactor = 0.0;
       this.garageMode = 0.0;
+      this.adsZoom = 0.0;
       this.supported = false;
 
       try {
@@ -1638,10 +1880,12 @@
       this.compMat.uniforms.tScene.value = this.sceneRT.texture;
       this.compMat.uniforms.tBloomTight.value = this.bloomA.texture;
       this.compMat.uniforms.tBloomWide.value = this.bloomWideB.texture;
-      this.compMat.uniforms.uBloomStrength.value = this.bloomStrength;
+      // Suppress bloom & speed blur cleanly while aiming/zoomed so sights & scopes stay RAZOR-SHARP!
+      const zoomSharp = 1.0 - Math.min(1.0, this.adsZoom || 0.0) * 0.82;
+      this.compMat.uniforms.uBloomStrength.value = this.bloomStrength * zoomSharp;
       this.compMat.uniforms.uExposure.value = this.exposure;
-      this.compMat.uniforms.uSpeed.value = this.speedFactor;
-      this.compMat.uniforms.uBoost.value = this.boostFactor;
+      this.compMat.uniforms.uSpeed.value = this.speedFactor * zoomSharp;
+      this.compMat.uniforms.uBoost.value = this.boostFactor * zoomSharp;
       this.compMat.uniforms.uDusk.value = this.duskFactor;
       this.compMat.uniforms.uGarage.value = this.garageMode;
 
@@ -1663,6 +1907,9 @@
     createTirePBR,
     createRotorPBR,
     createWetAsphaltSuite,
+    createTacticalAsphaltSuite,
+    createBoardConcreteSuite,
+    createCorrugatedSteelSuite,
     createBuildingFacadeSuites,
     createPhotorealGroundSuite,
     createRichBillboards,
@@ -1673,6 +1920,7 @@
     createPhotorealSkyDome,
     createPhotorealWaterMaterial,
     enhanceWetRoadMaterial,
+    enhanceTacticalGroundMaterial,
     enhanceCityGroundMaterial,
     ApexPostFX
   };
