@@ -4297,6 +4297,35 @@
     .dc-title { font-size: 26px !important; }
     .dc-desc { font-size: 16px !important; font-weight: 700 !important; }
 
+    /* Full-Screen [B] Gunsmith Parts Shop Styling */
+    .armory-mode-tabs {
+      display: flex; gap: 12px; margin-top: 10px;
+    }
+    .armory-mode-tab {
+      padding: 12px 26px; border-radius: 12px; cursor: pointer;
+      font-family: 'Orbitron', 'GmarketSans', sans-serif; font-size: 16px; font-weight: 900;
+      background: rgba(30, 41, 59, 0.72); color: #94a3b8;
+      border: 2px solid rgba(148, 163, 184, 0.25);
+    }
+    .armory-mode-tab.active {
+      background: rgba(56, 189, 248, 0.22); color: #ffffff; border-color: #38bdf8;
+    }
+    .gunsmith-weapon-bar {
+      display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0 6px;
+    }
+    .gunsmith-wbtn {
+      padding: 10px 18px; border-radius: 10px; cursor: pointer;
+      font-size: 15px; font-weight: 900; color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.85); border: 1.5px solid rgba(148, 163, 184, 0.3);
+    }
+    .gunsmith-wbtn.active { border-color: #facc15; color: #facc15; background: rgba(250, 204, 21, 0.14); }
+    .part-slot-tag {
+      font-size: 12px; font-weight: 900; color: #38bdf8; letter-spacing: 0.08em;
+    }
+    .part-effect-txt {
+      font-size: 14px; font-weight: 700; color: #cbd5e1;
+    }
+
     /* =========================================================
        v14.0 STRICT ZERO-BACKGROUND AAA TACTICAL FPS HUD + RED HP!
        ========================================================= */
@@ -4321,32 +4350,44 @@
       -webkit-backdrop-filter: none !important;
       box-shadow: none !important;
     }
-    /* Remove even subtle screen edge tints if strict zero-background is desired — crisp outlines & bars only! */
+    body.in-game .liquid-glass::before,
+    body.in-game .liquid-glass::after,
+    body.in-game #fps-vitals-panel::before,
+    body.in-game #fps-vitals-panel::after,
+    body.in-game #fps-weapon-panel::before,
+    body.in-game #fps-weapon-panel::after,
+    body.in-game #fps-top-bar::before,
+    body.in-game #fps-top-bar::after {
+      display: none !important;
+      content: none !important;
+    }
     body.in-game #fps-vitals-panel {
-      left: 28px; bottom: 52px; width: 270px; padding: 0; gap: 7px;
-      transform: skewX(-10deg);
+      left: 34px; bottom: 54px; width: 280px; padding: 6px 8px; gap: 7px;
+      border: none !important; overflow: visible !important;
+      transform: none !important;
     }
     body.in-game #fps-hp-val {
       font-size: 15px; font-weight: 900; color: #f87171;
-      letter-spacing: 0.08em; transform: skewX(10deg);
+      letter-spacing: 0.06em; line-height: 1.3; transform: none !important;
     }
     body.in-game .vitals-track {
-      height: 10px; border-radius: 2px;
-      border: 1.5px solid rgba(255, 255, 255, 0.42);
+      height: 10px; border-radius: 2px; overflow: hidden;
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      transform: skewX(-12deg);
     }
     body.in-game .vitals-track.hp {
-      height: 13px; border-color: rgba(248, 113, 113, 0.85);
+      height: 13px; border-color: rgba(248, 113, 113, 0.9);
     }
     body.in-game .vitals-track.bt {
-      height: 7px; border-color: rgba(0, 245, 212, 0.72);
+      height: 7px; border-color: rgba(0, 245, 212, 0.78);
     }
     body.in-game #fps-bt-label,
-    body.in-game #fps-dash-pips,
-    body.in-game #fps-upgrades-row {
-      transform: skewX(10deg);
+    body.in-game #fps-dash-pips {
+      transform: none !important; line-height: 1.3;
     }
     body.in-game #fps-weapon-panel {
-      right: 28px; bottom: 38px; padding: 0; gap: 18px;
+      right: 32px; bottom: 40px; padding: 4px; gap: 18px;
+      border: none !important; overflow: visible !important;
       align-items: flex-end;
     }
     body.in-game #fps-weapon-name {

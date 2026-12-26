@@ -1754,7 +1754,9 @@
           syncEconomyUI();
         },
         onPlayerFired: (origin, dir, sfxType) => {
-          if (mp.inRace && mp.roomCode) {
+          const now = performance.now();
+          if (mp.inRace && mp.roomCode && (now - (mp.lastShotSent || 0)) >= 95) {
+            mp.lastShotSent = now;
             broadcastRoom('mp_fps_shot', {
               nick: player.nickname,
               origin: { x: origin.x, y: origin.y, z: origin.z },
@@ -1764,8 +1766,10 @@
           }
         },
         onHitRival: (dmg, isHead) => {
-          if (mp.inRace && mp.roomCode && mp.fpsMode === 'duel') {
-            broadcastRoom('mp_fps_hit', { nick: player.nickname, dmg, isHead });
+          if (mp.inRace && mp.roomCode && mp.fpsMode !== 'pve') {
+            mp.myDmgDealt = (mp.myDmgDealt || 0) + dmg;
+            const hitId = `${mp.clientId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+            broadcastRoom('mp_fps_hit', { cid: mp.clientId, nick: player.nickname, hitId, dmg, isHead, dmgDealt: mp.myDmgDealt, round: mp.round || 1 });
           }
         },
         onPlayerDeath: () => {
@@ -4365,6 +4369,15 @@
       const mpRivalGroup = new THREE.Group();
       scene.add(mpRivalGroup);
       const mp = {
+        clientId: `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+        seenHits: new Set(),
+        fpsMode: 'duel',
+        maxRounds: 3,
+        round: 1,
+        myWins: 0,
+        rivalWins: 0,
+        rivalKills: 0,
+        rivalHp: 100,
         tab: 'room',
         lobbyChan: null,
         roomChan: null,
@@ -4663,7 +4676,7 @@
 
       function broadcastRoom(event, payload) {
         if (!mp.roomCode) return;
-        const msg = { ...payload, roomCode: mp.roomCode };
+        const msg = { ...payload, cid: mp.clientId, roomCode: mp.roomCode };
         if (mp.roomChan) {
           mp.roomChan.send({ type: 'broadcast', event, payload: msg });
         }
@@ -4674,7 +4687,9 @@
 
       function handleRoomEvent(event, p) {
         if (!p || !mp.roomCode || p.roomCode !== mp.roomCode) return;
-        if (p.nick && player.nickname && p.nick.toLowerCase() === player.nickname.toLowerCase()) return;
+        // Filter ONLY by unique per-tab clientId so even 2 tabs with same nickname or guest still register PvP hits!
+        if (p.cid && p.cid === mp.clientId) return;
+        if (!p.cid && p.nick && player.nickname && p.nick.toLowerCase() === player.nickname.toLowerCase()) return;
 
         if (event === 'room_hello') {
           if (mp.isHost) {
@@ -4702,6 +4717,18 @@
           if (mp.inRace && fpsSystem) {
             fpsSystem.updateRivalNetState(p);
             mp.rivalKills = Number(p.kills) || 0;
+            mp.rivalHp = Number(p.hp) ?? 100;
+            // Guaranteed-Delivery PvP Damage Reconciliation: if any mp_fps_hit packet was dropped by network, apply exact missing damage immediately!
+            if (mp.fpsMode !== 'pve' && Number(p.round) === (mp.round || 1) && typeof p.dmgDealt === 'number') {
+              const missing = p.dmgDealt - (mp.appliedRivalDmg || 0);
+              if (missing > 0) {
+                mp.appliedRivalDmg = p.dmgDealt;
+                const prevInv = fpsSystem.fps.dashInvuln;
+                fpsSystem.fps.dashInvuln = 0;
+                fpsSystem.damagePlayer(missing, performance.now() * 0.001);
+                fpsSystem.fps.dashInvuln = prevInv;
+              }
+            }
             syncMpScoreHud();
           }
         } else if (event === 'mp_fps_shot') {
@@ -4709,11 +4736,32 @@
             fpsSystem.spawnRivalShot(p.origin, p.dir, p.sfxType || 'ar');
           }
         } else if (event === 'mp_fps_hit') {
-          if (mp.inRace && mp.fpsMode === 'duel' && fpsSystem) {
-            fpsSystem.damagePlayer(Number(p.dmg) || 20, performance.now() * 0.001);
+          if (mp.inRace && mp.fpsMode !== 'pve' && fpsSystem) {
+            if (p.hitId) {
+              if (mp.seenHits.has(p.hitId)) return;
+              mp.seenHits.add(p.hitId);
+              if (mp.seenHits.size > 200) mp.seenHits.clear();
+            }
+            const dmgVal = Number(p.dmg) || 25;
+            if (typeof p.dmgDealt === 'number' && Number(p.round) === (mp.round || 1)) {
+              const delta = p.dmgDealt - (mp.appliedRivalDmg || 0);
+              if (delta <= 0) return;
+              mp.appliedRivalDmg = p.dmgDealt;
+              const prevInv = fpsSystem.fps.dashInvuln;
+              fpsSystem.fps.dashInvuln = 0;
+              fpsSystem.damagePlayer(delta, performance.now() * 0.001);
+              fpsSystem.fps.dashInvuln = prevInv;
+            } else {
+              mp.appliedRivalDmg = (mp.appliedRivalDmg || 0) + dmgVal;
+              const prevInv = fpsSystem.fps.dashInvuln;
+              fpsSystem.fps.dashInvuln = 0;
+              fpsSystem.damagePlayer(dmgVal, performance.now() * 0.001);
+              fpsSystem.fps.dashInvuln = prevInv;
+            }
+            broadcastRoom('mp_fps_state', { nick: player.nickname, ...fpsSystem.getPlayerNetState(), dmgDealt: mp.myDmgDealt || 0, round: mp.round || 1 });
           }
         } else if (event === 'mp_fps_dead') {
-          if (mp.inRace && mp.fpsMode === 'duel') {
+          if (mp.inRace && mp.fpsMode !== 'pve') {
             advanceMpRound(true);
           }
         } else if (event === 'room_leave') {
@@ -4872,7 +4920,7 @@
             const myK = fpsSystem ? fpsSystem.fps.kills : 0;
             vsEl.textContent = `나 ${mp.myWins || 0}승(${myK}킬) : ${mp.rivalWins || 0}승(${mp.rivalKills || 0}킬) ${rivalNick}`;
           } else {
-            vsEl.textContent = `나 ${mp.myWins || 0} : ${mp.rivalWins || 0} ${rivalNick}`;
+            vsEl.textContent = `나 ${mp.myWins || 0} : ${mp.rivalWins || 0} ${rivalNick} (HP ${Math.max(0, Math.ceil(mp.rivalHp ?? 100))})`;
           }
         }
         if (mEl) {
@@ -4901,6 +4949,8 @@
           return;
         }
         mp.round = (mp.round || 1) + 1;
+        mp.myDmgDealt = 0;
+        mp.appliedRivalDmg = 0;
         mp.pveRoundTimer = 60;
         if (fpsSystem) {
           fpsSystem.fps.hp = fpsSystem.fps.maxHp;
@@ -4925,6 +4975,10 @@
         mp.myWins = 0;
         mp.rivalWins = 0;
         mp.rivalKills = 0;
+        mp.rivalHp = 100;
+        mp.myDmgDealt = 0;
+        mp.appliedRivalDmg = 0;
+        mp.seenHits.clear();
         mp.pveRoundTimer = 60;
         mp.netSyncAcc = 0;
         setGameScreen('race', { instant: true });
@@ -6879,12 +6933,17 @@
             });
           }
           if (fpsSystem) fpsSystem.updateFPS(simDt, tSec, keys, null, rawDt);
-          // 20Hz Real-Time FPS Multiplayer State Broadcast + PvE Kill-Race Round Timer!
+          // 10Hz Clean Real-Time FPS Multiplayer State Broadcast (with Guaranteed Cumulative Damage Reconciliation!)
           if (mp.inRace && mp.roomCode && fpsSystem) {
             mp.netSyncAcc = (mp.netSyncAcc || 0) + rawDt;
-            if (mp.netSyncAcc >= 0.05) {
+            if (mp.netSyncAcc >= 0.10) {
               mp.netSyncAcc = 0;
-              broadcastRoom('mp_fps_state', { nick: player.nickname, ...fpsSystem.getPlayerNetState() });
+              broadcastRoom('mp_fps_state', {
+                nick: player.nickname,
+                ...fpsSystem.getPlayerNetState(),
+                dmgDealt: mp.myDmgDealt || 0,
+                round: mp.round || 1
+              });
             }
             if (mp.fpsMode === 'pve') {
               mp.pveRoundTimer = Math.max(0, (mp.pveRoundTimer || 60) - rawDt);

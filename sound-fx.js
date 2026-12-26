@@ -39,12 +39,35 @@
       return c;
     }
 
-    // 1..5) MULTI-LAYER REALISTIC GUNSHOTS (Pistol / M4A1 AR / M870 Shotgun / Barrett .50 / RPG-7)
-    function playGunshot(type, gainScale = 1.0) {
+    // 1..5) MULTI-LAYER REALISTIC GUNSHOTS (Supports Authentic Tactical Suppressor Mode!)
+    function playGunshot(type, gainScale = 1.0, suppressed = false) {
       const ctx = ctxReady(); if (!ctx) return;
       try {
         const t = ctx.currentTime;
         const nBuf = noiseBuf(ctx);
+        if (suppressed && type !== 'launcher') {
+          // Authentic Tactical Suppressor Sound: High-pressure gas puff + crisp mechanical bolt cycle + tight sub thump!
+          const master = ctx.createGain(); master.gain.setValueAtTime(0.36 * gainScale, t); master.connect(ctx.destination);
+          const puff = ctx.createBufferSource(); puff.buffer = nBuf;
+          const pf = ctx.createBiquadFilter(); pf.type = 'bandpass';
+          pf.frequency.setValueAtTime(type === 'barrett' ? 1900 : 2800, t);
+          pf.frequency.exponentialRampToValueAtTime(620, t + 0.095); pf.Q.value = 1.8;
+          const pg = ctx.createGain(); pg.gain.setValueAtTime(0.95, t); pg.gain.exponentialRampToValueAtTime(0.001, t + 0.10);
+          puff.connect(pf); pf.connect(pg); pg.connect(master); puff.start(t, Math.random() * 0.4, 0.12);
+
+          const thump = ctx.createOscillator(); thump.type = 'sine';
+          thump.frequency.setValueAtTime(type === 'barrett' ? 140 : 185, t);
+          thump.frequency.exponentialRampToValueAtTime(48, t + 0.065);
+          const tg = ctx.createGain(); tg.gain.setValueAtTime(0.55, t); tg.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
+          thump.connect(tg); tg.connect(master); thump.start(t); thump.stop(t + 0.08);
+
+          const bolt = ctx.createOscillator(); bolt.type = 'square';
+          bolt.frequency.setValueAtTime(2900, t + 0.015); bolt.frequency.exponentialRampToValueAtTime(1100, t + 0.042);
+          const bg = ctx.createGain(); bg.gain.setValueAtTime(0.001, t); bg.gain.setValueAtTime(0.22, t + 0.015);
+          bg.gain.exponentialRampToValueAtTime(0.001, t + 0.048);
+          bolt.connect(bg); bg.connect(master); bolt.start(t + 0.014); bolt.stop(t + 0.05);
+          return;
+        }
         const master = ctx.createGain();
         master.gain.setValueAtTime(0.48 * gainScale, t);
         master.connect(ctx.destination);

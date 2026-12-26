@@ -9,9 +9,9 @@
   'use strict';
 
   function createArenaSystem() {
-    const ARENA_RADIUS = 220;
-    const PLAYER_MAX_R = 215.5;
-    const CAR_MAX_R    = 212.0;
+    const ARENA_RADIUS = 360;
+    const PLAYER_MAX_R = 354.0;
+    const CAR_MAX_R    = 350.0;
 
     function mulberry32(a) {
       return function () {
@@ -145,9 +145,9 @@
 
     // GTA6-GRADE MATTE PHOTOREALISTIC COARSE-AGGREGATE TARMAC + BOARD CONCRETE + CORRUGATED STEEL PBR!
     const tacAsphalt = window.ApexFX.createTacticalAsphaltSuite(16);
-    tacAsphalt.map.repeat.set(38, 38);
-    tacAsphalt.normalMap.repeat.set(38, 38);
-    tacAsphalt.roughnessMap.repeat.set(38, 38);
+    tacAsphalt.map.repeat.set(62, 62);
+    tacAsphalt.normalMap.repeat.set(62, 62);
+    tacAsphalt.roughnessMap.repeat.set(62, 62);
     const tarmacMat = new THREE.MeshStandardMaterial({
       map: tacAsphalt.map,
       normalMap: tacAsphalt.normalMap,
@@ -191,20 +191,34 @@
       wreckBody:  new THREE.MeshStandardMaterial({ color: 0x3b424c, roughness: 0.58, metalness: 0.48, envMapIntensity: 1.0 }),
       wreckGlass: new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.14, metalness: 0.82, envMapIntensity: 1.4 }),
       floodGlow:  new THREE.MeshStandardMaterial({ color: 0xfff3d6, emissive: 0xffd584, emissiveIntensity: 2.8 }),
+      // Architectural Building Interior & Urban Street Materials!
+      bldgExt:    new THREE.MeshStandardMaterial({ map: boardConc.map, normalMap: boardConc.normalMap, normalScale: new THREE.Vector2(1.0, 1.0), color: 0xd8dce2, roughness: 0.86, metalness: 0.05 }),
+      bldgWallIn: new THREE.MeshStandardMaterial({ color: 0xcbd2da, roughness: 0.88, metalness: 0.03 }),
+      bldgTile:   new THREE.MeshStandardMaterial({ map: makeConcreteTex(551, [168, 172, 176], true), roughness: 0.72, metalness: 0.08 }),
+      cafeWood:   new THREE.MeshStandardMaterial({ color: 0x7c5334, roughness: 0.72, metalness: 0.06 }),
+      darkSteel:  new THREE.MeshStandardMaterial({ color: 0x242a34, roughness: 0.45, metalness: 0.75 }),
+      deskMat:    new THREE.MeshStandardMaterial({ color: 0x3b4250, roughness: 0.62, metalness: 0.25 }),
+      screenGlow: new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 2.2, roughness: 0.2 }),
+      lampTube:   new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0xe2f1ff, emissiveIntensity: 2.6 }),
+      warmLamp:   new THREE.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xffcf86, emissiveIntensity: 2.6 }),
+      sidewalk:   new THREE.MeshStandardMaterial({ map: boardConc.map, color: 0xb8bcc2, roughness: 0.92, metalness: 0.02 }),
+      roadStripe: new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.68, depthWrite: false }),
+      roadYellow: new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.75, depthWrite: false }),
+      glassPane:  new THREE.MeshPhysicalMaterial({ color: 0xa5d8f3, roughness: 0.08, metalness: 0.12, transparent: true, opacity: 0.36, side: THREE.DoubleSide }),
       ocean: waterObj.material
     };
 
-    // BATTLE ROYALE SHRINKING BLUE ZONE (자기장) STATE & 3D FORCEFIELD WALL!
+    // BATTLE ROYALE SHRINKING BLUE ZONE (720m Expanded Urban Map!)
     const ZONE_PHASES = [
-      { wait: 18, shrink: 22, targetR: 145, dps: 4 },
-      { wait: 16, shrink: 20, targetR:  92, dps: 7 },
-      { wait: 14, shrink: 18, targetR:  52, dps: 11 },
-      { wait: 12, shrink: 18, targetR:  24, dps: 16 }
+      { wait: 22, shrink: 28, targetR: 240, dps: 4 },
+      { wait: 18, shrink: 24, targetR: 150, dps: 7 },
+      { wait: 16, shrink: 22, targetR:  80, dps: 11 },
+      { wait: 14, shrink: 20, targetR:  30, dps: 16 }
     ];
     const blueZone = {
-      radius: 212,
-      targetRadius: 212,
-      startRadius: 212,
+      radius: 350,
+      targetRadius: 350,
+      startRadius: 350,
       phase: 0,
       shrinking: false,
       timer: ZONE_PHASES[0].wait,
@@ -217,36 +231,45 @@
     /* -----------------------------------------------------------------------
        2. OBB COVER, ELEVATED SURFACES/RAMPS & DESTRUCTIBLE DEBRIS REGISTRY
        ----------------------------------------------------------------------- */
-    const coverBoxes = [];     // Oriented Box: { cx, cz, hx, hz, cos, sin, baseY, topY, label, matType, destructible, hp, maxHp, broken, respawnTimer, mesh }
-    const walkableSurfaces = []; // Elevated decks & ramps: { cx, cz, hx, hz, cos, sin, yLow, yHigh, isRamp, isJumpRamp }
-    const coverMeshes = [];    // Raycast targets (tarmac + walls + cover + towers)
-    const debrisPlanks = [];   // Flying 3D wooden planks when destructible crates shatter!
+    const coverBoxes = [];     // Oriented Box: { cx, cz, hx, hz, cos, sin, baseY, topY, label, matType, destructible, isGlass, hp, maxHp, broken, respawnTimer, mesh }
+    const walkableSurfaces = []; // Elevated decks & ramps: { cx, cz, hx, hz, cos, sin, yLow, yHigh, isRamp, rampDir }
+    const ceilingSlabs = [];   // Solid overhead ceilings/floors that prevent jumping up through roofs! { minX, maxX, minZ, maxZ, bottomY, topY }
+    const coverMeshes = [];    // Raycast targets (tarmac + walls + cover + glass + buildings)
+    const debrisPlanks = [];   // Flying 3D wooden planks & sparkling glass shards!
     const jumpPads = [];       // On-foot aerial launch pads: { x, z, radius, launchVy, ringMesh, holoMesh }
     let floorMesh = null;
     let arenaRootRef = null;
 
     const plankGeo = new THREE.BoxGeometry(0.95, 0.14, 0.28);
     const plankMat = new THREE.MeshStandardMaterial({ color: 0x7c5a36, roughness: 0.88 });
+    const glassShardGeo = new THREE.ConeGeometry(0.14, 0.34, 4);
+    const glassShardMat = new THREE.MeshPhysicalMaterial({ color: 0xcff4ff, roughness: 0.06, metalness: 0.18, transparent: true, opacity: 0.72 });
 
     function shatterCoverBox(box, impactPos, impulseVel) {
       if (box.broken) return;
       box.broken = true;
-      box.respawnTimer = 26.0;
+      box.respawnTimer = box.isGlass ? 45.0 : 26.0;
       if (box.mesh) box.mesh.visible = false;
 
       if (!arenaRootRef) return;
-      for (let i = 0; i < 10; i++) {
-        const pm = new THREE.Mesh(plankGeo, plankMat);
-        pm.position.set(box.cx + (Math.random() - 0.5) * 1.4, box.baseY + 0.4 + Math.random() * 1.0, box.cz + (Math.random() - 0.5) * 1.4);
+      const isGlass = !!box.isGlass;
+      const count = isGlass ? 18 : 10;
+      for (let i = 0; i < count; i++) {
+        const pm = new THREE.Mesh(isGlass ? glassShardGeo : plankGeo, isGlass ? glassShardMat : plankMat);
+        const sx = impactPos ? impactPos.x : box.cx;
+        const sy = impactPos ? impactPos.y : (box.baseY + (box.topY - box.baseY) * 0.5);
+        const sz = impactPos ? impactPos.z : box.cz;
+        pm.position.set(sx + (Math.random() - 0.5) * 1.4, sy + (Math.random() - 0.5) * 1.1, sz + (Math.random() - 0.5) * 1.4);
+        if (isGlass) pm.scale.setScalar(0.55 + Math.random() * 0.9);
         const ang = Math.random() * Math.PI * 2;
-        const spd = 4.5 + Math.random() * 8.5;
-        const vel = new THREE.Vector3(Math.cos(ang) * spd, 4.5 + Math.random() * 7.5, Math.sin(ang) * spd);
-        if (impulseVel) vel.addScaledVector(impulseVel, 0.35);
+        const spd = isGlass ? (3.5 + Math.random() * 7.5) : (4.5 + Math.random() * 8.5);
+        const vel = new THREE.Vector3(Math.cos(ang) * spd, (isGlass ? 2.5 : 4.5) + Math.random() * 6.0, Math.sin(ang) * spd);
+        if (impulseVel) vel.addScaledVector(impulseVel, isGlass ? 0.55 : 0.35);
         arenaRootRef.add(pm);
         debrisPlanks.push({
           mesh: pm, vel,
-          rotVel: new THREE.Vector3(8 + Math.random() * 10, 6 + Math.random() * 10, 8 + Math.random() * 10),
-          life: 1.8 + Math.random() * 0.6
+          rotVel: new THREE.Vector3(10 + Math.random() * 14, 8 + Math.random() * 14, 10 + Math.random() * 14),
+          life: isGlass ? (1.35 + Math.random() * 0.5) : (1.8 + Math.random() * 0.6)
         });
       }
     }
@@ -256,6 +279,7 @@
       arenaRootRef = arenaGroup;
       coverBoxes.length = 0;
       walkableSurfaces.length = 0;
+      ceilingSlabs.length = 0;
       coverMeshes.length = 0;
       debrisPlanks.length = 0;
       jumpPads.length = 0;
@@ -333,6 +357,7 @@
           yaw, baseY, topY: baseY + h,
           label, matType: surfaceMat,
           destructible: !!opts.destructible,
+          isGlass: !!opts.isGlass,
           hp: opts.hp || 45, maxHp: opts.hp || 45,
           broken: false, respawnTimer: 0,
           mesh: m
@@ -341,6 +366,376 @@
         coverBoxes.push(box);
         return box;
       }
+
+      function addBreakableGlass(cx, cz, w, h, d, baseY) {
+        // Thin metallic window frame strips (visual only) + breakable 1-shot glass pane with solid hitbox until shattered!
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), MAT.glassPane);
+        m.position.set(cx, baseY + h * 0.5, cz);
+        m.userData.surfaceMat = 'glass';
+        arenaGroup.add(m);
+        coverMeshes.push(m);
+        const box = {
+          cx, cz, hx: Math.max(0.24, w * 0.5), hz: Math.max(0.24, d * 0.5),
+          cos: 1, sin: 0, yaw: 0, baseY, topY: baseY + h,
+          label: 'glass', matType: 'glass',
+          destructible: true, isGlass: true, hp: 1, maxHp: 1,
+          broken: false, respawnTimer: 0, mesh: m
+        };
+        m.userData.coverBox = box;
+        coverBoxes.push(box);
+        return box;
+      }
+
+      function addFloorSlab(cx, cz, w, d, topY, thickness, mat, isCeiling = false) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, thickness, d), mat);
+        m.position.set(cx, topY - thickness * 0.5, cz);
+        m.castShadow = true; m.receiveShadow = true;
+        m.userData.surfaceMat = 'concrete';
+        arenaGroup.add(m); coverMeshes.push(m);
+        walkableSurfaces.push({ cx, cz, hx: w * 0.5, hz: d * 0.5, cos: 1, sin: 0, yLow: topY, yHigh: topY, isRamp: false });
+        if (isCeiling) {
+          ceilingSlabs.push({ minX: cx - w * 0.5, maxX: cx + w * 0.5, minZ: cz - d * 0.5, maxZ: cz + d * 0.5, bottomY: topY - thickness, topY });
+        }
+      }
+
+      function addStairRamp(cx, cz, w, len, yLow, yHigh, dir) {
+        // dir: '-z' means climbs upward as z decreases (from +len/2 to -len/2); '+z' climbs as z increases; '+x' climbs as x increases
+        const isX = (dir === '+x' || dir === '-x');
+        const stepCount = Math.max(8, Math.round((yHigh - yLow) / 0.28));
+        const stepH = (yHigh - yLow) / stepCount;
+        const stepD = len / stepCount;
+        // Visual real 3D concrete stair treads!
+        for (let s = 0; s < stepCount; s++) {
+          const frac = (s + 0.5) / stepCount;
+          const sy = yLow + (s + 1) * stepH;
+          const stMesh = new THREE.Mesh(new THREE.BoxGeometry(isX ? stepD + 0.05 : w, stepH, isX ? w : stepD + 0.05), MAT.concrete);
+          if (dir === '-z') stMesh.position.set(cx, sy - stepH * 0.5, cz + len * 0.5 - frac * len);
+          else if (dir === '+z') stMesh.position.set(cx, sy - stepH * 0.5, cz - len * 0.5 + frac * len);
+          else if (dir === '+x') stMesh.position.set(cx - len * 0.5 + frac * len, sy - stepH * 0.5, cz);
+          else stMesh.position.set(cx + len * 0.5 - frac * len, sy - stepH * 0.5, cz);
+          stMesh.castShadow = true; stMesh.receiveShadow = true;
+          stMesh.userData.surfaceMat = 'concrete';
+          arenaGroup.add(stMesh); coverMeshes.push(stMesh);
+        }
+        // Smooth continuous sloped walkable collision plane over the stair treads (zero stair-stutter, zero TP!)
+        walkableSurfaces.push({
+          cx, cz, hx: (isX ? len : w) * 0.5 + 0.15, hz: (isX ? w : len) * 0.5 + 0.15,
+          cos: 1, sin: 0, yLow, yHigh, isRamp: true, rampDir: dir
+        });
+      }
+
+      // =======================================================================
+      // 3B) REAL URBAN STREET NETWORK (MAIN AVENUE + CROSS BLVD + SIDEWALKS + CROSSWALKS + STREETLIGHTS!)
+      // =======================================================================
+      // Center Double-Yellow Lines on Extended 660m Main North-South Avenue (x = 0) & East-West Cross Blvd (z = 0)
+      [-0.35, 0.35].forEach(off => {
+        const nsLine1 = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 320), MAT.roadYellow);
+        nsLine1.rotation.x = -Math.PI / 2; nsLine1.position.set(off, 0.025, -178); arenaGroup.add(nsLine1);
+        const nsLine2 = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 320), MAT.roadYellow);
+        nsLine2.rotation.x = -Math.PI / 2; nsLine2.position.set(off, 0.025,  178); arenaGroup.add(nsLine2);
+        const ewLine1 = new THREE.Mesh(new THREE.PlaneGeometry(320, 0.22), MAT.roadYellow);
+        ewLine1.rotation.x = -Math.PI / 2; ewLine1.position.set(-178, 0.025, off); arenaGroup.add(ewLine1);
+        const ewLine2 = new THREE.Mesh(new THREE.PlaneGeometry(320, 0.22), MAT.roadYellow);
+        ewLine2.rotation.x = -Math.PI / 2; ewLine2.position.set( 178, 0.025, off); arenaGroup.add(ewLine2);
+      });
+      // Zebra Crosswalks at Central Intersection (z = ±14, x = ±14)
+      for (let i = -4; i <= 4; i++) {
+        [-14, 14].forEach(cz => {
+          const zBar = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 3.6), MAT.roadStripe);
+          zBar.rotation.x = -Math.PI / 2; zBar.position.set(i * 2.1, 0.028, cz); arenaGroup.add(zBar);
+        });
+        [-14, 14].forEach(cx => {
+          const zBar = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.1), MAT.roadStripe);
+          zBar.rotation.x = -Math.PI / 2; zBar.position.set(cx, 0.028, i * 2.1); arenaGroup.add(zBar);
+        });
+      }
+      // Raised Urban Sidewalks framing the 4 City Quadrants (flush 0.10m curb — smooth step up!)
+      [[-32, -32, 34, 34], [32, -32, 34, 34], [-32, 32, 34, 34], [32, 32, 34, 34]].forEach(([sx, sz, sw, sd]) => {
+        const swMesh = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.08, sd), MAT.sidewalk);
+        swMesh.position.set(sx, 0.04, sz); swMesh.receiveShadow = true; swMesh.userData.surfaceMat = 'concrete';
+        arenaGroup.add(swMesh); coverMeshes.push(swMesh);
+      });
+      // Realistic Streetlight Poles along Main Avenue & Cross Blvd
+      [[-12.5, -24], [12.5, -24], [-12.5, 24], [12.5, 24], [-24, -12.5], [24, -12.5], [-24, 12.5], [24, 12.5]].forEach(([lx, lz]) => {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 7.6, 8), MAT.darkSteel);
+        pole.position.set(lx, 3.8, lz); arenaGroup.add(pole);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 0.14), MAT.darkSteel);
+        arm.position.set(lx + (lx < 0 ? 1.0 : -1.0), 7.5, lz); arenaGroup.add(arm);
+        const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.35), MAT.warmLamp);
+        bulb.position.set(lx + (lx < 0 ? 1.9 : -1.9), 7.42, lz); arenaGroup.add(bulb);
+      });
+
+      // =======================================================================
+      // 3C) BUILDING 1: 2-STORY TACTICAL COMMAND HQ (West Side: x = -34..-16, z = -34..-18)
+      // Fully Enterable 1st & 2nd Floor, Interior Staircase, Breakable Glass Windows & Command Room Furniture!
+      // =======================================================================
+      (function buildCommandHQ() {
+        const x0 = -34, x1 = -16, z0 = -34, z1 = -18; // 18m x 16m footprint (center: -25, -26)
+        const H1 = 4.2, H2 = 8.2, T = 0.56;
+        // 1st Floor Interior Tiled Floor
+        const f1 = new THREE.Mesh(new THREE.BoxGeometry(17.8, 0.12, 15.8), MAT.bldgTile);
+        f1.position.set(-25, 0.06, -26); f1.receiveShadow = true; f1.userData.surfaceMat = 'concrete';
+        arenaGroup.add(f1); coverMeshes.push(f1);
+
+        // --- 1ST FLOOR WALLS (y = 0..4.2) ---
+        // East Wall (Facing Main Avenue, x = -16): Doorway at z = -26 (width 3.6m) + 2 Breakable Glass Windows!
+        addCoverOBB(x1, -32.9, T, H1, 2.2, 0, MAT.bldgExt, 'concrete', 'hq_wall');
+        addCoverOBB(x1, -29.8, T, 0.95, 4.0, 0, MAT.bldgExt, 'concrete', 'hq_sill');
+        addCoverOBB(x1, -29.8, T, 0.95, 4.0, 0, MAT.bldgExt, 'concrete', 'hq_hdr', { baseY: 3.25 });
+        addBreakableGlass(x1, -29.8, 0.12, 2.30, 4.0, 0.95); // Shootable Street Window 1!
+        addCoverOBB(x1, -26.0, T, 1.0, 3.6, 0, MAT.bldgExt, 'concrete', 'hq_door_hdr', { baseY: 3.2 }); // Main Open Doorway!
+        addCoverOBB(x1, -22.2, T, 0.95, 4.0, 0, MAT.bldgExt, 'concrete', 'hq_sill');
+        addCoverOBB(x1, -22.2, T, 0.95, 4.0, 0, MAT.bldgExt, 'concrete', 'hq_hdr', { baseY: 3.25 });
+        addBreakableGlass(x1, -22.2, 0.12, 2.30, 4.0, 0.95); // Shootable Street Window 2!
+        addCoverOBB(x1, -19.1, T, H1, 2.2, 0, MAT.bldgExt, 'concrete', 'hq_wall');
+
+        // West Wall (Solid x = -34) & North Wall (z = -34 with 2 Breakable Windows)
+        addCoverOBB(x0, -26, T, H1, 16.0, 0, MAT.bldgExt, 'concrete', 'hq_wall');
+        addCoverOBB(-31.2, z0, 5.6, H1, T, 0, MAT.bldgExt, 'concrete', 'hq_wall');
+        addCoverOBB(-25.0, z0, 6.8, 0.95, T, 0, MAT.bldgExt, 'concrete', 'hq_sill');
+        addCoverOBB(-25.0, z0, 6.8, 0.95, T, 0, MAT.bldgExt, 'concrete', 'hq_hdr', { baseY: 3.25 });
+        addBreakableGlass(-25.0, z0, 6.8, 2.30, 0.12, 0.95); // Shootable North Window!
+        addCoverOBB(-18.8, z0, 5.6, H1, T, 0, MAT.bldgExt, 'concrete', 'hq_wall');
+
+        // South Wall (Facing Cross Blvd, z = -18): Open Side Doorway at x = -23 (width 3.6m)!
+        addCoverOBB(-29.4, z1, 9.2, H1, T, 0, MAT.bldgExt, 'concrete', 'hq_wall');
+        addCoverOBB(-23.0, z1, 3.6, 1.0, T, 0, MAT.bldgExt, 'concrete', 'hq_hdr', { baseY: 3.2 });
+        addCoverOBB(-18.6, z1, 5.2, H1, T, 0, MAT.bldgExt, 'concrete', 'hq_wall');
+
+        // --- 1ST FLOOR MODELED INTERIOR FURNITURE & LIGHTS ---
+        // Command Desk + 3 Glowing Tactical Monitors!
+        addCoverOBB(-24.5, -30.5, 4.8, 1.05, 1.3, 0, MAT.deskMat, 'wood', 'hq_desk');
+        [-26.0, -24.5, -23.0].forEach(mx => {
+          const mon = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.58, 0.08), MAT.darkSteel);
+          mon.position.set(mx, 1.42, -30.6); arenaGroup.add(mon);
+          const scr = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.46, 0.03), MAT.screenGlow);
+          scr.position.set(mx, 1.42, -30.54); arenaGroup.add(scr);
+        });
+        // Steel Tactical Lockers along Inner Partition & Fluorescent Ceiling Tubes
+        addCoverOBB(-21.2, -26.5, 0.9, 2.2, 3.2, 0, MAT.darkSteel, 'metal', 'hq_locker');
+        [-22, -28].forEach(lx => {
+          const lamp = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.10, 0.35), MAT.lampTube);
+          lamp.position.set(lx, H1 - 0.42, -26); arenaGroup.add(lamp);
+        });
+
+        // Wide Smooth Interior Concrete Staircase (West Side: x = -32.2..-29.0, climbs from y=0 at z=-20 to y=4.2 at z=-31!)
+        addStairRamp(-30.6, -25.5, 3.2, 11.0, 0.0, H1, '-z');
+
+        // --- 2ND FLOOR SLAB (With Clean Stairwell Opening on West Side x = -32.4..-28.8, z = -31.2..-19.8!) ---
+        addFloorSlab(-22.4, -26.0, 12.8, 15.8, H1, 0.36, MAT.bldgTile, true);  // Main East/Center 2F Floor
+        addFloorSlab(-31.2, -32.2,  5.4,  3.6, H1, 0.36, MAT.bldgTile, true);  // North Stair Landing (0.6m clean overlap!)
+
+        // --- 2ND FLOOR WALLS & BREAKABLE SNIPER OVERLOOK WINDOWS (y = 4.2..8.2) ---
+        // East Sniper Overlook Wall (x = -16) with 2 Giant Breakable Windows looking over Main Avenue!
+        addCoverOBB(x1, -26.0, T, 1.05, 16.0, 0, MAT.bldgExt, 'concrete', 'hq2_sill', { baseY: H1 });
+        addCoverOBB(x1, -26.0, T, 0.75, 16.0, 0, MAT.bldgExt, 'concrete', 'hq2_hdr',  { baseY: H2 - 0.75 });
+        addBreakableGlass(x1, -29.6, 0.12, 2.20, 6.2, H1 + 1.05); // 2F Panoramic Window 1!
+        addBreakableGlass(x1, -22.4, 0.12, 2.20, 6.2, H1 + 1.05); // 2F Panoramic Window 2!
+        addCoverOBB(x0, -26.0, T, 4.0, 16.0, 0, MAT.bldgExt, 'concrete', 'hq2_wall', { baseY: H1 });
+        addCoverOBB(-25.0, z0, 18.0, 4.0, T, 0, MAT.bldgExt, 'concrete', 'hq2_wall', { baseY: H1 });
+        // South 2F Wall with Breakable Overlook Window
+        addCoverOBB(-25.0, z1, 18.0, 1.05, T, 0, MAT.bldgExt, 'concrete', 'hq2_sill', { baseY: H1 });
+        addCoverOBB(-25.0, z1, 18.0, 0.75, T, 0, MAT.bldgExt, 'concrete', 'hq2_hdr',  { baseY: H2 - 0.75 });
+        addBreakableGlass(-25.0, z1, 10.0, 2.20, 0.12, H1 + 1.05);
+        // 2nd Floor Modeled War-Room Tactical Table & Roof Slab
+        addCoverOBB(-22.0, -26.0, 3.6, 1.0, 2.2, 0, MAT.deskMat, 'wood', 'hq2_table', { baseY: H1 });
+        addFloorSlab(-25.0, -26.0, 18.4, 16.4, H2, 0.36, MAT.concrete, true);
+      })();
+
+      // =======================================================================
+      // 3D) BUILDING 2: METRO GLASS CAFE & LOBBY (East Side: x = +16..+34, z = +18..+34)
+      // Giant Shootable Storefront Glass + Modeled Cafe Bar, Tables, Chairs & Warm Lights!
+      // =======================================================================
+      (function buildMetroCafe() {
+        const x0 = 16, x1 = 34, z0 = 18, z1 = 34; // 18m x 16m (center: 25, 26)
+        const H = 4.6, T = 0.56;
+        const flr = new THREE.Mesh(new THREE.BoxGeometry(17.8, 0.12, 15.8), MAT.cafeWood);
+        flr.position.set(25, 0.06, 26); flr.receiveShadow = true; flr.userData.surfaceMat = 'wood';
+        arenaGroup.add(flr); coverMeshes.push(flr);
+
+        // West Storefront Wall (x = 16): Open Main Door at z = 26 (width 3.6m) + 2 Giant Breakable Glass Storefronts!
+        addCoverOBB(x0, 19.1, T, H, 2.2, 0, MAT.bldgExt, 'concrete', 'cafe_wall');
+        addCoverOBB(x0, 22.2, T, 0.85, 4.0, 0, MAT.bldgExt, 'concrete', 'cafe_sill');
+        addCoverOBB(x0, 22.2, T, 1.05, 4.0, 0, MAT.bldgExt, 'concrete', 'cafe_hdr', { baseY: 3.55 });
+        addBreakableGlass(x0, 22.2, 0.12, 2.70, 4.0, 0.85); // Storefront Glass 1!
+        addCoverOBB(x0, 26.0, T, 1.2, 3.6, 0, MAT.bldgExt, 'concrete', 'cafe_door_hdr', { baseY: 3.4 });
+        addCoverOBB(x0, 29.8, T, 0.85, 4.0, 0, MAT.bldgExt, 'concrete', 'cafe_sill');
+        addCoverOBB(x0, 29.8, T, 1.05, 4.0, 0, MAT.bldgExt, 'concrete', 'cafe_hdr', { baseY: 3.55 });
+        addBreakableGlass(x0, 29.8, 0.12, 2.70, 4.0, 0.85); // Storefront Glass 2!
+        addCoverOBB(x0, 32.9, T, H, 2.2, 0, MAT.bldgExt, 'concrete', 'cafe_wall');
+
+        // North Wall (Facing Cross Blvd, z = 18): Open Door at x = 22 + Huge Breakable Corner Window!
+        addCoverOBB(18.2, z0, 4.4, H, T, 0, MAT.bldgExt, 'concrete', 'cafe_wall');
+        addCoverOBB(22.2, z0, 3.6, 1.2, T, 0, MAT.bldgExt, 'concrete', 'cafe_door_hdr', { baseY: 3.4 });
+        addCoverOBB(28.2, z0, 7.6, 0.85, T, 0, MAT.bldgExt, 'concrete', 'cafe_sill');
+        addCoverOBB(28.2, z0, 7.6, 1.05, T, 0, MAT.bldgExt, 'concrete', 'cafe_hdr', { baseY: 3.55 });
+        addBreakableGlass(28.2, z0, 7.6, 2.70, 0.12, 0.85); // Big North Glass Window!
+        addCoverOBB(33.0, z0, 2.0, H, T, 0, MAT.bldgExt, 'concrete', 'cafe_wall');
+
+        // East Wall (Back Alley Exit at z = 26) & South Solid Wall
+        addCoverOBB(x1, 21.1, T, H, 6.2, 0, MAT.bldgExt, 'concrete', 'cafe_wall');
+        addCoverOBB(x1, 26.0, T, 1.2, 3.6, 0, MAT.bldgExt, 'concrete', 'cafe_door_hdr', { baseY: 3.4 });
+        addCoverOBB(x1, 30.9, T, H, 6.2, 0, MAT.bldgExt, 'concrete', 'cafe_wall');
+        addCoverOBB(25.0, z1, 18.0, H, T, 0, MAT.bldgExt, 'concrete', 'cafe_wall');
+
+        // Modeled Cafe Interior: Service Bar Counter, Espresso Machine, 4 Dining Tables, Warm Ceiling Lights & Roof!
+        addCoverOBB(28.5, 29.8, 6.2, 1.12, 1.35, 0, MAT.cafeWood, 'wood', 'cafe_bar');
+        const espresso = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.65, 0.7), MAT.darkSteel);
+        espresso.position.set(29.8, 1.44, 29.9); arenaGroup.add(espresso);
+        [[20.5, 22.0], [20.5, 29.5], [26.5, 23.0], [30.5, 22.0]].forEach(([tx, tz]) => {
+          addCoverOBB(tx, tz, 1.35, 0.88, 1.35, 0, MAT.deskMat, 'wood', 'cafe_table');
+        });
+        [21, 29].forEach(lx => {
+          const wL = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.12, 0.35), MAT.warmLamp);
+          wL.position.set(lx, H - 0.42, 26); arenaGroup.add(wL);
+        });
+        addFloorSlab(25.0, 26.0, 18.4, 16.4, H, 0.38, MAT.concrete, true);
+      })();
+
+      // =======================================================================
+      // 3E) BUILDING 3: LOGISTICS WAREHOUSE (North-East: x = +16..+40, z = -38..-18)
+      // Open Loading Bay Doors, Pallet Racks, Destructible Crates, Breakable Side Windows & Interior Catwalk!
+      // =======================================================================
+      (function buildWarehouse() {
+        const x0 = 16, x1 = 40, z0 = -38, z1 = -18; // 24m x 20m (center: 28, -28)
+        const H = 6.4, T = 0.58;
+        const flr = new THREE.Mesh(new THREE.BoxGeometry(23.8, 0.12, 19.8), MAT.bldgTile);
+        flr.position.set(28, 0.06, -28); flr.receiveShadow = true; flr.userData.surfaceMat = 'concrete';
+        arenaGroup.add(flr); coverMeshes.push(flr);
+
+        // South Wall (z = -18): Massive 6.4m Open Loading Bay Door at x = 28!
+        addCoverOBB(20.4, z1, 8.8, H, T, 0, MAT.containerBlue, 'metal', 'wh_wall');
+        addCoverOBB(28.0, z1, 6.4, 2.0, T, 0, MAT.darkSteel, 'metal', 'wh_bay_hdr', { baseY: 4.4 });
+        addCoverOBB(35.6, z1, 8.8, H, T, 0, MAT.containerBlue, 'metal', 'wh_wall');
+
+        // North Wall (z = -38): Matching 6.4m Open Loading Bay Door for Clean Flanking Routes!
+        addCoverOBB(20.4, z0, 8.8, H, T, 0, MAT.containerBlue, 'metal', 'wh_wall');
+        addCoverOBB(28.0, z0, 6.4, 2.0, T, 0, MAT.darkSteel, 'metal', 'wh_bay_hdr', { baseY: 4.4 });
+        addCoverOBB(35.6, z0, 8.8, H, T, 0, MAT.containerBlue, 'metal', 'wh_wall');
+
+        // West Wall (Facing Main Avenue, x = 16): Side Doorway (z = -28) + 2 Breakable Industrial Windows!
+        addCoverOBB(x0, -35.8, T, H, 4.4, 0, MAT.containerBlue, 'metal', 'wh_wall');
+        addCoverOBB(x0, -31.8, T, 1.1, 3.6, 0, MAT.containerBlue, 'metal', 'wh_sill');
+        addCoverOBB(x0, -31.8, T, 3.0, 3.6, 0, MAT.containerBlue, 'metal', 'wh_hdr', { baseY: 3.4 });
+        addBreakableGlass(x0, -31.8, 0.12, 2.30, 3.6, 1.1); // Industrial Glass 1!
+        addCoverOBB(x0, -28.0, T, 3.0, 4.0, 0, MAT.containerBlue, 'metal', 'wh_door_hdr', { baseY: 3.4 });
+        addCoverOBB(x0, -24.2, T, 1.1, 3.6, 0, MAT.containerBlue, 'metal', 'wh_sill');
+        addCoverOBB(x0, -24.2, T, 3.0, 3.6, 0, MAT.containerBlue, 'metal', 'wh_hdr', { baseY: 3.4 });
+        addBreakableGlass(x0, -24.2, 0.12, 2.30, 3.6, 1.1); // Industrial Glass 2!
+        addCoverOBB(x0, -20.2, T, H, 4.4, 0, MAT.containerBlue, 'metal', 'wh_wall');
+
+        // East Wall (Solid x = 40)
+        addCoverOBB(x1, -28.0, T, H, 20.0, 0, MAT.containerBlue, 'metal', 'wh_wall');
+
+        // Modeled Interior: Steel Pallet Racks, Destructible Crate Stacks, Catwalk & Overhead High-Bay Lamps!
+        addCoverOBB(21.5, -24.0, 2.2, 2.6, 4.6, 0, MAT.darkSteel, 'metal', 'wh_rack');
+        addCoverOBB(21.5, -32.0, 2.2, 2.6, 4.6, 0, MAT.darkSteel, 'metal', 'wh_rack');
+        addCoverOBB(33.5, -26.0, 2.0, 1.5, 2.0, 0.12, MAT.crate, 'wood', 'wh_crate', { destructible: true, hp: 35 });
+        addCoverOBB(33.5, -28.6, 1.9, 1.5, 1.9, -0.08, MAT.crate, 'wood', 'wh_crate', { destructible: true, hp: 35 });
+        // Interior Catwalk along East Wall (y = 3.2m) + Smooth Stairs!
+        addFloorSlab(37.6, -29.0, 3.8, 12.0, 3.2, 0.28, MAT.steelDeck, true);
+        addStairRamp(37.6, -20.5, 3.2, 5.2, 0.0, 3.2, '-z');
+        // High-Bay Industrial Lights & Roof
+        [24, 32].forEach(lx => {
+          const hb = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.18, 0.6), MAT.lampTube);
+          hb.position.set(lx, H - 0.45, -28); arenaGroup.add(hb);
+        });
+        addFloorSlab(28.0, -28.0, 24.4, 20.4, H, 0.38, MAT.darkSteel, true);
+      })();
+
+      // =======================================================================
+      // 3F) BUILDING 4: 2-STORY TACTICAL PRECINCT (South-West: x = -46..-24, z = +24..+42)
+      // Enterable 1st & 2nd Floor, Booking Desk, Steel Cell Bars, Interior Stairs & Breakable Windows!
+      // =======================================================================
+      (function buildPrecinct() {
+        const x0 = -46, x1 = -24, z0 = 24, z1 = 42; // 22m x 18m (center: -35, 33)
+        const H1 = 4.2, H2 = 8.2, T = 0.56;
+        const flr = new THREE.Mesh(new THREE.BoxGeometry(21.8, 0.12, 17.8), MAT.bldgTile);
+        flr.position.set(-35, 0.06, 33); flr.receiveShadow = true; flr.userData.surfaceMat = 'concrete';
+        arenaGroup.add(flr); coverMeshes.push(flr);
+
+        // North Wall (Facing Cross Blvd, z = 24): Wide Open Door (x=-35) + 2 Breakable Glass Windows!
+        addCoverOBB(-43.6, z0, 4.8, H1, T, 0, MAT.bldgExt, 'concrete', 'pc_wall');
+        addCoverOBB(-39.2, z0, 4.0, 0.95, T, 0, MAT.bldgExt, 'concrete', 'pc_sill');
+        addCoverOBB(-39.2, z0, 4.0, 0.95, T, 0, MAT.bldgExt, 'concrete', 'pc_hdr', { baseY: 3.25 });
+        addBreakableGlass(-39.2, z0, 4.0, 2.30, 0.12, 0.95);
+        addCoverOBB(-35.0, z0, 4.4, 1.0, T, 0, MAT.bldgExt, 'concrete', 'pc_door_hdr', { baseY: 3.2 });
+        addCoverOBB(-30.8, z0, 4.0, 0.95, T, 0, MAT.bldgExt, 'concrete', 'pc_sill');
+        addCoverOBB(-30.8, z0, 4.0, 0.95, T, 0, MAT.bldgExt, 'concrete', 'pc_hdr', { baseY: 3.25 });
+        addBreakableGlass(-30.8, z0, 4.0, 2.30, 0.12, 0.95);
+        addCoverOBB(-26.4, z0, 4.8, H1, T, 0, MAT.bldgExt, 'concrete', 'pc_wall');
+
+        // East Wall (Facing Main Avenue, x = -24): Side Door (z=33) + Breakable Window!
+        addCoverOBB(x1, 26.8, T, H1, 5.6, 0, MAT.bldgExt, 'concrete', 'pc_wall');
+        addCoverOBB(x1, 33.0, T, 1.0, 4.0, 0, MAT.bldgExt, 'concrete', 'pc_door_hdr', { baseY: 3.2 });
+        addCoverOBB(x1, 38.5, T, 0.95, 5.0, 0, MAT.bldgExt, 'concrete', 'pc_sill');
+        addCoverOBB(x1, 38.5, T, 0.95, 5.0, 0, MAT.bldgExt, 'concrete', 'pc_hdr', { baseY: 3.25 });
+        addBreakableGlass(x1, 38.5, 0.12, 2.30, 5.0, 0.95);
+        // West & South Solid Walls
+        addCoverOBB(x0, 33.0, T, H1, 18.0, 0, MAT.bldgExt, 'concrete', 'pc_wall');
+        addCoverOBB(-35.0, z1, 22.0, H1, T, 0, MAT.bldgExt, 'concrete', 'pc_wall');
+
+        // Modeled Interior: Booking Counter, Steel Holding Cell Bars, Ceiling Lights & Smooth Stairs to 2F!
+        addCoverOBB(-33.5, 36.5, 6.2, 1.10, 1.35, 0, MAT.deskMat, 'wood', 'pc_desk');
+        for (let b = 0; b < 6; b++) {
+          const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, H1, 6), MAT.darkSteel);
+          bar.position.set(-40.5, H1 * 0.5, 34.0 + b * 1.1); arenaGroup.add(bar);
+        }
+        [-31, -39].forEach(lx => {
+          const l = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 0.35), MAT.lampTube);
+          l.position.set(lx, H1 - 0.42, 33); arenaGroup.add(l);
+        });
+        addStairRamp(-43.6, 33.0, 3.2, 10.6, 0.0, H1, '+z');
+        // 2F Slab (with stairwell opening on West side) + 2F Overlook Parapet & Breakable Sniper Windows!
+        addFloorSlab(-32.8, 33.0, 17.6, 17.8, H1, 0.36, MAT.bldgTile, true);
+        addFloorSlab(-43.6, 39.8,  4.8,  4.2, H1, 0.36, MAT.bldgTile, true);
+        addCoverOBB(x1, 33.0, T, 1.05, 18.0, 0, MAT.bldgExt, 'concrete', 'pc2_sill', { baseY: H1 });
+        addCoverOBB(x1, 33.0, T, 0.75, 18.0, 0, MAT.bldgExt, 'concrete', 'pc2_hdr',  { baseY: H2 - 0.75 });
+        addBreakableGlass(x1, 33.0, 0.12, 2.20, 10.0, H1 + 1.05);
+        addCoverOBB(x0, 33.0, T, 4.0, 18.0, 0, MAT.bldgExt, 'concrete', 'pc2_wall', { baseY: H1 });
+        addCoverOBB(-35.0, z1, 22.0, 4.0, T, 0, MAT.bldgExt, 'concrete', 'pc2_wall', { baseY: H1 });
+        addCoverOBB(-35.0, z0, 22.0, 1.15, T, 0, MAT.bldgExt, 'concrete', 'pc2_parapet', { baseY: H1 });
+        addFloorSlab(-35.0, 33.0, 22.4, 18.4, H2, 0.36, MAT.concrete, true);
+      })();
+
+      // =======================================================================
+      // 3G) BUILDING 5: INDUSTRIAL SERVICE HANGAR (South-East: x = +28..+56, z = +54..+76)
+      // Dual 7.2m Bay Doors, Raised Control Room w/ Breakable Glass, Workbenches & Steel Crates!
+      // =======================================================================
+      (function buildHangar() {
+        const x0 = 28, x1 = 56, z0 = 54, z1 = 76; // 28m x 22m (center: 42, 65)
+        const H = 6.8, T = 0.58;
+        const flr = new THREE.Mesh(new THREE.BoxGeometry(27.8, 0.12, 21.8), MAT.bldgTile);
+        flr.position.set(42, 0.06, 65); flr.receiveShadow = true; flr.userData.surfaceMat = 'concrete';
+        arenaGroup.add(flr); coverMeshes.push(flr);
+
+        // North & South Walls with Massive 7.2m Open Hangar Bays!
+        [z0, z1].forEach(zw => {
+          addCoverOBB(33.2, zw, 10.4, H, T, 0, MAT.containerRust, 'metal', 'hg_wall');
+          addCoverOBB(42.0, zw,  7.2, 2.2, T, 0, MAT.darkSteel, 'metal', 'hg_bay_hdr', { baseY: 4.6 });
+          addCoverOBB(50.8, zw, 10.4, H, T, 0, MAT.containerRust, 'metal', 'hg_wall');
+        });
+        // West Wall (Door + 2 Breakable Glass Windows) & East Solid Wall
+        addCoverOBB(x0, 56.8, T, H, 5.6, 0, MAT.containerRust, 'metal', 'hg_wall');
+        addCoverOBB(x0, 61.8, T, 1.1, 4.4, 0, MAT.containerRust, 'metal', 'hg_sill');
+        addCoverOBB(x0, 61.8, T, 3.4, 4.4, 0, MAT.containerRust, 'metal', 'hg_hdr', { baseY: 3.4 });
+        addBreakableGlass(x0, 61.8, 0.12, 2.30, 4.4, 1.1);
+        addCoverOBB(x0, 66.0, T, 3.4, 4.0, 0, MAT.containerRust, 'metal', 'hg_door_hdr', { baseY: 3.4 });
+        addCoverOBB(x0, 71.8, T, H, 8.4, 0, MAT.containerRust, 'metal', 'hg_wall');
+        addCoverOBB(x1, 65.0, T, H, 22.0, 0, MAT.containerRust, 'metal', 'hg_wall');
+
+        // Interior Raised Control Deck + Smooth Stairs + Workbenches + Breakable Observation Window!
+        addCoverOBB(35.0, 62.0, 2.4, 1.25, 5.6, 0, MAT.darkSteel, 'metal', 'hg_bench');
+        addCoverOBB(35.0, 69.0, 2.0, 1.5, 2.0, 0.1, MAT.crate, 'wood', 'hg_crate', { destructible: true, hp: 35 });
+        addFloorSlab(52.5, 63.3, 6.2, 12.6, 3.2, 0.28, MAT.steelDeck, true);
+        addStairRamp(52.5, 71.8, 3.4, 5.6, 0.0, 3.2, '-z');
+        addBreakableGlass(49.5, 63.0, 0.12, 2.20, 8.0, 3.2);
+        [36, 48].forEach(lx => {
+          const hb = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.18, 0.6), MAT.warmLamp);
+          hb.position.set(lx, H - 0.45, 65); arenaGroup.add(hb);
+        });
+        addFloorSlab(42.0, 65.0, 28.4, 22.4, H, 0.38, MAT.darkSteel, true);
+      })();
 
       // 4) TWO ELEVATED 2ND-FLOOR SNIPER WATCHTOWERS (y = 4.6m) WITH WALKABLE RAMPS!
       function buildSniperTower(tx, tz, yaw) {
@@ -395,8 +790,8 @@
           coverBoxes.push({ cx: wx, cz: wz, hx: 0.65, hz: 0.65, cos: c, sin: s, yaw, baseY: 0, topY: deckY, label: 'pillar', matType: 'concrete', destructible: false, broken: false });
         });
       }
-      buildSniperTower( 72, 0, -Math.PI / 2); // East Sniper Watchtower
-      buildSniperTower(-72, 0,  Math.PI / 2); // West Sniper Watchtower
+      buildSniperTower( 118, 0, -Math.PI / 2); // East Sniper Watchtower
+      buildSniperTower(-118, 0,  Math.PI / 2); // West Sniper Watchtower
 
       // 5) FOUR VEHICLE STUNT JUMP RAMPS AROUND WIDE HIGH-SPEED OUTER RING (R = 166m — completely clear for 220km/h drifting!)
       for (let i = 0; i < 4; i++) {
@@ -423,39 +818,40 @@
         });
       }
 
-      // 6) COMPACT ACTION-PACKED INNER COMBAT CORE (R = 20..96m) + OPEN HIGH-SPEED OUTER RING (R = 115..210m)!
+      // 6) CLEAN NON-OVERLAPPING STREET COVER (Zero overlaps with streets or the 3 Enterable Buildings!)
       const centerBarriers = [
-        [ 20,  15, 10.5, 2.8, 1.3,  0.32], [-20, -15, 10.5, 2.8, 1.3,  0.32],
-        [ 22, -20,  9.0, 1.35, 1.1, -0.45], [-22,  20,  9.0, 1.35, 1.1, -0.45],
-        [  0,  32, 10.5, 1.35, 1.1,  0.08], [  0, -32, 10.5, 1.35, 1.1, -0.06]
+        [  0,  34, 8.5, 1.32, 1.1,  0.0],
+        [  0, -44, 8.5, 1.32, 1.1,  0.0],
+        [-38,   0, 1.2, 1.32, 8.0,  0.0],
+        [ 44,   0, 1.2, 1.32, 8.0,  0.0]
       ];
       centerBarriers.forEach(([x, z, w, h, d, yaw]) => addCoverOBB(x, z, w, h, d, yaw, MAT.concrete, 'concrete', 'barrier'));
 
-      // 8 Angled Shipping Containers inside the Tactical Core (leaves outer driving highway 100% open!)
+      // 10 Angled Shipping Containers across the Expanded 720m Urban Yard (Zero Overlaps with Buildings/Streets!)
       const containers = [
-        { x:  42, z:  42, yaw:  0.42, mat: MAT.containerRed },
-        { x: -42, z:  42, yaw: -0.38, mat: MAT.containerBlue },
-        { x:  42, z: -42, yaw: -0.44, mat: MAT.containerOlive },
-        { x: -42, z: -42, yaw:  0.36, mat: MAT.containerRust },
-        { x:  22, z:  78, yaw:  1.42, mat: MAT.containerBlue },
-        { x: -24, z:  78, yaw:  1.72, mat: MAT.containerRed },
-        { x:  24, z: -78, yaw: -1.45, mat: MAT.containerOlive },
-        { x: -22, z: -78, yaw: -1.68, mat: MAT.containerRust }
+        { x: -64, z:  64, yaw:  0.38, mat: MAT.containerBlue },
+        { x:  74, z:  34, yaw: -0.44, mat: MAT.containerOlive },
+        { x: -64, z: -56, yaw:  0.36, mat: MAT.containerRust },
+        { x:  66, z: -56, yaw: -0.42, mat: MAT.containerRed },
+        { x:   0, z:  92, yaw:  0.08, mat: MAT.containerOlive },
+        { x:   0, z: -96, yaw: -0.08, mat: MAT.containerBlue },
+        { x: -135, z: -85, yaw: 0.52, mat: MAT.containerRed },
+        { x:  135, z: -85, yaw: -0.52, mat: MAT.containerRust },
+        { x: -135, z:  95, yaw: -0.45, mat: MAT.containerOlive },
+        { x:  135, z:  95, yaw:  0.45, mat: MAT.containerBlue }
       ];
       containers.forEach(c => {
         addCoverOBB(c.x, c.z, 12.2, 3.1, 2.8, c.yaw, c.mat, 'metal', 'container');
         const ox = c.x + Math.cos(c.yaw) * 7.6;
         const oz = c.z - Math.sin(c.yaw) * 7.6;
         addCoverOBB(ox, oz, 1.9, 1.5, 1.9, c.yaw + 0.18, MAT.crate, 'wood', 'crate', { destructible: true, hp: 38 });
-        addCoverOBB(ox + 2.1, oz + 0.6, 1.7, 1.35, 1.7, c.yaw - 0.22, MAT.crate, 'wood', 'crate', { destructible: true, hp: 38 });
       });
 
-      // Angled Sandbag Bunkers & Tire Stacks around Inner Ring (R = 50..92m)
+      // Sandbag Bunkers in Wide Outer District (R = 165m!)
       const tireGeo = new THREE.TorusGeometry(0.55, 0.24, 8, 14); tireGeo.rotateX(Math.PI / 2);
       for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2 + 0.28;
-        const r = (i % 2 === 0) ? 50 : 90;
-        const sx = Math.cos(a) * r, sz = Math.sin(a) * r;
+        const a = (i / 8) * Math.PI * 2 + 0.35;
+        const sx = Math.cos(a) * 165, sz = Math.sin(a) * 165;
         addCoverOBB(sx, sz, 6.2, 1.28, 1.45, -a + Math.PI / 2, MAT.sandbag, 'concrete', 'sandbag');
         const tx = sx + Math.cos(a + 0.08) * 4.4, tz = sz + Math.sin(a + 0.08) * 4.4;
         for (let ty = 0; ty < 3; ty++) {
@@ -465,13 +861,11 @@
         }
       }
 
-      // 4 Glowing Cyan Aerial Launch Jump Pads around the Combat Core (R = 36m — step on to launch 15m into aerial Bullet-Time!)
+      // 4 Glowing Cyan Aerial Launch Jump Pads along the Wide Streets (Clear of buildings!)
       const jpBaseMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.25 });
       const jpGlowMat = new THREE.MeshBasicMaterial({ color: 0x00f5d4, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
       const jpHoloMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
-      for (let i = 0; i < 4; i++) {
-        const a = (i / 4) * Math.PI * 2 + Math.PI * 0.25;
-        const jx = Math.cos(a) * 36, jz = Math.sin(a) * 36;
+      [[0, -56], [0, 52], [-50, 0], [54, 0]].forEach(([jx, jz]) => {
         const padGrp = new THREE.Group();
         padGrp.position.set(jx, 0.04, jz);
         const base = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.45, 0.18, 20), jpBaseMat);
@@ -483,7 +877,7 @@
         padGrp.add(base, ring, holo);
         arenaGroup.add(padGrp);
         jumpPads.push({ x: jx, z: jz, radius: 2.35, launchVy: 19.5, ringMesh: ring, holoMesh: holo });
-      }
+      });
 
       // Destructible Wooden Crate Clusters along the Outer Speed Ring (smash through at 200km/h for pure dopamine!)
       for (let i = 0; i < 8; i++) {
@@ -501,7 +895,7 @@
         for (let i = 0; i < count; i++) {
           const idx = i * skylineMats.length + mi;
           const a = (idx / (count * skylineMats.length)) * Math.PI * 2;
-          const dist = 420 + (idx % 4) * 95;
+          const dist = 560 + (idx % 4) * 110;
           const h = 65 + ((idx * 37) % 165);
           dummy.position.set(Math.cos(a) * dist, h * 0.5 - 2, Math.sin(a) * dist);
           dummy.rotation.set(0, -a, 0);
@@ -537,7 +931,7 @@
     }
 
     /* -----------------------------------------------------------------------
-       3. FLOOR HEIGHT QUERY (RAMPS & 2ND-FLOOR TOWERS) + OBB COLLISION
+       3. ZERO-TP BULLETPROOF FLOOR / CEILING / SUB-STEPPED 3D OBB COLLISION
        ----------------------------------------------------------------------- */
     function getFloorHeightAt(x, z, currentFootY = 0) {
       let bestY = 0;
@@ -550,84 +944,124 @@
         if (Math.abs(lx) <= s.hx && Math.abs(lz) <= s.hz) {
           let sy = s.yHigh;
           if (s.isRamp) {
-            // t = 0 at +hz (ground entry), t = 1 at -hz (top lip)
-            const t = Math.max(0, Math.min(1, (s.hz - lz) / (s.hz * 2)));
+            let t = 0;
+            if (s.rampDir === '+z') t = (lz + s.hz) / (s.hz * 2);
+            else if (s.rampDir === '+x') t = (lx + s.hx) / (s.hx * 2);
+            else if (s.rampDir === '-x') t = (s.hx - lx) / (s.hx * 2);
+            else t = (s.hz - lz) / (s.hz * 2); // default '-z'
+            t = Math.max(0, Math.min(1, t));
             sy = s.yLow + (s.yHigh - s.yLow) * t;
             if (s.isJumpRamp && t > 0.82) onJumpLip = true;
           }
-          // Only step onto surface if within climbable height delta
-          if (sy <= currentFootY + 1.65 && sy > bestY) bestY = sy;
+          // STRICT smooth step-up limit (<= 0.58m ONLY!) -> ZERO upward snapping/TP onto tall cover or 2nd floors!
+          if (sy <= currentFootY + 0.58 && sy > bestY) bestY = sy;
         }
       }
       return { y: bestY, onJumpLip };
     }
 
-    function resolveCircleCollision(pos, radius, isCar = false, speed = 0, impulseVel = null) {
+    function getCeilingHeightAt(x, z, currentFootY = 0) {
+      let lowestCeil = Infinity;
+      for (let i = 0; i < ceilingSlabs.length; i++) {
+        const c = ceilingSlabs[i];
+        if (x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ) {
+          // Only ceilings strictly above our feet act as head-bump ceilings!
+          if (c.bottomY > currentFootY + 0.45 && c.bottomY < lowestCeil) {
+            lowestCeil = c.bottomY;
+          }
+        }
+      }
+      return lowestCeil;
+    }
+
+    function resolveCircleCollision(pos, radius, isCar = false, speed = 0, impulseVel = null, eyeHeight = 1.72) {
       let hitWall = false;
       let smashedCrate = false;
-      const footY = isCar ? (pos.y || 0) : Math.max(0, (pos.y || 1.72) - 1.5);
-
+      const footY = isCar ? (pos.y || 0) : Math.max(0, (pos.y || eyeHeight) - eyeHeight);
+      const headY = isCar ? (footY + 1.8) : (footY + Math.max(0.92, eyeHeight + 0.08));
       const maxR = isCar ? CAR_MAX_R : PLAYER_MAX_R;
-      const dist = Math.hypot(pos.x, pos.z);
-      if (dist > maxR) {
-        const s = maxR / dist;
-        pos.x *= s; pos.z *= s;
-        hitWall = true;
-      }
 
-      for (let i = 0; i < coverBoxes.length; i++) {
-        const b = coverBoxes[i];
-        if (b.broken) continue;
-        // Skip ground obstacles if player/car is high above them (e.g. on 2nd floor or mid-jump!)
-        if (footY >= b.topY - 0.15) continue;
-
-        const dx = pos.x - b.cx, dz = pos.z - b.cz;
-        const lx = dx * b.cos - dz * b.sin;
-        const lz = dx * b.sin + dz * b.cos;
-        const nearX = Math.max(-b.hx, Math.min(lx, b.hx));
-        const nearZ = Math.max(-b.hz, Math.min(lz, b.hz));
-        const ox = lx - nearX, oz = lz - nearZ;
-        const dSq = ox * ox + oz * oz;
-
-        if (dSq < radius * radius) {
-          // Fast car SMASHES right through wooden destructible crates!!
-          if (isCar && b.destructible && Math.abs(speed) > 10) {
-            shatterCoverBox(b, pos, impulseVel);
-            smashedCrate = true;
-            continue;
-          }
+      // 3-Iteration Multi-Wall Penetration Solver -> Smooth interior corners, ZERO jitter, ZERO TP!
+      for (let iter = 0; iter < 3; iter++) {
+        const dist = Math.hypot(pos.x, pos.z);
+        if (dist > maxR) {
+          const s = maxR / dist;
+          pos.x *= s; pos.z *= s;
           hitWall = true;
-          let pushLX = 0, pushLZ = 0;
-          if (dSq > 1e-6) {
-            const d = Math.sqrt(dSq);
-            const push = radius - d;
-            pushLX = (ox / d) * push; pushLZ = (oz / d) * push;
-          } else {
-            const dl = Math.abs(lx + b.hx), dr = Math.abs(b.hx - lx);
-            const dt = Math.abs(lz + b.hz), db = Math.abs(b.hz - lz);
-            const m = Math.min(dl, dr, dt, db);
-            if (m === dl) pushLX = -(b.hx + radius + lx);
-            else if (m === dr) pushLX = (b.hx + radius - lx);
-            else if (m === dt) pushLZ = -(b.hz + radius + lz);
-            else pushLZ = (b.hz + radius - lz);
-          }
-          // Transform local push back to world XZ (inverse rotation: +yaw)
-          pos.x += pushLX * b.cos + pushLZ * b.sin;
-          pos.z += -pushLX * b.sin + pushLZ * b.cos;
         }
+
+        let movedThisIter = false;
+        for (let i = 0; i < coverBoxes.length; i++) {
+          const b = coverBoxes[i];
+          if (b.broken) continue;
+          // True 3D vertical overlap test: skip if cleanly above OR cleanly below (e.g. walking under a door header or 2F wall!)
+          if (footY >= b.topY - 0.12) continue;
+          if (headY <= b.baseY + 0.08) continue;
+
+          const dx = pos.x - b.cx, dz = pos.z - b.cz;
+          const lx = dx * b.cos - dz * b.sin;
+          const lz = dx * b.sin + dz * b.cos;
+          const nearX = Math.max(-b.hx, Math.min(lx, b.hx));
+          const nearZ = Math.max(-b.hz, Math.min(lz, b.hz));
+          const ox = lx - nearX, oz = lz - nearZ;
+          const dSq = ox * ox + oz * oz;
+
+          if (dSq < radius * radius) {
+            hitWall = true;
+            movedThisIter = true;
+            let pushLX = 0, pushLZ = 0;
+            if (dSq > 1e-6) {
+              const d = Math.sqrt(dSq);
+              const push = radius - d;
+              pushLX = (ox / d) * push; pushLZ = (oz / d) * push;
+            } else {
+              const dl = Math.abs(lx + b.hx), dr = Math.abs(b.hx - lx);
+              const dt = Math.abs(lz + b.hz), db = Math.abs(b.hz - lz);
+              const m = Math.min(dl, dr, dt, db);
+              if (m === dl) pushLX = -(b.hx + radius + lx);
+              else if (m === dr) pushLX = (b.hx + radius - lx);
+              else if (m === dt) pushLZ = -(b.hz + radius + lz);
+              else pushLZ = (b.hz + radius - lz);
+            }
+            // Clamp single-iteration push so corner math can never teleport a player!
+            const pLen = Math.hypot(pushLX, pushLZ);
+            if (pLen > radius * 1.35) {
+              const sc = (radius * 1.35) / pLen;
+              pushLX *= sc; pushLZ *= sc;
+            }
+            pos.x += pushLX * b.cos + pushLZ * b.sin;
+            pos.z += -pushLX * b.sin + pushLZ * b.cos;
+          }
+        }
+        if (!movedThisIter) break;
       }
       return { hitWall, smashedCrate };
     }
 
-    function damageCoverMesh(mesh, dmg, hitPoint) {
+    // Sub-Stepped Swept Horizontal Movement -> Mathematically IMPOSSIBLE to tunnel/TP through walls even during 29 m/s Dash!
+    function moveCircleWithCollision(pos, dx, dz, radius = 0.48, eyeHeight = 1.72) {
+      const dist = Math.hypot(dx, dz);
+      if (dist < 1e-6) return resolveCircleCollision(pos, radius, false, 0, null, eyeHeight);
+      const steps = Math.max(1, Math.ceil(dist / 0.18));
+      const sx = dx / steps, sz = dz / steps;
+      let hitWall = false;
+      for (let s = 0; s < steps; s++) {
+        pos.x += sx;
+        pos.z += sz;
+        if (resolveCircleCollision(pos, radius, false, 0, null, eyeHeight).hitWall) hitWall = true;
+      }
+      return { hitWall };
+    }
+
+    function damageCoverMesh(mesh, dmg, hitPoint, hitDir = null) {
       const box = mesh && mesh.userData ? mesh.userData.coverBox : null;
-      if (!box || !box.destructible || box.broken) return false;
+      if (!box || !box.destructible || box.broken) return { destroyed: false, isGlass: false };
       box.hp -= dmg;
       if (box.hp <= 0) {
-        shatterCoverBox(box, hitPoint, null);
-        return true;
+        shatterCoverBox(box, hitPoint, hitDir ? hitDir.clone().multiplyScalar(8.5) : null);
+        return { destroyed: true, isGlass: !!box.isGlass };
       }
-      return false;
+      return { destroyed: false, isGlass: !!box.isGlass };
     }
 
     function updateArena(dt, tSec, timeMode, carPos, carHeading, opts = {}) {
@@ -687,8 +1121,8 @@
     }
 
     function resetBlueZone() {
-      blueZone.radius = 212;
-      blueZone.startRadius = 212;
+      blueZone.radius = 350;
+      blueZone.startRadius = 350;
       blueZone.targetRadius = ZONE_PHASES[0].targetR;
       blueZone.phase = 0;
       blueZone.shrinking = false;
@@ -772,9 +1206,11 @@
       updateBlueZone,
       getBlueZone: () => blueZone,
       getFloorHeightAt,
+      getCeilingHeightAt,
       checkJumpPadAt,
       getJumpPads: () => jumpPads,
       resolveCircleCollision,
+      moveCircleWithCollision,
       damageCoverMesh,
       getCoverBoxes: () => coverBoxes,
       getRaycastMeshes: () => coverMeshes.filter(m => m.visible !== false)

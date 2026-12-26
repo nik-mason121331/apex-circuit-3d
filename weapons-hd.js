@@ -217,6 +217,24 @@
     /* -----------------------------------------------------------------------
        2. 5 SIGNATURE WEAPONS CATALOG (DEFAULT: PISTOL / 4 MAP LOOT DROPS)
        ----------------------------------------------------------------------- */
+    const ATTACHMENT_SLOTS = [
+      { key: 'muzzle',      label: '총구' },
+      { key: 'optic',       label: '조준경' },
+      { key: 'underbarrel', label: '하부' },
+      { key: 'mag',         label: '탄창' }
+    ];
+
+    const ATTACHMENT_CATALOG = [
+      { id: 'suppressor',  slot: 'muzzle',      name: '소음기',      price: 70,  effect: '저소음 · 반동 -22%',    recoilMult: 0.78, suppressed: true },
+      { id: 'compensator', slot: 'muzzle',      name: '보정기',      price: 65,  effect: '반동 -38% · 탄착 안정', recoilMult: 0.62, spreadMult: 0.82 },
+      { id: 'reddot',      slot: 'optic',       name: '레드닷',      price: 55,  effect: '정밀 조준 · 빠른 줌',   adsFovDelta: -8, adsSpeedMult: 1.35 },
+      { id: 'acog4x',      slot: 'optic',       name: '4배율 스코프', price: 110, effect: '4× 고배율 정밀 줌',    adsFovOverride: 24 },
+      { id: 'vgrip',       slot: 'underbarrel', name: '수직 손잡이', price: 60,  effect: '지향사격 -45% · 안정',  spreadMult: 0.55, recoilMult: 0.86 },
+      { id: 'laser',       slot: 'underbarrel', name: '전술 레이저', price: 75,  effect: '3D 그린 레이저 · -60%', spreadMult: 0.40 },
+      { id: 'extmag',      slot: 'mag',         name: '대용량 탄창', price: 85,  effect: '탄창 용량 +50%',        magMult: 1.50 },
+      { id: 'quickmag',    slot: 'mag',         name: '고속 탄창',   price: 70,  effect: '재장전 속도 +35%',      reloadMult: 0.65 }
+    ];
+
     const CATEGORIES = [
       { key: 'all',      label: '전체 (5)' },
       { key: 'pistol',   label: '권총 (기본)' },
@@ -756,6 +774,78 @@
         muzzlePos.set(0, 0.046, -0.88);
       }
 
+      // =====================================================================
+      // 3D ATTACHABLE GUNSMITH PART MOUNTS (Physically Appears on Gun in 3D!)
+      // =====================================================================
+      const attachments3D = {};
+      if (includeHands) {
+        const mz = muzzlePos;
+        const railY = meta.id === 0 ? 0.068 : (meta.id === 3 ? 0.098 : 0.084);
+        const railZ = meta.id === 0 ? -0.02 : -0.06;
+        const underY = meta.id === 0 ? -0.008 : 0.004;
+        const underZ = meta.id === 0 ? -0.11 : -0.34;
+
+        // 1) Tactical Cylindrical Suppressor (Matte Black + Baffle Grooves)
+        const supGrp = new THREE.Group();
+        addCyl(supGrp, 0.019, 0.019, 0.21, 16, MAT.steelDark, mz.x, mz.y, mz.z - 0.09);
+        for (let b = 0; b < 4; b++) addCyl(supGrp, 0.0205, 0.0205, 0.007, 16, MAT.gunmetal, mz.x, mz.y, mz.z - 0.03 - b * 0.042);
+        supGrp.visible = false; root.add(supGrp); attachments3D.suppressor = supGrp;
+
+        // 2) Ported Steel Compensator / Muzzle Brake
+        const compGrp = new THREE.Group();
+        addBox(compGrp, 0.042, 0.032, 0.088, MAT.steelBrsh, mz.x, mz.y, mz.z - 0.04);
+        for (let g = 0; g < 3; g++) addBox(compGrp, 0.048, 0.011, 0.012, MAT.gripRub, mz.x, mz.y, mz.z - 0.018 - g * 0.022);
+        compGrp.visible = false; root.add(compGrp); attachments3D.compensator = compGrp;
+
+        // 3) Reflex Red-Dot Optic
+        const rdGrp = new THREE.Group();
+        addOptic(rdGrp, 'reflex', railY, railZ);
+        rdGrp.visible = false; root.add(rdGrp); attachments3D.reddot = rdGrp;
+
+        // 4) 4x ACOG Optical Scope (Sculpted Tube + Fiber Strip + Coated Blue Lens)
+        const acogGrp = new THREE.Group();
+        addBox(acogGrp, 0.032, 0.018, 0.072, MAT.steelDark, 0, railY + 0.010, railZ);
+        addCyl(acogGrp, 0.017, 0.017, 0.145, 16, MAT.gunmetal, 0, railY + 0.034, railZ);
+        addCyl(acogGrp, 0.024, 0.017, 0.045, 16, MAT.steelDark, 0, railY + 0.034, railZ - 0.075);
+        addCyl(acogGrp, 0.019, 0.019, 0.004, 14, MAT.lensBlue, 0, railY + 0.034, railZ + 0.074);
+        addBox(acogGrp, 0.006, 0.006, 0.068, MAT.redDot, 0, railY + 0.054, railZ - 0.01);
+        acogGrp.visible = false; root.add(acogGrp); attachments3D.acog4x = acogGrp;
+
+        // 5) Tactical Vertical Foregrip
+        const vgGrp = new THREE.Group();
+        addBox(vgGrp, 0.028, 0.012, 0.042, MAT.steelDark, 0, underY, underZ);
+        addCyl(vgGrp, 0.014, 0.015, 0.105, 12, MAT.gripRub, 0, underY - 0.056, underZ, 0, 0, 0);
+        for (let r = 0; r < 4; r++) addCyl(vgGrp, 0.016, 0.016, 0.006, 12, MAT.carbon, 0, underY - 0.025 - r * 0.020, underZ, 0, 0, 0);
+        vgGrp.visible = false; root.add(vgGrp); attachments3D.vgrip = vgGrp;
+
+        // 6) Live 3D Green Tactical Laser Sight Module + Projected Laser Beam!
+        const lasGrp = new THREE.Group();
+        addBox(lasGrp, 0.022, 0.022, 0.068, MAT.tan, 0.032, underY + 0.026, underZ);
+        addCyl(lasGrp, 0.005, 0.005, 0.012, 8, MAT.laserGrn, 0.032, underY + 0.026, underZ - 0.036);
+        const beamGeo = new THREE.CylinderGeometry(0.0018, 0.0018, 36, 6);
+        beamGeo.rotateX(Math.PI / 2);
+        beamGeo.translate(0, 0, -18);
+        const beamMat = new THREE.MeshBasicMaterial({ color: 0x00ff66, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false });
+        const beamMesh = new THREE.Mesh(beamGeo, beamMat);
+        beamMesh.position.set(0.032, underY + 0.026, underZ - 0.04);
+        lasGrp.add(beamMesh);
+        lasGrp.visible = false; root.add(lasGrp); attachments3D.laser = lasGrp;
+
+        // 7) Extended Magazine Extension Block & 8) Quick-Draw Ranger Pull Loop (Attached to magPivot!)
+        const magHost = anim.magPivot || root;
+        const extGrp = new THREE.Group();
+        addBox(extGrp, 0.032, 0.072, 0.052, MAT.steelDark, 0, -0.115, 0.012, 0.16, 0, 0);
+        addBox(extGrp, 0.036, 0.014, 0.058, MAT.brass, 0, -0.152, 0.018, 0.16, 0, 0);
+        extGrp.visible = false; magHost.add(extGrp); attachments3D.extmag = extGrp;
+
+        const qkGrp = new THREE.Group();
+        addBox(qkGrp, 0.036, 0.016, 0.058, MAT.tan, 0, -0.105, 0.012, 0.16, 0, 0);
+        const pullLoop = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0045, 6, 14), MAT.shellRed);
+        pullLoop.rotation.y = Math.PI / 2; pullLoop.position.set(0, -0.132, 0.016);
+        qkGrp.add(pullLoop);
+        qkGrp.visible = false; magHost.add(qkGrp); attachments3D.quickmag = qkGrp;
+      }
+
       if (!includeHands) return { group: root, meta };
 
       // Multi-Layered 3D Starburst Muzzle Flash (Bright White-Gold Core + Crossed Radial Petals!)
@@ -786,7 +876,15 @@
         if (obj.isMesh) { obj.frustumCulled = false; obj.renderOrder = 10; }
       });
 
-      return { group: root, meta, muzzlePos, ejectPos, flashGrp, anim };
+      return { group: root, meta, muzzlePos, ejectPos, flashGrp, anim, attachments3D };
+    }
+
+    function applyAttachmentsToModel(vm, attState) {
+      if (!vm || !vm.attachments3D) return;
+      const activeIds = new Set(Object.values(attState || {}).filter(Boolean));
+      Object.keys(vm.attachments3D).forEach(k => {
+        vm.attachments3D[k].visible = activeIds.has(k);
+      });
     }
 
     const modelCache = new Map();
@@ -859,9 +957,12 @@
 
     return {
       CATEGORIES,
+      ATTACHMENT_SLOTS,
+      ATTACHMENT_CATALOG,
       WEAPON_CATALOG,
       COUNT: WEAPON_CATALOG.length,
       getWeaponModel,
+      applyAttachmentsToModel,
       createPickupMesh,
       renderWeaponPreviews,
       getWeaponPreview: (id) => previewCache[id] || ''

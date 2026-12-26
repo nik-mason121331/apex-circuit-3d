@@ -19,16 +19,6 @@
       showToast
     } = deps;
 
-    const UPGRADE_POOL = [
-      { id: 'multishot',      tag: '공격', color: '#facc15', icon: '✦', title: '산탄 +2발',      desc: '발사체 +2발 동시 발사' },
-      { id: 'chainExplode',   tag: '폭발', color: '#f97316', icon: '✹', title: '연쇄 폭발',      desc: '처치 시 9m 충격파 폭발' },
-      { id: 'vampiric',       tag: '생존', color: '#ef4444', icon: '♥', title: '전투 흡혈',      desc: '처치 시 HP +14 · AP +10' },
-      { id: 'piercing',       tag: '화력', color: '#38bdf8', icon: '➤', title: '관통 강화',      desc: '공격력 +35% · 적 관통' },
-      { id: 'superKnockback', tag: '속사', color: '#a855f7', icon: '⚡', title: '초고속 연사',    desc: '연사 +25% · 강력 넉백' },
-      { id: 'btOverclock',    tag: '시간', color: '#00f5d4', icon: '◷', title: '슬로우 치명타',  desc: '불릿타임 중 피해 +50%' },
-      { id: 'acrobat',        tag: '기동', color: '#4ade80', icon: '▲', title: '공중 기동',      desc: '점프 +1 · 대시 +1 · 착지 폭발' }
-    ];
-
     const director = {
       matchState: 'idle', // 'idle' | 'playing' | 'victory' | 'wasted'
       matchTime: 0,
@@ -43,10 +33,7 @@
       airdropDone: false,
       bossSpawned: false,
       bossKilled: false,
-      draftOpen: false,
-      draftChoices: [],
-      nextDraftKill: 3,
-      draftStep: 0
+      draftOpen: false
     };
 
     const WANTED_LABELS = {
@@ -248,53 +235,8 @@
        ----------------------------------------------------------------------- */
     function showStreakBanner() { /* Popups disabled for clean immersion! */ }
 
-    function openRoguelikeDraft() {
-      if (director.matchState !== 'playing' || director.draftOpen) return;
-      director.draftOpen = true;
-      director.draftStep++;
-      director.nextDraftKill += 3 + director.draftStep;
-      if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
-
-      // Shuffle & pick 3 distinct upgrade cards
-      const shuffled = UPGRADE_POOL.slice().sort(() => Math.random() - 0.5);
-      director.draftChoices = shuffled.slice(0, 3);
-
-      const ov = document.getElementById('roguelike-draft-overlay');
-      const grid = document.getElementById('draft-cards-grid');
-      const sub = document.getElementById('draft-level-sub');
-      if (sub) sub.textContent = `LEVEL ${director.draftStep + 1} · ${director.kills} KILLS — 1개를 선택하세요 [키 1 / 2 / 3]`;
-      if (grid) {
-        grid.innerHTML = '';
-        director.draftChoices.forEach((card, idx) => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'draft-card';
-          btn.style.setProperty('--card-accent', card.color);
-          btn.innerHTML = `
-            <div class="dc-key">[${idx + 1}]</div>
-            <div class="dc-icon">${card.icon}</div>
-            <div class="dc-tag">${card.tag}</div>
-            <div class="dc-title">${card.title}</div>
-            <div class="dc-desc">${card.desc}</div>
-          `;
-          btn.addEventListener('click', () => pickDraftCard(idx));
-          grid.appendChild(btn);
-        });
-      }
-      if (ov) ov.classList.add('open');
-    }
-
-    function pickDraftCard(idx) {
-      if (!director.draftOpen) return;
-      const card = director.draftChoices[idx];
-      if (!card) return;
-      director.draftOpen = false;
-      const ov = document.getElementById('roguelike-draft-overlay');
-      if (ov) ov.classList.remove('open');
-      if (onApplyUpgrade) onApplyUpgrade(card.id, card);
-      if (showToast) showToast(`⚡ 파워업 장착: ${card.title}!`);
-      showStreakBanner(`UPGRADE: ${card.title}`);
-    }
+    function openRoguelikeDraft() { /* All roguelike upgrades completely removed! */ }
+    function pickDraftCard() { /* Removed */ }
 
     function registerKill({ isHead = false, isRoadkill = false, isPursuit = false }) {
       if (director.matchState !== 'playing') return;
@@ -327,11 +269,6 @@
         } else if (newLvl === 5 && !director.bossSpawned) {
           spawnGunshipBoss();
         }
-      }
-
-      // Trigger 3-Card Roguelike Power-Up Draft at kill milestones!
-      if (director.kills >= director.nextDraftKill && !director.bossKilled) {
-        openRoguelikeDraft();
       }
       syncHud();
     }
@@ -410,7 +347,7 @@
       director.kills = 0; director.headshots = 0; director.roadkills = 0;
       director.streak = 0; director.maxStreak = 0; director.streakTimer = 0; director.feverTimer = 0;
       director.airdropDone = false; director.bossSpawned = false; director.bossKilled = false;
-      director.draftOpen = false; director.draftChoices = []; director.nextDraftKill = 3; director.draftStep = 0;
+      director.draftOpen = false;
 
       const ov = document.getElementById('match-result-overlay');
       if (ov) ov.classList.remove('open');
@@ -559,12 +496,9 @@
 
     return {
       director,
-      UPGRADE_POOL,
       startMatch,
       stopMatch,
       endMatch,
-      openRoguelikeDraft,
-      pickDraftCard,
       registerKill,
       damagePursuitCar,
       damageBoss,

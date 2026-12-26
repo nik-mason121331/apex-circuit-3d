@@ -130,17 +130,11 @@
       ejectVelZ: 0,
       fovKick: 0,
 
-      // v12.0 Stackable Roguelike Power-Up Upgrades!
-      upgrades: {
-        multishot: 0,
-        chainExplode: 0,
-        vampiric: 0,
-        piercing: 0,
-        superKnockback: 0,
-        btOverclock: 0,
-        homingCarTurret: 0,
-        acrobat: 0
-      },
+      // Per-Weapon 3D Tactical Attachments (Gunsmith Parts — ZERO arcade upgrades!)
+      ownedAttachments: weaponsHD.WEAPON_CATALOG.map(() => new Set()),
+      equippedAttachments: weaponsHD.WEAPON_CATALOG.map(() => ({ muzzle: null, optic: null, underbarrel: null, mag: null })),
+      shopTab: 'weapons',
+      gunsmithWeaponId: 0,
 
       // 5 Signature Weapons (Default: Pistol ONLY + Finite Reserve Ammo!)
       weaponIdx: 0,
@@ -209,11 +203,23 @@
       if (active) {
         if (!mpRival.rig && window.ApexHumanRig) {
           mpRival.rig = window.ApexHumanRig.createHumanRig({ role: 'rival' });
-          mpRival.rig.bodyMesh.userData.rivalRef = mpRival;
-          mpRival.rig.bodyMesh.userData.isHead = false;
-          mpRival.rig.headMesh.userData.rivalRef = mpRival;
-          mpRival.rig.headMesh.userData.isHead = true;
-          mpRival.hitMeshes = [mpRival.rig.bodyMesh, mpRival.rig.headMesh];
+          // Generous Invisible Full-Body + Head PvP Hitbox Colliders so every leg/torso/arm/head shot registers crisply!
+          const pvpBodyBox = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.42, 0.42, 1.48, 10),
+            new THREE.MeshBasicMaterial({ visible: false })
+          );
+          pvpBodyBox.position.set(0, 0.78, 0);
+          pvpBodyBox.userData.rivalRef = mpRival; pvpBodyBox.userData.isHead = false;
+          const pvpHeadBox = new THREE.Mesh(
+            new THREE.SphereGeometry(0.24, 10, 8),
+            new THREE.MeshBasicMaterial({ visible: false })
+          );
+          pvpHeadBox.position.set(0, 1.66, 0);
+          pvpHeadBox.userData.rivalRef = mpRival; pvpHeadBox.userData.isHead = true;
+          mpRival.rig.root.add(pvpBodyBox, pvpHeadBox);
+          mpRival.rig.bodyMesh.userData.rivalRef = mpRival; mpRival.rig.bodyMesh.userData.isHead = false;
+          mpRival.rig.headMesh.userData.rivalRef = mpRival; mpRival.rig.headMesh.userData.isHead = true;
+          mpRival.hitMeshes = [pvpHeadBox, pvpBodyBox, mpRival.rig.headMesh, mpRival.rig.bodyMesh];
           scene.add(mpRival.rig.root);
         }
         mpRival.active = true;
@@ -354,6 +360,10 @@
       fps.fireCooldown = 0.14;
       fps.recoilKick = 0.085;
       resetVMAnimParts(currentVM);
+      if (weaponsHD.applyAttachmentsToModel) {
+        weaponsHD.applyAttachmentsToModel(currentVM, fps.equippedAttachments[safeId]);
+      }
+      fps.gunsmithWeaponId = safeId;
       syncPlayer3pWeapon(safeId);
       if (!silent && sfx) sfx.playEquipSfx();
 
@@ -391,8 +401,8 @@
       return curve;
     }
 
-    function playWeaponSfx(sfxType, gainScale = 1.0) {
-      if (sfx) { sfx.playGunshot(sfxType, gainScale); return; }
+    function playWeaponSfx(sfxType, gainScale = 1.0, suppressed = false) {
+      if (sfx) { sfx.playGunshot(sfxType, gainScale, suppressed); return; }
       if (!isSoundOn()) return;
       const ctx = getAudioCtx();
       if (!ctx) return;
@@ -797,11 +807,11 @@
       enemyGroup.add(rig.root);
 
       const stats = {
-        assault: { hp: 100, pts: 25, spd: 4.5, range: 46, dmg: 10 },
-        rusher:  { hp: 85,  pts: 30, spd: 7.8, range: 18, dmg: 14 },
-        sniper:  { hp: 90,  pts: 45, spd: 3.4, range: 82, dmg: 26 },
-        heavy:   { hp: 240, pts: 70, spd: 2.9, range: 42, dmg: 13 }
-      }[role] || { hp: 100, pts: 25, spd: 4.5, range: 46, dmg: 10 };
+        assault: { hp: 75,  pts: 35, spd: 3.9, range: 44, dmg: 6 },
+        rusher:  { hp: 65,  pts: 40, spd: 6.2, range: 17, dmg: 8 },
+        sniper:  { hp: 70,  pts: 55, spd: 3.1, range: 76, dmg: 15 },
+        heavy:   { hp: 160, pts: 80, spd: 2.5, range: 38, dmg: 8 }
+      }[role] || { hp: 75, pts: 35, spd: 3.9, range: 44, dmg: 6 };
 
       const bot = {
         rig, role, root: rig.root, bodyMesh: rig.bodyMesh, torsoMat: rig.torsoMat, headMesh: rig.headMesh,
@@ -881,15 +891,13 @@
         addTarget('drone', Math.cos(a) * 78, 8.2 + (i % 2) * 2.5, Math.sin(a) * 78, -a, { speed: 1.2 + (i % 3) * 0.2 });
       }
 
-      // 2) 7 Tactical Human Soldiers across 4 Distinct Archetypes (Assault, Fast Rusher, Laser Sniper, Gold Heavy!)
+      // 2) 5 Balanced Human Soldiers across 4 Archetypes (Fun, Fair Solo Combat!)
       const botRoutes = [
         { x:  32, z: -38, role: 'assault', pts: [[32, -38], [58, -28], [46, -60]] },
         { x: -32, z: -38, role: 'rusher',  pts: [[-32, -38], [-58, -28], [-46, -60]] },
         { x:  54, z:  42, role: 'sniper',  pts: [[54, 42], [28, 62], [70, 56]] },
         { x: -54, z:  42, role: 'assault', pts: [[-54, 42], [-28, 62], [-70, 56]] },
-        { x:   0, z: -88, role: 'heavy',   pts: [[-26, -88], [26, -88]] },
-        { x:  24, z:  78, role: 'rusher',  pts: [[-24, 78], [24, 78]] },
-        { x: -64, z: -12, role: 'sniper',  pts: [[-64, -12], [-44, -22]] }
+        { x:   0, z: -88, role: 'heavy',   pts: [[-26, -88], [26, -88]] }
       ];
       botRoutes.forEach(r => spawnEnemyBot(r.x, r.z, r.pts, r.role));
 
@@ -1119,33 +1127,24 @@
 
     function damageEnemy(bot, dmg, isHead, hitPoint, isRoadkill = false, hitDir = null, knockForce = 6.5) {
       if (!bot.alive) return;
-      const btCrit = (fps.bulletTimeActive && fps.upgrades.btOverclock > 0) ? (1 + 0.5 * fps.upgrades.btOverclock) : 1.0;
-      const finalDmg = (isHead ? dmg * 2.5 : dmg) * btCrit;
+      const finalDmg = isHead ? dmg * 2.5 : dmg;
       bot.hp -= finalDmg;
 
-      // ULTRAKILL Punchy Hit-Flash + Physical Knockback Impulse!
+      // Punchy Hit-Flash + Physical Knockback Impulse!
       bot.hitFlash = 0.11;
       if (bot.torsoMat) { bot.torsoMat.emissive.setHex(isHead ? 0xfacc15 : 0xffffff); bot.torsoMat.emissiveIntensity = 2.6; }
       if (hitDir) {
-        const kbMult = 1 + fps.upgrades.superKnockback * 0.85;
-        bot.knockVel.x += hitDir.x * knockForce * kbMult;
-        bot.knockVel.z += hitDir.z * knockForce * kbMult;
+        bot.knockVel.x += hitDir.x * knockForce;
+        bot.knockVel.z += hitDir.z * knockForce;
       }
 
       if (bot.hp <= 0) {
         bot.alive = false; bot.respawnTimer = 7.5; bot.fallTimer = 0;
         bot.root.visible = false;
         fps.kills++; fps.sessionHits++;
-        fps.hitStopTimer = isRoadkill ? 0.018 : 0.028; // Tactile Hit-Stop Micro-Freeze!
-        fps.btEnergy = Math.min(fps.maxBtEnergy, fps.btEnergy + 14); // Kills recharge Bullet-Time!
+        fps.hitStopTimer = isRoadkill ? 0.018 : 0.024;
+        fps.btEnergy = Math.min(fps.maxBtEnergy, fps.btEnergy + 14);
 
-        // Vampiric Rounds Upgrade: Heal HP + AP on kill!
-        if (fps.upgrades.vampiric > 0) {
-          fps.hp = Math.min(fps.maxHp, fps.hp + 14 * fps.upgrades.vampiric);
-          fps.armor = Math.min(fps.maxArmor, fps.armor + 10 * fps.upgrades.vampiric);
-        }
-
-        // Tightened Realistic Point Economy (Archetype Bounty + Headshot Bonus!)
         const feverMult = (combatDirector && combatDirector.director.feverTimer > 0) ? 1.5 : 1;
         const baseBounty = bot.bounty || 25;
         const pts = Math.round((isHead ? baseBounty + 15 : baseBounty) * feverMult);
@@ -1157,17 +1156,11 @@
         flashHitMarker(true);
         spawnSupplyCrate(bot.pos.x, bot.pos.z, true);
 
-        // Chain Detonation Upgrade: Kills explode in a 9m shockwave!
-        if (fps.upgrades.chainExplode > 0 && !isRoadkill) {
-          const blastR = 8.5 + fps.upgrades.chainExplode * 2.5;
-          spawnVolumetricExplosion(bot.pos.clone().add(new THREE.Vector3(0, 1.0, 0)), blastR, false);
-        }
-
         if (combatDirector) combatDirector.registerKill({ isHead, isRoadkill });
       } else {
         if (isHead) fps.hitStopTimer = Math.max(fps.hitStopTimer, 0.014);
         playHitSfx(isHead ? 'headshot' : 'hit');
-        flashHitMarker(isHead, isHead ? `CRIT -${Math.round(finalDmg)}` : `-${Math.round(finalDmg)}`);
+        flashHitMarker(isHead);
       }
       updateFPSHud();
     }
@@ -1224,17 +1217,75 @@
        ----------------------------------------------------------------------- */
     const raycaster = new THREE.Raycaster();
 
+    function getWeaponMods(wId) {
+      const meta = weaponsHD.WEAPON_CATALOG[wId] || weaponsHD.WEAPON_CATALOG[0];
+      const eq = fps.equippedAttachments[wId] || {};
+      let recoilMult = 1.0, spreadMult = 1.0, reloadMult = 1.0, magMult = 1.0, adsFov = meta.adsFov, adsSpeedMult = 1.0, suppressed = false;
+      const cat = weaponsHD.ATTACHMENT_CATALOG || [];
+      Object.values(eq).forEach(attId => {
+        if (!attId) return;
+        const a = cat.find(x => x.id === attId);
+        if (!a) return;
+        if (a.recoilMult) recoilMult *= a.recoilMult;
+        if (a.spreadMult) spreadMult *= a.spreadMult;
+        if (a.reloadMult) reloadMult *= a.reloadMult;
+        if (a.magMult) magMult *= a.magMult;
+        if (a.adsFovDelta) adsFov = Math.max(14, adsFov + a.adsFovDelta);
+        if (a.adsFovOverride) adsFov = Math.min(adsFov, meta.id === 3 ? 12 : a.adsFovOverride);
+        if (a.adsSpeedMult) adsSpeedMult *= a.adsSpeedMult;
+        if (a.suppressed) suppressed = true;
+      });
+      return {
+        recoilMult, spreadMult, reloadMult, adsFov, adsSpeedMult, suppressed,
+        magSize: Math.max(meta.magSize, Math.round(meta.magSize * magMult)),
+        reloadSec: meta.reloadSec * reloadMult
+      };
+    }
+
+    function buyOrToggleAttachment(wId, attId) {
+      if (!fps.ownedWeapons.has(wId)) return false;
+      const cat = weaponsHD.ATTACHMENT_CATALOG || [];
+      const part = cat.find(x => x.id === attId);
+      if (!part) return false;
+      const ownedSet = fps.ownedAttachments[wId];
+      const eq = fps.equippedAttachments[wId];
+
+      if (!ownedSet.has(attId)) {
+        const curPts = getPoints ? getPoints() : 0;
+        if (curPts < part.price) return false;
+        if (onSpendPoints && !onSpendPoints(part.price)) return false;
+        ownedSet.add(attId);
+        eq[part.slot] = attId;
+        if (sfx) sfx.playPurchase();
+      } else {
+        eq[part.slot] = (eq[part.slot] === attId) ? null : attId;
+        if (sfx) sfx.playEquipSfx();
+      }
+
+      // Apply 3D attachment mesh immediately if this weapon is currently equipped!
+      const mods = getWeaponMods(wId);
+      if (fps.mags[wId] > mods.magSize) fps.mags[wId] = mods.magSize;
+      if (part.id === 'extmag' && eq.mag === 'extmag') fps.mags[wId] = mods.magSize;
+      if (wId === fps.weaponIdx && currentVM && weaponsHD.applyAttachmentsToModel) {
+        weaponsHD.applyAttachmentsToModel(currentVM, eq);
+        fps.ammo = fps.mags[wId];
+      }
+      updateFPSHud();
+      renderArmoryGrid();
+      return true;
+    }
+
     function startReload() {
       if (!currentVM || fps.reloading) return;
       const wId = fps.weaponIdx;
-      if (fps.mags[wId] >= currentVM.meta.magSize) return;
+      const mods = getWeaponMods(wId);
+      if (fps.mags[wId] >= mods.magSize) return;
       if (fps.reserves[wId] <= 0) {
         if (sfx) sfx.playDryFire();
         return;
       }
-      const feverSpeed = (combatDirector && combatDirector.director.feverTimer > 0) ? 0.67 : 1.0;
       fps.reloading = true;
-      fps.reloadTimer = currentVM.meta.reloadSec * feverSpeed;
+      fps.reloadTimer = mods.reloadSec;
       fps.reloadStageFired = 0;
       playReloadStageSfx(1);
       updateFPSHud();
@@ -1254,7 +1305,7 @@
       origin.y += 1.05;
 
       // Smart Lock-On Cone: 34° default, 52° with Homing Car Turret upgrade!
-      const minCos = Math.cos(((fps.upgrades.homingCarTurret > 0 ? 52 : 34) * Math.PI) / 180);
+      const minCos = Math.cos((34 * Math.PI) / 180);
       let bestDir = fwd.clone();
       let bestScore = Infinity;
       const tryLock = (tPos, bonusWeight = 1.0) => {
@@ -1284,36 +1335,16 @@
       scene.add(bGrp);
       activeBullets.push({
         mesh: bGrp, pos: origin, vel: bestDir.multiplyScalar(720),
-        damage: 40 + fps.upgrades.piercing * 14, sfxType: 'ar', life: 0.75,
+        damage: 40, sfxType: 'ar', life: 0.75,
         isFirstPellet: true, fromCar: true,
-        explosiveCar: fps.upgrades.homingCarTurret > 0,
-        pierceLeft: fps.upgrades.piercing
+        explosiveCar: false, pierceLeft: 0
       });
       playWeaponSfx('ar', 0.68);
     }
 
-    function spawnAirdropWeapons() {
-      createSingleDrop(-8, -14, 3); // Barrett M82 .50 BMG!
-      createSingleDrop( 8, -14, 4); // RPG-7 Warhead!
-    }
+    function spawnAirdropWeapons() {}
 
-    function applyUpgrade(id) {
-      if (!fps.upgrades || fps.upgrades[id] === undefined) return;
-      fps.upgrades[id]++;
-      if (id === 'acrobat') {
-        fps.maxDashCharges = 2 + fps.upgrades.acrobat;
-        fps.dashCharges = fps.maxDashCharges;
-        fps.maxAirJumps = 1 + fps.upgrades.acrobat;
-        fps.airJumpsLeft = fps.maxAirJumps;
-      } else if (id === 'vampiric') {
-        fps.hp = Math.min(fps.maxHp, fps.hp + 25);
-        fps.armor = Math.min(fps.maxArmor, fps.armor + 25);
-      } else if (id === 'btOverclock') {
-        fps.btEnergy = fps.maxBtEnergy;
-      }
-      playKillChimeSfx(true);
-      updateFPSHud();
-    }
+    function applyUpgrade() { /* All roguelike upgrades completely removed! */ }
 
     function toggleBulletTime(forceState) {
       if (!fps.active || fps.armoryOpen) return;
@@ -1379,8 +1410,8 @@
       if (!fps.active || fps.armoryOpen) return false;
       if (fps.medkits <= 0 || fps.hp >= fps.maxHp || fps.healCooldown > 0) return false;
       fps.medkits--;
-      fps.healCooldown = 0.8;
-      fps.hp = Math.min(fps.maxHp, fps.hp + 55);
+      fps.healCooldown = 0.7;
+      fps.hp = Math.min(fps.maxHp, fps.hp + 65);
       if (sfx) sfx.playHeal();
       updateFPSHud();
       return true;
@@ -1419,13 +1450,15 @@
 
     function resetRunState() {
       fps.hp = fps.maxHp; fps.armor = fps.maxArmor;
-      fps.medkits = 2; fps.healCooldown = 0; fps.zoneOutside = false;
+      fps.medkits = 3; fps.healCooldown = 0; fps.zoneOutside = false;
       fps.kills = 0; fps.sessionHits = 0; fps.sessionScore = 0;
       fps.combo = 0; fps.comboTimer = 0; fps.damageFlash = 0;
       fps.bulletTimeActive = false; fps.btEnergy = 100; fps.autoBtTimer = 0; fps.hitStopTimer = 0;
       fps.maxDashCharges = 2; fps.dashCharges = 2; fps.dashTimer = 0; fps.dashInvuln = 0;
       fps.slideTimer = 0; fps.maxAirJumps = 1; fps.airJumpsLeft = 1; fps.fovKick = 0;
-      Object.keys(fps.upgrades).forEach(k => { fps.upgrades[k] = 0; });
+      fps.ownedAttachments = weaponsHD.WEAPON_CATALOG.map(() => new Set());
+      fps.equippedAttachments = weaponsHD.WEAPON_CATALOG.map(() => ({ muzzle: null, optic: null, underbarrel: null, mag: null }));
+      fps.shopTab = 'weapons'; fps.gunsmithWeaponId = 0;
       fps.ownedWeapons = new Set([0]);
       fps.mags = weaponsHD.WEAPON_CATALOG.map(w => w.magSize);
       fps.reserves = weaponsHD.WEAPON_CATALOG.map(w => w.startReserve || w.magSize * 4);
@@ -1513,15 +1546,17 @@
       const wId = fps.weaponIdx;
       if (fps.mags[wId] <= 0) { startReload(); return; }
 
+      const mods = getWeaponMods(wId);
       fps.mags[wId]--;
       fps.ammo = fps.mags[wId];
-      const rofBoost = 1 + fps.upgrades.superKnockback * 0.25;
-      fps.fireCooldown = 60 / (meta.rpm * rofBoost);
-      fps.recoilKick = Math.min(0.22, fps.recoilKick + meta.recoilKick);
-      fps.recoilPitch = Math.min(0.12, fps.recoilPitch + meta.recoilPitch);
-      fps.pitch = Math.min(1.38, fps.pitch + meta.recoilPitch * (fps.ads ? 0.38 : 0.85));
-      fps.camShake = Math.min(0.16, fps.camShake + meta.recoilPitch * 0.65);
-      fps.flashTimer = 0.042;
+      fps.fireCooldown = 60 / meta.rpm;
+      const recKick = meta.recoilKick * mods.recoilMult;
+      const recPitch = meta.recoilPitch * mods.recoilMult;
+      fps.recoilKick = Math.min(0.22, fps.recoilKick + recKick);
+      fps.recoilPitch = Math.min(0.12, fps.recoilPitch + recPitch);
+      fps.pitch = Math.min(1.38, fps.pitch + recPitch * (fps.ads ? 0.38 : 0.85));
+      fps.camShake = Math.min(0.16, fps.camShake + recPitch * 0.65);
+      fps.flashTimer = mods.suppressed ? 0.015 : 0.042;
 
       if (meta.reloadStyle === 'shotgun_pump') fps.pumpCycleTimer = 0.42;
       if (meta.reloadStyle === 'rpg_warhead' && currentVM.anim.warhead) currentVM.anim.warhead.visible = false;
@@ -1529,18 +1564,22 @@
       ejectShellCasing(meta);
 
       const muzzleWorld = currentVM.muzzlePos.clone(); currentVM.group.localToWorld(muzzleWorld);
-      muzzleLight.color.setHex(meta.muzzleColor); muzzleLight.intensity = 4.2;
-      if (currentVM.flashGrp) { currentVM.flashGrp.visible = true; currentVM.flashGrp.rotation.z = Math.random() * Math.PI * 2; }
-      spawnSmokePuff(muzzleWorld, new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.7, (Math.random() - 0.5) * 0.4), 0.08, 0.36, 0.35, 0x9aa3b2, 0.24);
-      playWeaponSfx(meta.sfxType, 1.0);
+      muzzleLight.color.setHex(meta.muzzleColor); muzzleLight.intensity = mods.suppressed ? 0.8 : 4.2;
+      if (currentVM.flashGrp) { currentVM.flashGrp.visible = !mods.suppressed; currentVM.flashGrp.rotation.z = Math.random() * Math.PI * 2; }
+      spawnSmokePuff(muzzleWorld, new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.7, (Math.random() - 0.5) * 0.4), 0.08, 0.36, 0.35, 0x9aa3b2, mods.suppressed ? 0.10 : 0.24);
+      playWeaponSfx(meta.sfxType, 1.0, mods.suppressed);
 
-      // Exact Crosshair Convergence Point (Eliminates Muzzle-to-Eye Parallax so ADS hits the EXACT center dot!)
+      // Exact Crosshair Convergence Point (Includes PvP Rival Hitboxes so 1v1 shots converge directly on opponent!)
       raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
       const aimOrigin = raycaster.ray.origin.clone();
       const aimFwd = raycaster.ray.direction.clone().normalize();
       const aimTargets = [];
-      for (let i = 0; i < enemyHitMeshes.length; i++) {
-        if (enemyHitMeshes[i].userData.enemyRef && enemyHitMeshes[i].userData.enemyRef.alive) aimTargets.push(enemyHitMeshes[i]);
+      if (fps.pvpDuelMode && mpRival.active && mpRival.alive) {
+        for (let i = 0; i < mpRival.hitMeshes.length; i++) aimTargets.push(mpRival.hitMeshes[i]);
+      } else {
+        for (let i = 0; i < enemyHitMeshes.length; i++) {
+          if (enemyHitMeshes[i].userData.enemyRef && enemyHitMeshes[i].userData.enemyRef.alive) aimTargets.push(enemyHitMeshes[i]);
+        }
       }
       if (combatDirector) {
         const pm = combatDirector.getPursuitHitMeshes();
@@ -1558,35 +1597,22 @@
 
       if (meta.fireMode === 'projectile') {
         const baseDir = convergePoint.clone().sub(muzzleWorld).normalize();
-        const rCount = 1 + fps.upgrades.multishot;
-        for (let r = 0; r < rCount; r++) {
-          const rDir = baseDir.clone();
-          if (rCount > 1) {
-            const fan = (r - (rCount - 1) * 0.5) * 0.055;
-            rDir.x += Math.cos(fps.yaw) * fan; rDir.z -= Math.sin(fps.yaw) * fan; rDir.normalize();
-          }
-          const rMesh = createFlyingRocketMesh(); rMesh.position.copy(muzzleWorld); rMesh.lookAt(muzzleWorld.clone().add(rDir));
-          scene.add(rMesh);
-          activeRockets.push({ mesh: rMesh, pos: muzzleWorld.clone(), vel: rDir.multiplyScalar(138), life: 3.5, smokeAcc: 0, radius: meta.explosionRadius || 16 });
-        }
+        const rMesh = createFlyingRocketMesh(); rMesh.position.copy(muzzleWorld); rMesh.lookAt(muzzleWorld.clone().add(baseDir));
+        scene.add(rMesh);
+        activeRockets.push({ mesh: rMesh, pos: muzzleWorld.clone(), vel: baseDir.multiplyScalar(138), life: 3.5, smokeAcc: 0, radius: meta.explosionRadius || 16 });
       } else {
-        const spread = fps.ads ? meta.adsSpread : meta.spread;
-        const basePellets = meta.pellets || 1;
-        const extraMulti = fps.upgrades.multishot * 2;
-        const pellets = basePellets + extraMulti;
+        const spread = (fps.ads ? meta.adsSpread : meta.spread) * mods.spreadMult;
+        const pellets = meta.pellets || 1;
         const speedMap = { barrett: 980, ar: 760, pistol: 540, shotgun: 460 };
         const speed = speedMap[meta.sfxType] || 650;
-        const dmgScale = 1 + fps.upgrades.piercing * 0.35;
         const knockForce = meta.sfxType === 'shotgun' ? 14.5 : (meta.sfxType === 'barrett' ? 16.0 : 6.5);
-        // When ADS, spawn along the exact sightline slightly ahead of eye so zero parallax; hip-fire converges from muzzle to crosshair!
         const spawnOrigin = fps.ads ? aimOrigin.clone().addScaledVector(aimFwd, 0.55) : muzzleWorld.clone();
         const baseDir = convergePoint.clone().sub(spawnOrigin).normalize();
         const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
         const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).normalize();
 
         for (let p = 0; p < pellets; p++) {
-          const fanX = extraMulti > 0 ? ((p - (pellets - 1) * 0.5) * 0.012) : 0;
-          const offX = fanX + (Math.random() - 0.5) * spread;
+          const offX = (Math.random() - 0.5) * spread;
           const offY = (Math.random() - 0.5) * spread;
           const dir = baseDir.clone().addScaledVector(camRight, offX).addScaledVector(camUp, offY).normalize();
           const bGrp = new THREE.Group();
@@ -1596,8 +1622,8 @@
           scene.add(bGrp);
           activeBullets.push({
             mesh: bGrp, pos: spawnOrigin.clone(), vel: dir.multiplyScalar(speed),
-            damage: meta.damage * dmgScale, sfxType: meta.sfxType, life: 0.75,
-            isFirstPellet: p === 0, pierceLeft: fps.upgrades.piercing, knockForce,
+            damage: meta.damage, sfxType: meta.sfxType, life: 0.85,
+            isFirstPellet: p === 0, pierceLeft: 0, knockForce,
             gravity: meta.sfxType === 'barrett' ? 0.0 : 2.0
           });
         }
@@ -1801,16 +1827,74 @@
       const curPts = getPoints ? getPoints() : 0;
       if (ptsBadge) ptsBadge.textContent = `${curPts.toLocaleString()} P`;
       if (!grid) return;
-      if (tabs) tabs.style.display = 'none'; // Clean 1-screen grid — no tiny tabs needed for 5 weapons + 2 gear!
+
+      // Top 2-Tab Bar: [무기 · 장비] vs [총기 파츠 (8종)]
+      if (tabs) {
+        tabs.style.display = 'flex';
+        tabs.className = 'armory-mode-tabs';
+        tabs.innerHTML = `
+          <button type="button" class="armory-mode-tab ${fps.shopTab === 'weapons' ? 'active' : ''}" data-tab="weapons">무기 · 장비</button>
+          <button type="button" class="armory-mode-tab ${fps.shopTab === 'parts' ? 'active' : ''}" data-tab="parts">총기 파츠 (8종)</button>
+        `;
+        tabs.querySelectorAll('button').forEach(b => {
+          b.addEventListener('click', () => { fps.shopTab = b.dataset.tab; renderArmoryGrid(); });
+        });
+      }
       grid.innerHTML = '';
 
-      // 1) All 5 Weapons with REAL 3D WebGL Preview Snapshots + Huge Clear Korean Titles!
+      if (fps.shopTab === 'parts') {
+        if (!fps.ownedWeapons.has(fps.gunsmithWeaponId)) fps.gunsmithWeaponId = fps.weaponIdx;
+        const wId = fps.gunsmithWeaponId;
+        const wMeta = weaponsHD.WEAPON_CATALOG[wId];
+        const ownedSet = fps.ownedAttachments[wId];
+        const eq = fps.equippedAttachments[wId];
+
+        // Owned Weapon Selector Row inside Parts Shop
+        const wBar = document.createElement('div');
+        wBar.className = 'gunsmith-weapon-bar';
+        wBar.style.gridColumn = '1 / -1';
+        Array.from(fps.ownedWeapons).sort((a, b) => a - b).forEach(oid => {
+          const wm = weaponsHD.WEAPON_CATALOG[oid];
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'gunsmith-wbtn' + (oid === wId ? ' active' : '');
+          b.textContent = wm.name;
+          b.addEventListener('click', () => { fps.gunsmithWeaponId = oid; equipWeapon(oid, true); renderArmoryGrid(); });
+          wBar.appendChild(b);
+        });
+        grid.appendChild(wBar);
+
+        const slotLabels = { muzzle: '총구', optic: '조준경', underbarrel: '하부', mag: '탄창' };
+        (weaponsHD.ATTACHMENT_CATALOG || []).forEach(part => {
+          const isOwned = ownedSet.has(part.id);
+          const isEq = eq[part.slot] === part.id;
+          const canBuy = curPts >= part.price;
+          const card = document.createElement('div');
+          card.className = 'armory-card' + (isEq ? ' equipped' : '');
+          card.innerHTML = `
+            <div class="part-slot-tag">${slotLabels[part.slot] || part.slot} · ${wMeta.catLabel}</div>
+            <div class="armory-name">${part.name}</div>
+            <div class="part-effect-txt">${part.effect}</div>
+            <div class="armory-shop-actions">
+              ${isOwned
+                ? `<button type="button" class="armory-act-btn ${isEq ? 'ammo' : 'equip'}">${isEq ? '장착 중 (해제)' : '장착'}</button>`
+                : `<button type="button" class="armory-act-btn buy ${canBuy ? '' : 'dim'}">구매 · ${part.price} P</button>`
+              }
+            </div>`;
+          card.querySelector('button').addEventListener('click', () => buyOrToggleAttachment(wId, part.id));
+          grid.appendChild(card);
+        });
+        return;
+      }
+
+      // TAB 1: 5 Weapons with REAL 3D WebGL Previews + Medkit & Armor!
       weaponsHD.WEAPON_CATALOG.forEach(w => {
         const owned = fps.ownedWeapons.has(w.id);
         const equipped = w.id === fps.weaponIdx;
         const canAffordWeapon = curPts >= (w.price || 0);
         const canAffordAmmo = curPts >= (w.ammoPrice || 20);
-        const isFullAmmo = fps.reserves[w.id] >= w.maxReserve && fps.mags[w.id] >= w.magSize;
+        const mods = getWeaponMods(w.id);
+        const isFullAmmo = fps.reserves[w.id] >= w.maxReserve && fps.mags[w.id] >= mods.magSize;
         const imgUrl = weaponsHD.getWeaponPreview ? weaponsHD.getWeaponPreview(w.id) : '';
 
         const card = document.createElement('div');
@@ -1841,7 +1925,6 @@
         grid.appendChild(card);
       });
 
-      // 2) Survival Medkit ([H] +55 HP) & Armor Plate (+50 AP) Cards!
       const medCard = document.createElement('div');
       medCard.className = 'armory-card gear-card';
       medCard.innerHTML = `
@@ -1904,24 +1987,12 @@
       const btBar = document.getElementById('fps-bt-bar');
       const btLabel = document.getElementById('fps-bt-label');
       const dashEl = document.getElementById('fps-dash-pips');
-      const upgEl = document.getElementById('fps-upgrades-row');
       if (btBar) btBar.style.width = `${Math.max(0, Math.min(100, (fps.btEnergy / fps.maxBtEnergy) * 100))}%`;
       if (btLabel) btLabel.textContent = fps.bulletTimeActive ? '슬로우 [Q]' : '불릿타임 [Q]';
       if (dashEl) {
         let p = '';
         for (let i = 0; i < fps.maxDashCharges; i++) p += (i < fps.dashCharges ? '◆ ' : '◇ ');
         dashEl.textContent = `대시 [V] ${p.trim()}`;
-      }
-      if (upgEl) {
-        const LABELS = {
-          multishot: '산탄', chainExplode: '폭발', vampiric: '흡혈', piercing: '관통',
-          superKnockback: '연사', btOverclock: '치명', acrobat: '기동'
-        };
-        const badges = [];
-        Object.keys(fps.upgrades).forEach(k => {
-          if (fps.upgrades[k] > 0 && LABELS[k]) badges.push(`${LABELS[k]}×${fps.upgrades[k]}`);
-        });
-        upgEl.textContent = badges.join(' · ');
       }
     }
 
@@ -1941,18 +2012,15 @@
             fps.autoBtTimer -= rawDt;
             if (fps.autoBtTimer <= 0) toggleBulletTime(false);
           } else {
-            const drain = Math.max(12, 26 - fps.upgrades.btOverclock * 5);
-            fps.btEnergy = Math.max(0, fps.btEnergy - drain * rawDt);
+            fps.btEnergy = Math.max(0, fps.btEnergy - 24 * rawDt);
             if (fps.btEnergy <= 0) toggleBulletTime(false);
           }
         } else if (fps.btEnergy < fps.maxBtEnergy) {
-          const regen = 11 * (1 + fps.upgrades.btOverclock * 0.85);
-          fps.btEnergy = Math.min(fps.maxBtEnergy, fps.btEnergy + regen * rawDt);
+          fps.btEnergy = Math.min(fps.maxBtEnergy, fps.btEnergy + 12 * rawDt);
         }
         if (fps.dashCharges < fps.maxDashCharges) {
           fps.dashRecharge += rawDt;
-          const cd = Math.max(0.75, 1.45 - fps.upgrades.acrobat * 0.25);
-          if (fps.dashRecharge >= cd) {
+          if (fps.dashRecharge >= 1.45) {
             fps.dashRecharge = 0;
             fps.dashCharges++;
             updateFPSHud();
@@ -2070,39 +2138,39 @@
           if (e.role === 'sniper') {
             if (e.laserBeam) e.laserBeam.visible = true;
             e.aimCharge += dt;
-            if (e.aimCharge >= 1.15) {
+            if (e.aimCharge >= 1.55) {
               e.aimCharge = 0; e.flashMesh.visible = true; e.flashTimer = 0.07; e.recoilAnim = 0.45;
               const mOrigin = new THREE.Vector3(e.pos.x, e.pos.y + 1.42, e.pos.z);
               const aimDir = fps.pos.clone().sub(mOrigin).normalize();
-              aimDir.x += (Math.random() - 0.5) * 0.025; aimDir.y += (Math.random() - 0.5) * 0.02; aimDir.z += (Math.random() - 0.5) * 0.025; aimDir.normalize();
+              aimDir.x += (Math.random() - 0.5) * 0.055; aimDir.y += (Math.random() - 0.5) * 0.04; aimDir.z += (Math.random() - 0.5) * 0.055; aimDir.normalize();
               const bGrp = new THREE.Group();
               bGrp.add(new THREE.Mesh(bulletGeo, enemyBulletMat));
               const tl = new THREE.Mesh(trailGeo, enemyTrailMat); tl.position.z = -0.78; bGrp.add(tl);
               bGrp.position.copy(mOrigin); bGrp.lookAt(mOrigin.clone().add(aimDir)); scene.add(bGrp);
-              enemyBullets.push({ mesh: bGrp, pos: mOrigin, vel: aimDir.multiplyScalar(220), dmg: e.bulletDmg, life: 1.2 });
+              enemyBullets.push({ mesh: bGrp, pos: mOrigin, vel: aimDir.multiplyScalar(205), dmg: e.bulletDmg, life: 1.2 });
               playWeaponSfx('barrett', Math.max(0.20, 0.72 - dToPlayer / 150));
             }
           } else {
             // Assault / Rusher / Heavy strafe & fire!
             const sx = Math.cos(yawToP) * e.strafeDir, sz = -Math.sin(yawToP) * e.strafeDir;
-            const stSpd = e.role === 'heavy' ? 1.6 : (e.role === 'rusher' ? 4.8 : 3.1);
+            const stSpd = e.role === 'heavy' ? 1.4 : (e.role === 'rusher' ? 3.8 : 2.6);
             e.pos.x += sx * stSpd * dt; e.pos.z += sz * stSpd * dt;
             curSpd = stSpd;
             if (arenaSystem && arenaSystem.resolveCircleCollision(e.pos, 0.55, false).hitWall) e.strafeDir *= -1;
 
             e.fireCd -= dt;
             if (e.fireCd <= 0) {
-              e.fireCd = Math.max(0.42, (e.role === 'heavy' ? 0.55 : 0.88) - wantedLvl * 0.08) + Math.random() * 0.35;
+              e.fireCd = Math.max(0.85, (e.role === 'heavy' ? 0.95 : 1.32) - wantedLvl * 0.06) + Math.random() * 0.55;
               e.flashMesh.visible = true; e.flashTimer = 0.06; e.recoilAnim = 0.28;
               const mOrigin = new THREE.Vector3(e.pos.x, e.pos.y + 1.38, e.pos.z);
               const aimDir = fps.pos.clone().sub(mOrigin).normalize();
-              aimDir.x += (Math.random() - 0.5) * 0.07; aimDir.y += (Math.random() - 0.5) * 0.05; aimDir.z += (Math.random() - 0.5) * 0.07; aimDir.normalize();
+              aimDir.x += (Math.random() - 0.5) * 0.11; aimDir.y += (Math.random() - 0.5) * 0.08; aimDir.z += (Math.random() - 0.5) * 0.11; aimDir.normalize();
               const bGrp = new THREE.Group();
               bGrp.add(new THREE.Mesh(bulletGeo, enemyBulletMat));
               const tl = new THREE.Mesh(trailGeo, enemyTrailMat); tl.position.z = -0.78; bGrp.add(tl);
               bGrp.position.copy(mOrigin); bGrp.lookAt(mOrigin.clone().add(aimDir)); scene.add(bGrp);
-              enemyBullets.push({ mesh: bGrp, pos: mOrigin, vel: aimDir.multiplyScalar(128), dmg: e.bulletDmg || 11, life: 1.4 });
-              playWeaponSfx(e.role === 'rusher' ? 'shotgun' : 'ar', Math.max(0.14, 0.56 - dToPlayer / 140));
+              enemyBullets.push({ mesh: bGrp, pos: mOrigin, vel: aimDir.multiplyScalar(112), dmg: e.bulletDmg || 6, life: 1.4 });
+              playWeaponSfx(e.role === 'rusher' ? 'shotgun' : 'ar', Math.max(0.14, 0.52 - dToPlayer / 140));
             }
           }
         } else {
@@ -2271,13 +2339,22 @@
               if (b.isFirstPellet || Math.random() < 0.4) spawnWaterSplash(h.point, b.sfxType === 'barrett' ? 1.85 : (b.sfxType === 'shotgun' ? 0.95 : 1.15));
             } else {
               const surf = (h.object.userData && h.object.userData.surfaceMat) || 'concrete';
-              spawnSurfaceImpact(h.point, surf, worldNormal);
-              if (arenaSystem && arenaSystem.damageCoverMesh(h.object, b.damage, h.point)) playSurfaceImpactSfx('wood');
+              const dmgRes = arenaSystem ? arenaSystem.damageCoverMesh(h.object, b.damage, h.point, dir) : { destroyed: false, isGlass: false };
+              if (dmgRes.isGlass && dmgRes.destroyed) {
+                if (sfx) sfx.playGlassShatter();
+                // Bullet shatters glass and punches cleanly through to hit enemies behind the window!
+                hit = false;
+                b.pos.copy(h.point).addScaledVector(dir, 0.32);
+                b.mesh.position.copy(b.pos);
+              } else {
+                spawnSurfaceImpact(h.point, surf, worldNormal);
+                if (dmgRes.destroyed) playSurfaceImpactSfx('wood');
+              }
             }
           }
         } else {
           b.pos.add(stepVec); b.mesh.position.copy(b.pos); b.mesh.lookAt(b.pos.clone().add(b.vel));
-          if (b.pos.y <= 0.02 || Math.hypot(b.pos.x, b.pos.z) >= 221) hit = true;
+          if (b.pos.y <= 0.02 || Math.hypot(b.pos.x, b.pos.z) >= 362) hit = true;
         }
         if (hit || b.life <= 0) { scene.remove(b.mesh); activeBullets.splice(i, 1); }
       }
@@ -2362,9 +2439,9 @@
         const vig = document.getElementById('fps-damage-vignette');
         if (vig) vig.style.opacity = String(fps.damageFlash * 0.85);
       }
-      if (tSec - fps.lastDamageTime > 6.0 && (fps.hp < fps.maxHp || fps.armor < fps.maxArmor)) {
-        fps.hp = Math.min(fps.maxHp, fps.hp + 8 * dt);
-        fps.armor = Math.min(fps.maxArmor, fps.armor + 6 * dt);
+      if (tSec - fps.lastDamageTime > 3.8 && (fps.hp < fps.maxHp || fps.armor < fps.maxArmor)) {
+        fps.hp = Math.min(fps.maxHp, fps.hp + 12 * dt);
+        fps.armor = Math.min(fps.maxArmor, fps.armor + 9 * dt);
         updateFPSHud();
       }
       if (hitMarkerTimer > 0) { hitMarkerTimer -= dt; if (hitMarkerTimer <= 0) { const hm = document.getElementById('fps-hitmarker'); if (hm) hm.classList.remove('show'); } }
@@ -2391,19 +2468,20 @@
       }
       const mLen = Math.hypot(mx, mz);
 
-      // Dash Burst / Power Slide / Car-Eject Momentum!
+      // Sub-Stepped Zero-TP Swept Movement (Dash / Power Slide / Walk / Run — NEVER tunnels or TPs through walls!)
+      let moveDX = 0, moveDZ = 0;
       if (fps.dashTimer > 0) {
         fps.dashTimer -= rawDt;
-        fps.pos.x += fps.dashDirX * 29.0 * rawDt;
-        fps.pos.z += fps.dashDirZ * 29.0 * rawDt;
+        moveDX += fps.dashDirX * 29.0 * rawDt;
+        moveDZ += fps.dashDirZ * 29.0 * rawDt;
       } else if (fps.slideTimer > 0) {
         fps.slideTimer -= pDt;
         const slideSpd = 10.0 + (fps.slideTimer / 0.55) * 11.5;
-        fps.pos.x += fps.slideDirX * slideSpd * pDt;
-        fps.pos.z += fps.slideDirZ * slideSpd * pDt;
+        moveDX += fps.slideDirX * slideSpd * pDt;
+        moveDZ += fps.slideDirZ * slideSpd * pDt;
       } else if (mLen > 0.001) {
-        fps.pos.x += (mx / mLen) * moveSpeed * pDt;
-        fps.pos.z += (mz / mLen) * moveSpeed * pDt;
+        moveDX += (mx / mLen) * moveSpeed * pDt;
+        moveDZ += (mz / mLen) * moveSpeed * pDt;
         fps.bobTime += pDt * (fps.crouch ? 6.5 : (keys.drift ? 13.5 : 9.5));
         const stepPhase = Math.floor(fps.bobTime / Math.PI);
         if (fps.onGround && stepPhase !== fps.lastStepPhase) {
@@ -2418,17 +2496,23 @@
         }
       }
       if (Math.hypot(fps.ejectVelX, fps.ejectVelZ) > 0.2) {
-        fps.pos.x += fps.ejectVelX * pDt;
-        fps.pos.z += fps.ejectVelZ * pDt;
+        moveDX += fps.ejectVelX * pDt;
+        moveDZ += fps.ejectVelZ * pDt;
         const drag = Math.max(0, 1 - pDt * (fps.onGround ? 7.0 : 1.2));
         fps.ejectVelX *= drag; fps.ejectVelZ *= drag;
       }
 
-      if (arenaSystem) arenaSystem.resolveCircleCollision(fps.pos, 0.58, false);
+      if (arenaSystem && arenaSystem.moveCircleWithCollision) {
+        arenaSystem.moveCircleWithCollision(fps.pos, moveDX, moveDZ, 0.48, fps.eyeHeight);
+      } else {
+        fps.pos.x += moveDX; fps.pos.z += moveDZ;
+        if (arenaSystem) arenaSystem.resolveCircleCollision(fps.pos, 0.48, false);
+      }
 
       const footY = Math.max(0, fps.pos.y - fps.eyeHeight);
       const floorInfo = arenaSystem ? arenaSystem.getFloorHeightAt(fps.pos.x, fps.pos.z, footY) : { y: 0 };
       const groundY = floorInfo.y;
+      const ceilingY = (arenaSystem && arenaSystem.getCeilingHeightAt) ? arenaSystem.getCeilingHeightAt(fps.pos.x, fps.pos.z, footY) : Infinity;
 
       // Glowing Cyan Aerial Launch Jump Pad Trigger!
       if (arenaSystem && arenaSystem.checkJumpPadAt && fps.jumpPadCd <= 0) {
@@ -2440,7 +2524,6 @@
           fps.jumpPadCd = 0.65;
           fps.fovKick = Math.min(14, fps.fovKick + 10);
           playDashSfx(true);
-          if (showToast) showToast('🚀 LAUNCH PAD! 공중에서 [Q] 불릿타임으로 적을 저격하세요!');
         }
       }
 
@@ -2448,6 +2531,11 @@
       const preLandVy = fps.velY;
       fps.velY -= 22.0 * pDt;
       fps.pos.y += fps.velY * pDt;
+      // Ceiling Head-Bump Check -> Prevents jumping through building ceilings or TP-ing upstairs!
+      if (fps.velY > 0 && fps.pos.y + 0.14 > ceilingY) {
+        fps.pos.y = Math.max(groundY + fps.eyeHeight, ceilingY - 0.14);
+        fps.velY = 0;
+      }
       if (fps.pos.y <= groundY + fps.eyeHeight) {
         fps.pos.y = groundY + fps.eyeHeight; fps.velY = 0; fps.onGround = true;
         fps.airJumpsLeft = fps.maxAirJumps;
@@ -2455,10 +2543,6 @@
           const wetLand = groundY < 0.2 && getRoadPuddleWetness(fps.pos.x, fps.pos.z) > 0.14;
           playFootstepSfx(wetLand, true);
           if (wetLand) spawnWaterSplash(new THREE.Vector3(fps.pos.x, 0.04, fps.pos.z), 0.75);
-          // Acrobat Upgrade: Shockwave Ground Slam when landing from high jump!
-          if (fps.upgrades.acrobat > 0 && preLandVy < -11.5) {
-            spawnVolumetricExplosion(new THREE.Vector3(fps.pos.x, groundY + 0.3, fps.pos.z), 8.5 + fps.upgrades.acrobat * 2.0, false);
-          }
         }
       }
 
@@ -2536,16 +2620,17 @@
         if (playerRig) playerRig.root.visible = false;
       }
 
-      // Weapon Cooldown, Finite Reserve Reload & Articulated Left-Hand Animation (Crisp in Bullet-Time!)
+      // Weapon Cooldown, Attachment-Scaled Reload & Articulated Left-Hand Animation
+      const curMods = getWeaponMods(fps.weaponIdx);
       if (fps.fireCooldown > 0) fps.fireCooldown -= pDt;
       let relPose = { tiltX: 0, tiltY: 0, tiltZ: 0, dropY: 0 };
       if (fps.reloading && currentVM) {
         fps.reloadTimer -= pDt;
-        const prog = 1.0 - Math.max(0, fps.reloadTimer / currentVM.meta.reloadSec);
+        const prog = 1.0 - Math.max(0, fps.reloadTimer / curMods.reloadSec);
         relPose = applyReloadChoreography(currentVM, prog);
         if (fps.reloadTimer <= 0) {
           const wId = fps.weaponIdx;
-          const needed = currentVM.meta.magSize - fps.mags[wId];
+          const needed = curMods.magSize - fps.mags[wId];
           const load = Math.min(needed, fps.reserves[wId]);
           fps.mags[wId] += load;
           fps.reserves[wId] -= load;
@@ -2566,9 +2651,8 @@
       }
 
       const targetAds = (fps.ads && !fps.reloading && !fps.armoryOpen) ? 1.0 : 0.0;
-      fps.adsBlend += (targetAds - fps.adsBlend) * Math.min(1, rawDt * 13);
-      const adsFov = currentVM ? currentVM.meta.adsFov : 48;
-      const desiredFov = 68 + (adsFov - 68) * fps.adsBlend + fps.fovKick * (1 - fps.adsBlend * 0.85);
+      fps.adsBlend += (targetAds - fps.adsBlend) * Math.min(1, rawDt * 13 * curMods.adsSpeedMult);
+      const desiredFov = 68 + (curMods.adsFov - 68) * fps.adsBlend + fps.fovKick * (1 - fps.adsBlend * 0.85);
       if (Math.abs(camera.fov - desiredFov) > 0.05) { camera.fov = desiredFov; camera.updateProjectionMatrix(); }
       const isSniperScope = currentVM && currentVM.meta.id === 3 && fps.adsBlend > 0.82;
       const scopeEl = document.getElementById('fps-sniper-scope'); if (scopeEl) scopeEl.classList.toggle('active', !!isSniperScope);
@@ -2647,6 +2731,8 @@
       buyWeapon,
       buyAmmo,
       buyAllAmmo,
+      buyOrToggleAttachment,
+      getWeaponMods,
       useMedkit,
       buyMedkit,
       buyArmor,
