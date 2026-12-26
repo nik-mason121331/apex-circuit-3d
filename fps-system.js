@@ -136,6 +136,18 @@
       shopTab: 'weapons',
       gunsmithWeaponId: 0,
 
+      // v17.0 5 Tactical Utilities + Knife Melee + Recon Scan + Directional Damage + Kill Streak!
+      utilities: { frag: 2, flash: 2, smoke: 2, c4: 1, recon: 2 },
+      reconTimer: 0,
+      flashBlind: 0,
+      knifeTimer: 0,
+      knifeCd: 0,
+      dirDmgTimer: 0,
+      dirDmgAngle: 0,
+      killStreakCount: 0,
+      killStreakTimer: 0,
+      breachCleared: 0,
+
       // 5 Signature Weapons (Default: Pistol ONLY + Finite Reserve Ammo!)
       weaponIdx: 0,
       ownedWeapons: new Set([0]),
@@ -801,32 +813,125 @@
       shockRings.push({ mesh: ring, life: 0.32, maxLife: 0.32, growSpeed: 5.5 });
     }
 
-    function spawnEnemyBot(spawnX, spawnZ, patrolPts, role = 'assault') {
+    function spawnEnemyBot(spawnX, spawnZ, patrolPts, role = 'assault', spawnY = 0, garrisonIdx = -1) {
       const rig = window.ApexHumanRig.createHumanRig({ isPlayer: false, role });
-      rig.root.position.set(spawnX, 0, spawnZ);
+      rig.root.position.set(spawnX, spawnY, spawnZ);
       enemyGroup.add(rig.root);
 
       const stats = {
-        assault: { hp: 75,  pts: 35, spd: 3.9, range: 44, dmg: 6 },
-        rusher:  { hp: 65,  pts: 40, spd: 6.2, range: 17, dmg: 8 },
-        sniper:  { hp: 70,  pts: 55, spd: 3.1, range: 76, dmg: 15 },
-        heavy:   { hp: 160, pts: 80, spd: 2.5, range: 38, dmg: 8 }
-      }[role] || { hp: 75, pts: 35, spd: 3.9, range: 44, dmg: 6 };
+        assault: { hp: 78,  pts: 45, spd: 4.4, range: 48, dmg: 6, label: '돌격병' },
+        rusher:  { hp: 65,  pts: 50, spd: 6.5, range: 19, dmg: 8, label: '돌파병' },
+        sniper:  { hp: 70,  pts: 65, spd: 3.3, range: 82, dmg: 14, label: '저격수' },
+        heavy:   { hp: 155, pts: 90, spd: 2.8, range: 40, dmg: 8, label: '중장갑병' }
+      }[role] || { hp: 78, pts: 45, spd: 4.4, range: 48, dmg: 6, label: '돌격병' };
 
       const bot = {
-        rig, role, root: rig.root, bodyMesh: rig.bodyMesh, torsoMat: rig.torsoMat, headMesh: rig.headMesh,
+        rig, role, roleLabel: stats.label, root: rig.root, bodyMesh: rig.bodyMesh, torsoMat: rig.torsoMat, headMesh: rig.headMesh,
         flashMesh: rig.flashMesh, laserBeam: rig.laserBeam, stridePhase: Math.random() * 6.28, moveSpd: 0, recoilAnim: 0,
         aimCharge: 0, baseSpd: stats.spd, attackRange: stats.range, bulletDmg: stats.dmg, bounty: stats.pts,
-        hp: stats.hp, maxHp: stats.hp, alive: true, respawnTimer: 0, fallTimer: 0,
-        hitFlash: 0, knockVel: new THREE.Vector3(),
-        pos: new THREE.Vector3(spawnX, 0, spawnZ),
-        spawnPos: new THREE.Vector3(spawnX, 0, spawnZ),
-        patrolPts, patrolIdx: 0, fireCd: 1.1 + Math.random() * 1.4, flashTimer: 0, strafeDir: 1
+        hp: stats.hp, maxHp: stats.hp, alive: true, dying: false, respawnTimer: 0, fallTimer: 0,
+        hitFlash: 0, stunTimer: 0, crouchTimer: 0, fragCd: 7 + Math.random() * 8, garrisonIdx,
+        knockVel: new THREE.Vector3(),
+        pos: new THREE.Vector3(spawnX, spawnY, spawnZ),
+        spawnPos: new THREE.Vector3(spawnX, spawnY, spawnZ),
+        patrolPts, patrolIdx: 0, fireCd: 0.9 + Math.random() * 1.1, flashTimer: 0, strafeDir: Math.random() < 0.5 ? 1 : -1
       };
       rig.bodyMesh.userData.enemyRef = bot; rig.bodyMesh.userData.isHead = false;
       rig.headMesh.userData.enemyRef = bot; rig.headMesh.userData.isHead = true;
       enemies.push(bot);
       enemyHitMeshes.push(rig.bodyMesh, rig.headMesh);
+      return bot;
+    }
+
+    // -----------------------------------------------------------------------
+    // v17.0 LIVE ROTATING BUILDING BREACH & CLEAR OBJECTIVES (ALL 5 BUILDINGS!)
+    // -----------------------------------------------------------------------
+    const BREACH_SITES = [
+      {
+        name: '메트로 글래스 카페', x: 25, y: 0.1, z: 26, r: 9.5,
+        defenders: [
+          { x: 20.5, y: 0, z: 24.5, role: 'rusher' },
+          { x: 29.0, y: 0, z: 22.5, role: 'assault' },
+          { x: 26.0, y: 0, z: 28.0, role: 'assault' },
+          { x: 21.5, y: 0, z: 30.5, role: 'heavy' }
+        ]
+      },
+      {
+        name: '지휘 본부 2F', x: -23, y: 4.2, z: -26, r: 8.5,
+        defenders: [
+          { x: -19.5, y: 4.2, z: -29.0, role: 'sniper' },
+          { x: -19.5, y: 4.2, z: -22.5, role: 'assault' },
+          { x: -25.0, y: 0.0, z: -24.5, role: 'rusher' },
+          { x: -26.5, y: 0.0, z: -28.5, role: 'heavy' }
+        ]
+      },
+      {
+        name: '물류 창고', x: 28, y: 0.1, z: -28, r: 10.5,
+        defenders: [
+          { x: 37.5, y: 3.2, z: -29.0, role: 'sniper' },
+          { x: 25.0, y: 0.0, z: -23.5, role: 'rusher' },
+          { x: 30.5, y: 0.0, z: -31.5, role: 'assault' },
+          { x: 27.5, y: 0.0, z: -27.5, role: 'heavy' }
+        ]
+      },
+      {
+        name: '전술 경찰서 2F', x: -33, y: 4.2, z: 33, r: 9.5,
+        defenders: [
+          { x: -27.0, y: 4.2, z: 31.0, role: 'sniper' },
+          { x: -27.0, y: 4.2, z: 36.0, role: 'assault' },
+          { x: -34.0, y: 0.0, z: 30.0, role: 'rusher' },
+          { x: -36.0, y: 0.0, z: 37.0, role: 'heavy' }
+        ]
+      },
+      {
+        name: '산업 격납고', x: 42, y: 0.1, z: 65, r: 11.5,
+        defenders: [
+          { x: 52.0, y: 3.2, z: 63.0, role: 'sniper' },
+          { x: 38.5, y: 0.0, z: 62.5, role: 'rusher' },
+          { x: 44.0, y: 0.0, z: 68.5, role: 'assault' },
+          { x: 40.0, y: 0.0, z: 66.0, role: 'heavy' }
+        ]
+      }
+    ];
+
+    const breachOp = { siteIdx: 0, progress: 0, beaconGrp: null, ringMesh: null };
+    function setupBreachBeacon() {
+      if (breachOp.beaconGrp) scene.remove(breachOp.beaconGrp);
+      const grp = new THREE.Group();
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.45, 36, 12, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })
+      );
+      beam.position.y = 18;
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(2.6, 3.1, 32),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false })
+      );
+      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.09;
+      grp.add(beam, ring);
+      scene.add(grp);
+      breachOp.beaconGrp = grp;
+      breachOp.ringMesh = ring;
+      syncBreachBeaconPos();
+    }
+    function syncBreachBeaconPos() {
+      const s = BREACH_SITES[breachOp.siteIdx % BREACH_SITES.length];
+      if (breachOp.beaconGrp) {
+        breachOp.beaconGrp.position.set(s.x, s.y, s.z);
+        breachOp.beaconGrp.visible = !fps.pvpDuelMode;
+      }
+    }
+    function deployGarrisonForSite(siteIdx) {
+      const site = BREACH_SITES[siteIdx % BREACH_SITES.length];
+      const garrisonBots = enemies.filter(e => e.garrisonIdx >= 0);
+      site.defenders.forEach((d, idx) => {
+        const b = garrisonBots[idx];
+        if (!b) return;
+        b.alive = true; b.dying = false; b.hp = b.maxHp; b.stunTimer = 0; b.aimCharge = 0; b.hitFlash = 0;
+        b.knockVel.set(0, 0, 0);
+        b.pos.set(d.x, d.y, d.z); b.spawnPos.set(d.x, d.y, d.z);
+        b.root.visible = true; b.root.position.copy(b.pos); b.root.rotation.set(0, 0, 0);
+      });
     }
 
     const LOOT_SPOTS = [
@@ -884,22 +989,30 @@
       for (let i = -1; i <= 1; i++) addTarget('steel', i * 6.0, 0, -54, 0);
       addTarget('barrel', -13, 0, -48, 0); addTarget('barrel', 13, 0, -48, 0);
       addTarget('moving', 0, 0, -68, 0, { speed: 1.7 });
-      [[52, 14, 'steel', -Math.PI / 2], [-52, -14, 'steel', Math.PI / 2], [0, 56, 'moving', Math.PI],
-       [82, 82, 'barrel', 0], [-82, 82, 'barrel', 0], [82, -82, 'barrel', 0], [-82, -82, 'barrel', 0]].forEach(([x, z, t, yaw]) => addTarget(t, x, 0, z, yaw));
+      // Strategic Explosive Fuel Barrels near Building Entrances & Streets for Chain Multikills!
+      [[14, 22, 'barrel', 0], [-14, -22, 'barrel', 0], [28, -16, 'barrel', 0], [-22, 33, 'barrel', 0],
+       [42, 52, 'barrel', 0], [52, 14, 'steel', -Math.PI / 2], [-52, -14, 'steel', Math.PI / 2],
+       [0, 56, 'moving', Math.PI], [82, 82, 'barrel', 0], [-82, 82, 'barrel', 0]].forEach(([x, z, t, yaw]) => addTarget(t, x, 0, z, yaw));
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2;
         addTarget('drone', Math.cos(a) * 78, 8.2 + (i % 2) * 2.5, Math.sin(a) * 78, -a, { speed: 1.2 + (i % 3) * 0.2 });
       }
 
-      // 2) 5 Balanced Human Soldiers across 4 Archetypes (Fun, Fair Solo Combat!)
-      const botRoutes = [
-        { x:  32, z: -38, role: 'assault', pts: [[32, -38], [58, -28], [46, -60]] },
-        { x: -32, z: -38, role: 'rusher',  pts: [[-32, -38], [-58, -28], [-46, -60]] },
-        { x:  54, z:  42, role: 'sniper',  pts: [[54, 42], [28, 62], [70, 56]] },
-        { x: -54, z:  42, role: 'assault', pts: [[-54, 42], [-28, 62], [-70, 56]] },
-        { x:   0, z: -88, role: 'heavy',   pts: [[-26, -88], [26, -88]] }
+      // 2) 9 Smart Human Soldiers: 4 Indoor Garrison Defenders (inside the active Breach Building!) + 5 Street Flankers!
+      breachOp.siteIdx = 0;
+      breachOp.progress = 0;
+      BREACH_SITES[0].defenders.forEach((d, idx) => {
+        spawnEnemyBot(d.x, d.z, [[d.x, d.z]], d.role, d.y, idx);
+      });
+      const streetRoutes = [
+        { x:  12, z: -18, role: 'assault', pts: [[12, -18], [32, -12], [18, 6]] },
+        { x: -16, z:  -6, role: 'rusher',  pts: [[-16, -6], [-10, 16], [10, 14]] },
+        { x:  10, z:  34, role: 'assault', pts: [[10, 34], [-10, 36], [14, 18]] },
+        { x: -24, z:  12, role: 'sniper',  pts: [[-24, 12], [-14, 22], [-30, 8]] },
+        { x:   6, z: -42, role: 'heavy',   pts: [[-12, -42], [18, -42]] }
       ];
-      botRoutes.forEach(r => spawnEnemyBot(r.x, r.z, r.pts, r.role));
+      streetRoutes.forEach(r => spawnEnemyBot(r.x, r.z, r.pts, r.role, 0, -1));
+      setupBreachBeacon();
 
       // 3) Weapons & Ammo are 100% purchased via [B] Armory Points Shop (No free map weapon drops!)
       // 4) 6 Tactical Medkit / Armor Crates around Cover (HP & Armor ONLY — Ammo must be bought with Points!)
@@ -927,6 +1040,255 @@
        ----------------------------------------------------------------------- */
     const activeBullets = [], activeRockets = [], smokePuffs = [], fireballs = [];
     const shrapnel = [], shockRings = [], waterDrops = [], shellCasings = [], bulletHoles = [];
+    const activeGrenades = [], plantedC4s = [], smokeClouds = [], reconDomes = [];
+
+    const UTIL_CATALOG = [
+      { id: 'frag',  key: 'G', name: '세열 수류탄', price: 35, max: 5, effect: '유리 파괴 · 180 광역 폭발' },
+      { id: 'flash', key: 'T', name: '섬광탄',      price: 30, max: 5, effect: '적 4.5초 실명 · 건물 진입용' },
+      { id: 'smoke', key: 'X', name: '연막탄',      price: 30, max: 5, effect: '12초 시야 차단 · 적 조준 무력화' },
+      { id: 'c4',    key: 'E', name: 'C4 원격폭탄', price: 55, max: 3, effect: '벽/바닥 부착 · [E] 재입력 폭파' },
+      { id: 'recon', key: 'Z', name: '정찰 펄스',   price: 40, max: 4, effect: '9초 벽 투시 · 적 위치/체력 표시' }
+    ];
+
+    const _projV = new THREE.Vector3();
+    function spawnDamageNumber(worldPos, dmg, isHead = false, isKill = false) {
+      const layer = document.getElementById('fps-dmg-layer');
+      if (!layer || !worldPos) return;
+      _projV.copy(worldPos);
+      _projV.y += 0.22;
+      _projV.project(camera);
+      if (_projV.z > 1) return;
+      const sx = (_projV.x * 0.5 + 0.5) * window.innerWidth + (Math.random() - 0.5) * 18;
+      const sy = (-_projV.y * 0.5 + 0.5) * window.innerHeight + (Math.random() - 0.5) * 12;
+      const el = document.createElement('div');
+      el.className = 'dmg-float' + (isHead ? ' crit' : '') + (isKill ? ' kill' : '');
+      el.textContent = isHead ? `${Math.round(dmg)}!` : `${Math.round(dmg)}`;
+      el.style.left = `${sx.toFixed(1)}px`;
+      el.style.top = `${sy.toFixed(1)}px`;
+      layer.appendChild(el);
+      setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 640);
+    }
+
+    function pushKillFeed(text, kind = '') {
+      const kf = document.getElementById('fps-killfeed');
+      if (!kf) return;
+      const line = document.createElement('div');
+      line.className = 'kf-line' + (kind ? ` ${kind}` : '');
+      line.textContent = text;
+      kf.appendChild(line);
+      while (kf.children.length > 5) kf.removeChild(kf.firstChild);
+      setTimeout(() => { if (line.parentNode) line.parentNode.removeChild(line); }, 3450);
+    }
+
+    function showDirectionalDamage(attackerPos) {
+      if (!attackerPos) return;
+      const dx = attackerPos.x - fps.pos.x;
+      const dz = attackerPos.z - fps.pos.z;
+      const fwdX = -Math.sin(fps.yaw), fwdZ = -Math.cos(fps.yaw);
+      const rgtX =  Math.cos(fps.yaw), rgtZ = -Math.sin(fps.yaw);
+      const localF = dx * fwdX + dz * fwdZ;
+      const localR = dx * rgtX + dz * rgtZ;
+      fps.dirDmgAngle = Math.atan2(localR, localF);
+      fps.dirDmgTimer = 0.85;
+      const arc = document.getElementById('fps-dir-dmg');
+      if (arc) {
+        arc.style.transform = `rotate(${(fps.dirDmgAngle * 180 / Math.PI).toFixed(1)}deg)`;
+        arc.style.opacity = '1';
+      }
+    }
+
+    function isLineBlockedBySmoke(p1, p2) {
+      if (!smokeClouds.length) return false;
+      const abX = p2.x - p1.x, abY = p2.y - p1.y, abZ = p2.z - p1.z;
+      const abLenSq = abX * abX + abY * abY + abZ * abZ || 1;
+      for (let i = 0; i < smokeClouds.length; i++) {
+        const sc = smokeClouds[i];
+        const t = Math.max(0, Math.min(1, ((sc.pos.x - p1.x) * abX + (sc.pos.y - p1.y) * abY + (sc.pos.z - p1.z) * abZ) / abLenSq));
+        const cx = p1.x + abX * t - sc.pos.x;
+        const cy = p1.y + abY * t - sc.pos.y;
+        const cz = p1.z + abZ * t - sc.pos.z;
+        if (cx * cx + cy * cy + cz * cz <= sc.radius * sc.radius) return true;
+      }
+      return false;
+    }
+
+    function shatterNearbyGlass(center, radius) {
+      if (!arenaSystem || !arenaSystem.damageCoverMesh || !getWorldRaycastTargets) return;
+      const envT = getWorldRaycastTargets();
+      let broke = false;
+      for (let i = 0; i < envT.length; i++) {
+        const m = envT[i];
+        const cb = m.userData && m.userData.coverBox;
+        if (cb && cb.isGlass && !cb.broken) {
+          const d = Math.hypot(cb.cx - center.x, (cb.baseY + 1) - center.y, cb.cz - center.z);
+          if (d <= radius) {
+            arenaSystem.damageCoverMesh(m, 999, new THREE.Vector3(cb.cx, cb.baseY + 1, cb.cz), new THREE.Vector3(cb.cx - center.x, 0.3, cb.cz - center.z).normalize());
+            broke = true;
+          }
+        }
+      }
+      if (broke && sfx) sfx.playGlassShatter();
+    }
+
+    function throwUtility(type) {
+      if (!fps.active || fps.armoryOpen) return false;
+      if ((fps.utilities[type] || 0) <= 0) { if (sfx) sfx.playDryFire(); return false; }
+      fps.utilities[type]--;
+      const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+      const origin = camera.position.clone().addScaledVector(dir, 0.75);
+      const vel = dir.multiplyScalar(type === 'smoke' ? 21 : 25);
+      vel.y += 4.2;
+
+      const colorMap = { frag: 0x3f6212, flash: 0xe2e8f0, smoke: 0x38bdf8 };
+      const gGrp = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.06, 0.16, 10),
+        new THREE.MeshStandardMaterial({ color: colorMap[type] || 0x475569, metalness: 0.4, roughness: 0.45 })
+      );
+      const glow = new THREE.Mesh(
+        new THREE.SphereGeometry(0.055, 8, 6),
+        new THREE.MeshBasicMaterial({ color: type === 'frag' ? 0xff4d4d : (type === 'flash' ? 0xfef08a : 0x38bdf8) })
+      );
+      glow.position.y = 0.09;
+      gGrp.add(body, glow);
+      gGrp.position.copy(origin);
+      scene.add(gGrp);
+
+      activeGrenades.push({
+        type, mesh: gGrp, pos: origin, vel,
+        fuse: type === 'flash' ? 1.05 : (type === 'smoke' ? 1.15 : 1.75),
+        bounced: false
+      });
+      if (sfx) sfx.playKnifeSlash();
+      fps.recoilKick = Math.min(0.16, fps.recoilKick + 0.09);
+      updateFPSHud();
+      return true;
+    }
+
+    function triggerC4() {
+      if (!fps.active || fps.armoryOpen) return false;
+      if (plantedC4s.length > 0) {
+        // Detonate ALL planted C4 charges with massive tactical breach shockwave!
+        while (plantedC4s.length) {
+          const c = plantedC4s.pop();
+          scene.remove(c.mesh);
+          shatterNearbyGlass(c.pos, 15);
+          spawnVolumetricExplosion(c.pos, 14, true);
+          enemies.forEach(e => {
+            if (!e.alive) return;
+            const d = e.pos.distanceTo(c.pos);
+            if (d <= 14) damageEnemy(e, Math.round(280 * (1 - d / 17)), false, c.pos, false, e.pos.clone().sub(c.pos).normalize(), 16, 'C4 폭파');
+          });
+        }
+        updateFPSHud();
+        return true;
+      }
+      if ((fps.utilities.c4 || 0) <= 0) { if (sfx) sfx.playDryFire(); return false; }
+      fps.utilities.c4--;
+      raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+      const envT = getWorldRaycastTargets ? getWorldRaycastTargets() : [];
+      const hits = envT.length ? raycaster.intersectObjects(envT, false) : [];
+      let plantPos;
+      if (hits.length && hits[0].distance <= 11.0) {
+        plantPos = hits[0].point.clone().addScaledVector(raycaster.ray.direction, -0.08);
+      } else {
+        const fwd = raycaster.ray.direction.clone();
+        const tx = fps.pos.x + fwd.x * 4.5, tz = fps.pos.z + fwd.z * 4.5;
+        const fy = arenaSystem ? arenaSystem.getFloorHeightAt(tx, tz, fps.pos.y).y : 0;
+        plantPos = new THREE.Vector3(tx, fy + 0.08, tz);
+      }
+      const cGrp = new THREE.Group();
+      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.11, 0.20), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 }));
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2222 }));
+      led.position.set(0, 0.07, 0);
+      cGrp.add(pack, led);
+      cGrp.position.copy(plantPos);
+      scene.add(cGrp);
+      plantedC4s.push({ mesh: cGrp, blinkMesh: led, pos: plantPos });
+      if (sfx) sfx.playC4Beep();
+      pushKillFeed('C4 설치 완료 — [E] 재입력으로 원격 폭파!', 'obj');
+      updateFPSHud();
+      return true;
+    }
+
+    function triggerReconPulse() {
+      if (!fps.active || fps.armoryOpen) return false;
+      if ((fps.utilities.recon || 0) <= 0) { if (sfx) sfx.playDryFire(); return false; }
+      fps.utilities.recon--;
+      fps.reconTimer = 9.0;
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(1.0, 24, 16),
+        new THREE.MeshBasicMaterial({ color: 0x00f5d4, transparent: true, opacity: 0.26, wireframe: true, depthWrite: false })
+      );
+      dome.position.copy(fps.pos);
+      scene.add(dome);
+      reconDomes.push({ mesh: dome, pos: fps.pos.clone(), radius: 1, maxRadius: 95, life: 1.15, maxLife: 1.15 });
+      if (sfx) sfx.playReconPulse();
+      pushKillFeed('정찰 펄스 가동 — 9초간 벽 투시 활성', 'obj');
+      updateFPSHud();
+      return true;
+    }
+
+    function triggerKnifeSlash() {
+      if (!fps.active || fps.armoryOpen || fps.knifeCd > 0) return false;
+      fps.knifeCd = 0.42;
+      fps.knifeTimer = 0.24;
+      fps.fovKick = Math.min(10, fps.fovKick + 4.5);
+      if (sfx) sfx.playKnifeSlash();
+
+      // Shatter any glass window right in front of the player!
+      raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+      const envT = getWorldRaycastTargets ? getWorldRaycastTargets() : [];
+      const gHits = envT.length ? raycaster.intersectObjects(envT, false) : [];
+      if (gHits.length && gHits[0].distance <= 3.1) {
+        const h = gHits[0];
+        if (arenaSystem && arenaSystem.damageCoverMesh) {
+          const r = arenaSystem.damageCoverMesh(h.object, 999, h.point, raycaster.ray.direction);
+          if (r.isGlass && r.destroyed && sfx) sfx.playGlassShatter();
+        }
+      }
+
+      // Close-range lethal melee lunge cone (3.6m)!
+      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+      let hitAny = false;
+      for (let i = 0; i < enemies.length; i++) {
+        const e = enemies[i];
+        if (!e.alive) continue;
+        const eCenter = new THREE.Vector3(e.pos.x, e.pos.y + 1.15, e.pos.z);
+        const toE = eCenter.sub(fps.pos);
+        const dist = toE.length();
+        if (dist <= 3.6 && toE.normalize().dot(fwd) > 0.45) {
+          damageEnemy(e, 125, false, new THREE.Vector3(e.pos.x, e.pos.y + 1.2, e.pos.z), false, fwd, 14.0, '전술 나이프');
+          hitAny = true;
+        }
+      }
+      if (fps.pvpDuelMode && mpRival.active && mpRival.alive) {
+        const rCenter = new THREE.Vector3(mpRival.pos.x, mpRival.pos.y + 1.15, mpRival.pos.z);
+        const toR = rCenter.sub(fps.pos);
+        if (toR.length() <= 3.6 && toR.normalize().dot(fwd) > 0.45) {
+          if (sfx) sfx.playHit('headshot');
+          flashHitMarker(true);
+          if (onHitRival) onHitRival(110, true);
+          hitAny = true;
+        }
+      }
+      if (hitAny) fps.camShake = Math.min(0.18, fps.camShake + 0.08);
+      return true;
+    }
+
+    function buyUtility(utilId) {
+      const u = UTIL_CATALOG.find(x => x.id === utilId);
+      if (!u) return false;
+      if ((fps.utilities[utilId] || 0) >= u.max) return false;
+      const curPts = getPoints ? getPoints() : 0;
+      if (curPts < u.price) return false;
+      if (onSpendPoints && !onSpendPoints(u.price)) return false;
+      fps.utilities[utilId] = (fps.utilities[utilId] || 0) + 1;
+      if (sfx) sfx.playPurchase();
+      updateFPSHud();
+      renderArmoryGrid();
+      return true;
+    }
 
     const bulletGeo = new THREE.CylinderGeometry(0.012, 0.016, 0.22, 6); bulletGeo.rotateX(Math.PI / 2);
     const bulletMat = new THREE.MeshBasicMaterial({ color: 0xffdf85 });
@@ -1098,11 +1460,12 @@
       if (hm) { hm.classList.add('show'); hm.classList.toggle('gold', !!isGold); }
     }
 
-    function damagePlayer(amount, tSec) {
+    function damagePlayer(amount, tSec, attackerPos = null) {
       if (!fps.active || fps.dashInvuln > 0) return;
       fps.lastDamageTime = tSec;
       fps.damageFlash = 1.0;
       fps.camShake = Math.min(0.28, fps.camShake + 0.10);
+      if (attackerPos) showDirectionalDamage(attackerPos);
       playHitSfx('hurt');
       if (fps.armor > 0) {
         const absorb = Math.min(fps.armor, Math.ceil(amount * 0.65));
@@ -1125,40 +1488,57 @@
       updateFPSHud();
     }
 
-    function damageEnemy(bot, dmg, isHead, hitPoint, isRoadkill = false, hitDir = null, knockForce = 6.5) {
+    function damageEnemy(bot, dmg, isHead, hitPoint, isRoadkill = false, hitDir = null, knockForce = 6.5, sourceName = '') {
       if (!bot.alive) return;
-      const finalDmg = isHead ? dmg * 2.5 : dmg;
+      const reconBonus = fps.reconTimer > 0 ? 1.15 : 1.0;
+      const finalDmg = Math.round((isHead ? dmg * 2.5 : dmg) * reconBonus);
       bot.hp -= finalDmg;
 
-      // Punchy Hit-Flash + Physical Knockback Impulse!
-      bot.hitFlash = 0.11;
-      if (bot.torsoMat) { bot.torsoMat.emissive.setHex(isHead ? 0xfacc15 : 0xffffff); bot.torsoMat.emissiveIntensity = 2.6; }
+      // Punchy Hit-Flash + Physical Knockback + Floating 3D-Projected Damage Number!
+      bot.hitFlash = 0.13;
+      if (bot.torsoMat) { bot.torsoMat.emissive.setHex(isHead ? 0xfacc15 : 0xffffff); bot.torsoMat.emissiveIntensity = 2.8; }
       if (hitDir) {
         bot.knockVel.x += hitDir.x * knockForce;
         bot.knockVel.z += hitDir.z * knockForce;
       }
+      const popPt = hitPoint ? hitPoint.clone() : new THREE.Vector3(bot.pos.x, bot.pos.y + (isHead ? 1.65 : 1.15), bot.pos.z);
 
       if (bot.hp <= 0) {
-        bot.alive = false; bot.respawnTimer = 7.5; bot.fallTimer = 0;
-        bot.root.visible = false;
+        bot.alive = false;
+        bot.dying = true;
+        bot.fallTimer = 2.4;      // Realistic 2.4s death collapse on floor before reinforcement!
+        bot.respawnTimer = 3.2;   // Fast 3.2s pacing — never an empty dead map!
+        if (bot.laserBeam) bot.laserBeam.visible = false;
         fps.kills++; fps.sessionHits++;
-        fps.hitStopTimer = isRoadkill ? 0.018 : 0.024;
-        fps.btEnergy = Math.min(fps.maxBtEnergy, fps.btEnergy + 14);
+        fps.hitStopTimer = isRoadkill ? 0.018 : 0.028;
+        fps.btEnergy = Math.min(fps.maxBtEnergy, fps.btEnergy + 18);
+
+        // Escalating Valorant-style multi-kill streak audio!
+        fps.killStreakCount = fps.killStreakTimer > 0 ? fps.killStreakCount + 1 : 1;
+        fps.killStreakTimer = 5.5;
 
         const feverMult = (combatDirector && combatDirector.director.feverTimer > 0) ? 1.5 : 1;
-        const baseBounty = bot.bounty || 25;
-        const pts = Math.round((isHead ? baseBounty + 15 : baseBounty) * feverMult);
+        const baseBounty = bot.bounty || 45;
+        const pts = Math.round((isHead ? baseBounty + 20 : baseBounty) * feverMult);
         fps.sessionScore += pts;
         if (onAwardPoints) onAwardPoints(pts);
 
+        spawnDamageNumber(popPt, finalDmg, isHead, true);
         spawnEnemyShatter(bot.pos, hitDir);
-        if (sfx) sfx.playHit(isHead ? 'headshot' : 'kill'); else playKillChimeSfx(isHead);
+        if (sfx && sfx.playKillStreak) sfx.playKillStreak(fps.killStreakCount, isHead);
+        else if (sfx) sfx.playHit(isHead ? 'headshot' : 'kill');
+        else playKillChimeSfx(isHead);
         flashHitMarker(true);
         spawnSupplyCrate(bot.pos.x, bot.pos.z, true);
 
+        const wName = sourceName || (currentVM ? currentVM.meta.catLabel : '사격');
+        const streakTag = fps.killStreakCount >= 5 ? ' · ACE!' : (fps.killStreakCount >= 2 ? ` · ${fps.killStreakCount}연속` : '');
+        pushKillFeed(`${wName} ${isHead ? '✦ 헤드샷 ' : ''}▸ ${bot.roleLabel || '적'} +${pts}P${streakTag}`, isHead ? 'head' : '');
+
         if (combatDirector) combatDirector.registerKill({ isHead, isRoadkill });
       } else {
-        if (isHead) fps.hitStopTimer = Math.max(fps.hitStopTimer, 0.014);
+        spawnDamageNumber(popPt, finalDmg, isHead, false);
+        if (isHead) fps.hitStopTimer = Math.max(fps.hitStopTimer, 0.016);
         playHitSfx(isHead ? 'headshot' : 'hit');
         flashHitMarker(isHead);
       }
@@ -1467,6 +1847,17 @@
       fps.ownedAttachments = weaponsHD.WEAPON_CATALOG.map(() => new Set());
       fps.equippedAttachments = weaponsHD.WEAPON_CATALOG.map(() => ({ muzzle: null, optic: null, underbarrel: null, mag: null }));
       fps.shopTab = 'weapons'; fps.gunsmithWeaponId = 0;
+      fps.utilities = { frag: 2, flash: 2, smoke: 2, c4: 1, recon: 2 };
+      fps.reconTimer = 0; fps.flashBlind = 0; fps.knifeTimer = 0; fps.knifeCd = 0;
+      fps.dirDmgTimer = 0; fps.killStreakCount = 0; fps.killStreakTimer = 0; fps.breachCleared = 0;
+      while (activeGrenades.length) scene.remove(activeGrenades.pop().mesh);
+      while (plantedC4s.length) scene.remove(plantedC4s.pop().mesh);
+      while (smokeClouds.length) scene.remove(smokeClouds.pop().group);
+      while (reconDomes.length) scene.remove(reconDomes.pop().mesh);
+      const kf = document.getElementById('fps-killfeed'); if (kf) kf.innerHTML = '';
+      const rl = document.getElementById('fps-recon-layer'); if (rl) rl.innerHTML = '';
+      const fl = document.getElementById('fps-flash-overlay'); if (fl) fl.style.opacity = '0';
+      const dd = document.getElementById('fps-dir-dmg'); if (dd) dd.style.opacity = '0';
       fps.ownedWeapons = new Set([0]);
       fps.mags = weaponsHD.WEAPON_CATALOG.map(w => w.magSize);
       fps.reserves = weaponsHD.WEAPON_CATALOG.map(w => w.startReserve || w.magSize * 4);
@@ -1836,19 +2227,40 @@
       if (ptsBadge) ptsBadge.textContent = `${curPts.toLocaleString()} P`;
       if (!grid) return;
 
-      // Top 2-Tab Bar: [무기 · 장비] vs [총기 파츠 (8종)]
+      // Top 3-Tab Bar: [무기 · 장비] | [총기 파츠 (8종)] | [전술 유틸 (5종)]
       if (tabs) {
         tabs.style.display = 'flex';
         tabs.className = 'armory-mode-tabs';
         tabs.innerHTML = `
           <button type="button" class="armory-mode-tab ${fps.shopTab === 'weapons' ? 'active' : ''}" data-tab="weapons">무기 · 장비</button>
           <button type="button" class="armory-mode-tab ${fps.shopTab === 'parts' ? 'active' : ''}" data-tab="parts">총기 파츠 (8종)</button>
+          <button type="button" class="armory-mode-tab ${fps.shopTab === 'utils' ? 'active' : ''}" data-tab="utils">전술 유틸 (5종)</button>
         `;
         tabs.querySelectorAll('button').forEach(b => {
           b.addEventListener('click', () => { fps.shopTab = b.dataset.tab; renderArmoryGrid(); });
         });
       }
       grid.innerHTML = '';
+
+      if (fps.shopTab === 'utils') {
+        UTIL_CATALOG.forEach(u => {
+          const cnt = fps.utilities[u.id] || 0;
+          const isFull = cnt >= u.max;
+          const canBuy = curPts >= u.price && !isFull;
+          const card = document.createElement('div');
+          card.className = 'armory-card' + (cnt > 0 ? ' equipped' : '');
+          card.innerHTML = `
+            <div class="part-slot-tag">단축키 [${u.key}] · 보유 ${cnt} / ${u.max}</div>
+            <div class="armory-name">${u.name}</div>
+            <div class="part-effect-txt">${u.effect}</div>
+            <div class="armory-shop-actions">
+              <button type="button" class="armory-act-btn buy ${canBuy ? '' : 'dim'}">${isFull ? '최대 보유' : `구매 +1 · ${u.price} P`}</button>
+            </div>`;
+          card.querySelector('button').addEventListener('click', () => buyUtility(u.id));
+          grid.appendChild(card);
+        });
+        return;
+      }
 
       if (fps.shopTab === 'parts') {
         if (!fps.ownedWeapons.has(fps.gunsmithWeaponId)) fps.gunsmithWeaponId = fps.weaponIdx;
@@ -2002,6 +2414,24 @@
         for (let i = 0; i < fps.maxDashCharges; i++) p += (i < fps.dashCharges ? '◆ ' : '◇ ');
         dashEl.textContent = `대시 [V] ${p.trim()}`;
       }
+      // Update 5-Utility Bottom Hotbar!
+      const uMap = [
+        ['util-frag', 'frag'], ['util-flash', 'flash'], ['util-smoke', 'smoke'],
+        ['util-c4', 'c4'], ['util-recon', 'recon']
+      ];
+      uMap.forEach(([domId, key]) => {
+        const el = document.getElementById(domId);
+        if (!el) return;
+        const cnt = fps.utilities[key] || 0;
+        const iEl = el.querySelector('i');
+        if (key === 'c4' && plantedC4s.length > 0) {
+          el.classList.remove('empty'); el.classList.add('armed');
+          if (iEl) iEl.textContent = `폭파(${plantedC4s.length})`;
+        } else {
+          el.classList.remove('armed'); el.classList.toggle('empty', cnt <= 0);
+          if (iEl) iEl.textContent = String(cnt);
+        }
+      });
     }
 
     const _segRay = new THREE.Raycaster();
@@ -2091,17 +2521,31 @@
         const e = enemies[i];
         if (!e.alive) {
           if (e.laserBeam) e.laserBeam.visible = false;
+          // Realistic 2.4s Backward Death Collapse Animation on Ground!
+          if (e.dying) {
+            e.fallTimer -= dt;
+            const collapse = Math.min(1, (2.4 - Math.max(0, e.fallTimer)) / 0.38);
+            e.root.rotation.x = -collapse * (Math.PI * 0.48);
+            e.root.position.y = e.pos.y + (1 - collapse) * 0.05 + collapse * 0.18;
+            if (e.fallTimer <= 0) { e.dying = false; e.root.visible = false; }
+          }
           e.respawnTimer -= dt;
-          if (e.respawnTimer <= 0) {
-            const ang = Math.random() * Math.PI * 2;
-            const r = 34 + Math.random() * 22;
-            const rx = Math.max(-175, Math.min(175, activeTargetPos.x + Math.cos(ang) * r));
-            const rz = Math.max(-175, Math.min(175, activeTargetPos.z + Math.sin(ang) * r));
-            e.alive = true; e.hp = e.maxHp; e.aimCharge = 0;
+          if (e.respawnTimer <= 0 && !e.dying) {
+            e.alive = true; e.dying = false; e.hp = e.maxHp; e.aimCharge = 0; e.stunTimer = 0;
             e.hitFlash = 0; e.knockVel.set(0, 0, 0);
             if (e.torsoMat) { e.torsoMat.emissive.setHex(0x000000); e.torsoMat.emissiveIntensity = 0; }
-            e.pos.set(rx, 0, rz);
-            if (arenaSystem) arenaSystem.resolveCircleCollision(e.pos, 0.7, false);
+            if (e.garrisonIdx >= 0) {
+              const site = BREACH_SITES[breachOp.siteIdx % BREACH_SITES.length];
+              const d = site.defenders[e.garrisonIdx % site.defenders.length];
+              e.pos.set(d.x, d.y, d.z); e.spawnPos.set(d.x, d.y, d.z);
+            } else {
+              const ang = Math.random() * Math.PI * 2;
+              const r = 24 + Math.random() * 20;
+              const rx = Math.max(-165, Math.min(165, activeTargetPos.x + Math.cos(ang) * r));
+              const rz = Math.max(-165, Math.min(165, activeTargetPos.z + Math.sin(ang) * r));
+              e.pos.set(rx, 0, rz);
+              if (arenaSystem) arenaSystem.resolveCircleCollision(e.pos, 0.7, false);
+            }
             e.root.visible = true;
             e.root.position.copy(e.pos); e.root.rotation.set(0, 0, 0);
           }
@@ -2116,37 +2560,68 @@
           e.pos.x += e.knockVel.x * dt;
           e.pos.z += e.knockVel.z * dt;
           e.knockVel.multiplyScalar(Math.max(0, 1 - dt * 8.5));
-          if (arenaSystem) arenaSystem.resolveCircleCollision(e.pos, 0.55, false);
+          if (arenaSystem && e.pos.y < 0.5) arenaSystem.resolveCircleCollision(e.pos, 0.55, false);
+        }
+
+        // Flashbang Stun State: enemy covers face, stumbles helplessly & CANNOT shoot!
+        if (e.stunTimer > 0) {
+          e.stunTimer -= dt;
+          if (e.laserBeam) e.laserBeam.visible = false;
+          e.root.rotation.y += dt * 3.8;
+          e.stridePhase += dt * 4.5;
+          if (window.ApexHumanRig && e.rig) {
+            window.ApexHumanRig.animateHumanRig(e.rig, e.stridePhase, { pose: 'crouch', speed: 1.5, crouch: true });
+          }
+          e.root.position.copy(e.pos);
+          continue;
         }
 
         const dToPlayer = e.pos.distanceTo(activeTargetPos);
         let hasLOS = false;
-        if (fps.active && dToPlayer < (e.role === 'sniper' ? 92 : 75)) {
+        if (fps.active && dToPlayer < (e.role === 'sniper' ? 96 : 75)) {
           const eyeOrigin = new THREE.Vector3(e.pos.x, e.pos.y + 1.55, e.pos.z);
-          const toP = fps.pos.clone().sub(eyeOrigin);
-          const distP = toP.length();
-          _segRay.set(eyeOrigin, toP.normalize());
-          _segRay.far = distP - 0.3;
-          const blocked = envTargets.length ? _segRay.intersectObjects(envTargets, false).length > 0 : false;
-          hasLOS = !blocked;
+          if (!isLineBlockedBySmoke(eyeOrigin, fps.pos)) {
+            const toP = fps.pos.clone().sub(eyeOrigin);
+            const distP = toP.length();
+            _segRay.set(eyeOrigin, toP.normalize());
+            _segRay.far = distP - 0.3;
+            const blocked = envTargets.length ? _segRay.intersectObjects(envTargets, false).length > 0 : false;
+            hasLOS = !blocked;
+          }
         }
 
         const runSpd = (e.baseSpd || 4.5) * (wantedLvl >= 3 ? 1.15 : 1.0);
         let curSpd = 0;
         let isAiming = false;
+        let isCrouchPeek = false;
         if (e.recoilAnim > 0) e.recoilAnim = Math.max(0, e.recoilAnim - dt * 5.0);
+        if (e.crouchTimer > 0) e.crouchTimer -= dt;
+        if (e.fragCd > 0) e.fragCd -= dt;
 
-        if (hasLOS && dToPlayer < (e.attackRange || 46)) {
+        if (hasLOS && dToPlayer < (e.attackRange || 48)) {
           const dx = fps.pos.x - e.pos.x, dz = fps.pos.z - e.pos.z;
           const yawToP = Math.atan2(dx, dz);
           e.root.rotation.y = yawToP;
           isAiming = true;
 
+          // Tactical Enemy Frag Grenade Throw when player camps mid-range (gives Dash/Slide thrill!)
+          if ((e.role === 'assault' || e.role === 'heavy') && e.fragCd <= 0 && dToPlayer > 12 && dToPlayer < 36) {
+            e.fragCd = 13 + Math.random() * 8;
+            const gOrig = new THREE.Vector3(e.pos.x, e.pos.y + 1.55, e.pos.z);
+            const toP = fps.pos.clone().sub(gOrig);
+            const tFlight = Math.max(0.7, Math.min(1.4, toP.length() / 20));
+            const gVel = new THREE.Vector3(toP.x / tFlight, (toP.y + 0.5 * 19.5 * tFlight * tFlight) / tFlight, toP.z / tFlight);
+            const eg = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2b2b }));
+            eg.position.copy(gOrig); scene.add(eg);
+            activeGrenades.push({ type: 'enemy_frag', mesh: eg, pos: gOrig, vel: gVel, fuse: 2.1, bounced: false, shooterPos: e.pos.clone() });
+          }
+
           // Snipers hold still & project a dramatic red laser sight before firing!
           if (e.role === 'sniper') {
             if (e.laserBeam) e.laserBeam.visible = true;
+            isCrouchPeek = e.pos.y > 1.5; // 2F Window Snipers crouch-peek cleanly!
             e.aimCharge += dt;
-            if (e.aimCharge >= 1.55) {
+            if (e.aimCharge >= 1.50) {
               e.aimCharge = 0; e.flashMesh.visible = true; e.flashTimer = 0.07; e.recoilAnim = 0.45;
               const mOrigin = new THREE.Vector3(e.pos.x, e.pos.y + 1.42, e.pos.z);
               const aimDir = fps.pos.clone().sub(mOrigin).normalize();
@@ -2155,51 +2630,196 @@
               bGrp.add(new THREE.Mesh(bulletGeo, enemyBulletMat));
               const tl = new THREE.Mesh(trailGeo, enemyTrailMat); tl.position.z = -0.78; bGrp.add(tl);
               bGrp.position.copy(mOrigin); bGrp.lookAt(mOrigin.clone().add(aimDir)); scene.add(bGrp);
-              enemyBullets.push({ mesh: bGrp, pos: mOrigin, vel: aimDir.multiplyScalar(205), dmg: e.bulletDmg, life: 1.2 });
+              enemyBullets.push({ mesh: bGrp, pos: mOrigin, vel: aimDir.multiplyScalar(205), dmg: e.bulletDmg, life: 1.2, shooterPos: e.pos.clone() });
               playWeaponSfx('barrett', Math.max(0.20, 0.72 - dToPlayer / 150));
             }
           } else {
-            // Assault / Rusher / Heavy strafe & fire!
-            const sx = Math.cos(yawToP) * e.strafeDir, sz = -Math.sin(yawToP) * e.strafeDir;
-            const stSpd = e.role === 'heavy' ? 1.4 : (e.role === 'rusher' ? 3.8 : 2.6);
-            e.pos.x += sx * stSpd * dt; e.pos.z += sz * stSpd * dt;
-            curSpd = stSpd;
-            if (arenaSystem && arenaSystem.resolveCircleCollision(e.pos, 0.55, false).hitWall) e.strafeDir *= -1;
+            // Assault / Rusher / Heavy: Indoor defenders hold tactical angles; street bots strafe & crouch-peek!
+            if (e.garrisonIdx < 0 || e.pos.y < 0.5) {
+              const sx = Math.cos(yawToP) * e.strafeDir, sz = -Math.sin(yawToP) * e.strafeDir;
+              const stSpd = e.role === 'heavy' ? 1.4 : (e.role === 'rusher' ? 3.8 : 2.6);
+              e.pos.x += sx * stSpd * dt; e.pos.z += sz * stSpd * dt;
+              curSpd = stSpd;
+              if (arenaSystem && arenaSystem.resolveCircleCollision(e.pos, 0.55, false).hitWall) e.strafeDir *= -1;
+            } else {
+              isCrouchPeek = Math.sin(tSec * 1.8 + i) > 0.25;
+            }
 
             e.fireCd -= dt;
             if (e.fireCd <= 0) {
-              e.fireCd = Math.max(0.85, (e.role === 'heavy' ? 0.95 : 1.32) - wantedLvl * 0.06) + Math.random() * 0.55;
+              e.fireCd = Math.max(0.82, (e.role === 'heavy' ? 0.92 : 1.28) - wantedLvl * 0.06) + Math.random() * 0.50;
               e.flashMesh.visible = true; e.flashTimer = 0.06; e.recoilAnim = 0.28;
-              const mOrigin = new THREE.Vector3(e.pos.x, e.pos.y + 1.38, e.pos.z);
+              const mOrigin = new THREE.Vector3(e.pos.x, e.pos.y + (isCrouchPeek ? 1.08 : 1.38), e.pos.z);
               const aimDir = fps.pos.clone().sub(mOrigin).normalize();
               aimDir.x += (Math.random() - 0.5) * 0.11; aimDir.y += (Math.random() - 0.5) * 0.08; aimDir.z += (Math.random() - 0.5) * 0.11; aimDir.normalize();
               const bGrp = new THREE.Group();
               bGrp.add(new THREE.Mesh(bulletGeo, enemyBulletMat));
               const tl = new THREE.Mesh(trailGeo, enemyTrailMat); tl.position.z = -0.78; bGrp.add(tl);
               bGrp.position.copy(mOrigin); bGrp.lookAt(mOrigin.clone().add(aimDir)); scene.add(bGrp);
-              enemyBullets.push({ mesh: bGrp, pos: mOrigin, vel: aimDir.multiplyScalar(112), dmg: e.bulletDmg || 6, life: 1.4 });
+              enemyBullets.push({ mesh: bGrp, pos: mOrigin, vel: aimDir.multiplyScalar(114), dmg: e.bulletDmg || 6, life: 1.4, shooterPos: e.pos.clone() });
               playWeaponSfx(e.role === 'rusher' ? 'shotgun' : 'ar', Math.max(0.14, 0.52 - dToPlayer / 140));
             }
           }
         } else {
           if (e.laserBeam) e.laserBeam.visible = false;
           e.aimCharge = 0;
-          const dx = activeTargetPos.x - e.pos.x, dz = activeTargetPos.z - e.pos.z;
-          const dist = Math.hypot(dx, dz) || 1;
-          const minDist = e.role === 'rusher' ? 5 : (e.role === 'sniper' ? 32 : 14);
-          if (dist > minDist) {
-            e.pos.x += (dx / dist) * runSpd * dt; e.pos.z += (dz / dist) * runSpd * dt;
-            e.root.rotation.y = Math.atan2(dx, dz);
-            curSpd = runSpd;
-            if (arenaSystem) arenaSystem.resolveCircleCollision(e.pos, 0.55, false);
+          // Garrison defenders hold their building / 2F positions; Street bots actively flank player!
+          if (e.garrisonIdx < 0) {
+            const dx = activeTargetPos.x - e.pos.x, dz = activeTargetPos.z - e.pos.z;
+            const dist = Math.hypot(dx, dz) || 1;
+            const minDist = e.role === 'rusher' ? 5 : (e.role === 'sniper' ? 32 : 14);
+            if (dist > minDist) {
+              e.pos.x += (dx / dist) * runSpd * dt; e.pos.z += (dz / dist) * runSpd * dt;
+              e.root.rotation.y = Math.atan2(dx, dz);
+              curSpd = runSpd;
+              if (arenaSystem) arenaSystem.resolveCircleCollision(e.pos, 0.55, false);
+            }
+          } else {
+            // Garrison guards keep scanning toward player direction!
+            e.root.rotation.y = Math.atan2(activeTargetPos.x - e.pos.x, activeTargetPos.z - e.pos.z);
           }
         }
         e.stridePhase += dt * (curSpd > 0.2 ? curSpd * 1.9 : 1.1);
         if (window.ApexHumanRig && e.rig) {
-          const botPose = curSpd > 6.0 ? 'run' : (curSpd > 0.35 ? 'walk' : (isAiming ? 'aim' : 'idle'));
-          window.ApexHumanRig.animateHumanRig(e.rig, e.stridePhase, { pose: botPose, speed: curSpd, aim: isAiming, recoil: e.recoilAnim });
+          const botPose = isCrouchPeek ? 'crouch' : (curSpd > 5.8 ? 'run' : (curSpd > 0.35 ? 'walk' : (isAiming ? 'aim' : 'idle')));
+          window.ApexHumanRig.animateHumanRig(e.rig, e.stridePhase, { pose: botPose, speed: curSpd, aim: isAiming, crouch: isCrouchPeek, recoil: e.recoilAnim });
         }
         e.root.position.copy(e.pos);
+      }
+
+      // 1B-2) Step Active 3D Tactical Utilities (Frag / Flash / Smoke / Enemy Frag / Planted C4 / Recon Dome!)
+      for (let i = activeGrenades.length - 1; i >= 0; i--) {
+        const g = activeGrenades[i];
+        g.fuse -= dt;
+        g.vel.y -= 19.5 * dt;
+        g.pos.addScaledVector(g.vel, dt);
+        const fY = arenaSystem ? arenaSystem.getFloorHeightAt(g.pos.x, g.pos.z, g.pos.y + 0.3).y : 0;
+        if (g.pos.y <= fY + 0.08) {
+          g.pos.y = fY + 0.08;
+          if (Math.abs(g.vel.y) > 1.8) { if (sfx) sfx.playGrenadeBounce(); g.bounced = true; }
+          g.vel.y *= -0.42; g.vel.x *= 0.64; g.vel.z *= 0.64;
+        }
+        if (arenaSystem && arenaSystem.resolveCircleCollision(g.pos, 0.22, false).hitWall) {
+          g.vel.x *= -0.45; g.vel.z *= -0.45;
+          if (sfx) sfx.playGrenadeBounce();
+        }
+        g.mesh.position.copy(g.pos);
+        g.mesh.rotation.x += dt * 7; g.mesh.rotation.z += dt * 5;
+
+        if (g.fuse <= 0) {
+          scene.remove(g.mesh);
+          activeGrenades.splice(i, 1);
+          if (g.type === 'frag' || g.type === 'enemy_frag') {
+            shatterNearbyGlass(g.pos, 12);
+            spawnVolumetricExplosion(g.pos, 11.5, true);
+            if (g.type === 'frag') {
+              enemies.forEach(en => {
+                if (!en.alive) return;
+                const d = en.pos.distanceTo(g.pos);
+                if (d <= 11.5) damageEnemy(en, Math.round(190 * (1 - d / 14)), false, en.pos, false, en.pos.clone().sub(g.pos).normalize(), 15, '세열 수류탄');
+              });
+              if (fps.pvpDuelMode && mpRival.active && mpRival.alive) {
+                const rd = mpRival.pos.distanceTo(g.pos);
+                if (rd <= 10 && onHitRival) onHitRival(Math.round(140 * (1 - rd / 12)), false);
+              }
+            } else {
+              const pd = fps.pos.distanceTo(g.pos);
+              if (pd <= 9.5) damagePlayer(Math.round(48 * (1 - pd / 11)), tSec, g.pos);
+            }
+          } else if (g.type === 'flash') {
+            const pDist = fps.pos.distanceTo(g.pos);
+            if (sfx) sfx.playFlashbang(pDist < 7.5);
+            shatterNearbyGlass(g.pos, 6);
+            const fRing = new THREE.Mesh(rippleGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }));
+            fRing.position.copy(g.pos); scene.add(fRing);
+            shockRings.push({ mesh: fRing, life: 0.35, maxLife: 0.35, growSpeed: 18 });
+            let blindedCount = 0;
+            enemies.forEach(en => {
+              if (!en.alive) return;
+              if (en.pos.distanceTo(g.pos) <= 17.0) { en.stunTimer = 4.5; blindedCount++; }
+            });
+            if (blindedCount > 0) pushKillFeed(`섬광탄 적중! 적 ${blindedCount}명 4.5초 실명`, 'obj');
+            if (pDist < 6.5) fps.flashBlind = Math.max(fps.flashBlind, 0.72 * (1 - pDist / 6.5));
+          } else if (g.type === 'smoke') {
+            if (sfx) sfx.playSmokeHiss();
+            const sGrp = new THREE.Group();
+            sGrp.position.copy(g.pos);
+            for (let k = 0; k < 7; k++) {
+              const puff = new THREE.Mesh(
+                puffGeo,
+                new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 1.0, transparent: true, opacity: 0.76, depthWrite: false })
+              );
+              const a = (k / 7) * Math.PI * 2;
+              puff.position.set(Math.cos(a) * (k === 0 ? 0 : 2.3), 1.4 + (k % 3) * 0.75, Math.sin(a) * (k === 0 ? 0 : 2.3));
+              puff.scale.setScalar(k === 0 ? 3.8 : 3.0);
+              sGrp.add(puff);
+            }
+            scene.add(sGrp);
+            smokeClouds.push({ group: sGrp, pos: g.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), radius: 6.2, life: 12.0, maxLife: 12.0 });
+          }
+        }
+      }
+      for (let i = plantedC4s.length - 1; i >= 0; i--) {
+        plantedC4s[i].blinkMesh.visible = Math.sin(tSec * 12) > 0;
+      }
+      for (let i = smokeClouds.length - 1; i >= 0; i--) {
+        const sc = smokeClouds[i];
+        sc.life -= dt;
+        const fade = Math.min(1, sc.life / 2.2);
+        const grow = Math.min(1, (sc.maxLife - sc.life) / 0.75);
+        sc.group.scale.setScalar(0.35 + grow * 0.65);
+        sc.group.rotation.y += dt * 0.22;
+        sc.group.children.forEach(ch => { if (ch.material) ch.material.opacity = 0.74 * fade; });
+        if (sc.life <= 0) { scene.remove(sc.group); smokeClouds.splice(i, 1); }
+      }
+      for (let i = reconDomes.length - 1; i >= 0; i--) {
+        const rd = reconDomes[i];
+        rd.life -= rawDt;
+        const p = 1 - Math.max(0, rd.life / rd.maxLife);
+        rd.mesh.scale.setScalar(1 + p * rd.maxRadius);
+        rd.mesh.material.opacity = (1 - p) * 0.34;
+        if (rd.life <= 0) { scene.remove(rd.mesh); rd.mesh.material.dispose(); reconDomes.splice(i, 1); }
+      }
+
+      // 1B-3) Live Building Breach & Clear Operation Progress!
+      const objBarEl = document.getElementById('fps-objective-bar');
+      if (objBarEl) objBarEl.style.display = (fps.active && !fps.pvpDuelMode) ? 'flex' : 'none';
+      if (fps.active && !fps.pvpDuelMode) {
+        const site = BREACH_SITES[breachOp.siteIdx % BREACH_SITES.length];
+        if (breachOp.ringMesh) breachOp.ringMesh.rotation.z = tSec * 1.4;
+        const distObj = Math.hypot(fps.pos.x - site.x, fps.pos.z - site.z);
+        const footNow = Math.max(0, fps.pos.y - fps.eyeHeight);
+        const insideZone = distObj <= site.r && Math.abs(footNow - site.y) < 2.3;
+        const defendersLeft = enemies.filter(en => en.alive && en.garrisonIdx >= 0 && Math.hypot(en.pos.x - site.x, en.pos.z - site.z) <= site.r + 3).length;
+        if (insideZone) {
+          const capRate = defendersLeft === 0 ? 34 : 18;
+          breachOp.progress = Math.min(100, breachOp.progress + capRate * rawDt);
+          if (breachOp.progress >= 100) {
+            breachOp.progress = 0;
+            fps.breachCleared++;
+            if (sfx) sfx.playObjectiveClear();
+            if (onAwardPoints) onAwardPoints(220);
+            fps.hp = Math.min(fps.maxHp, fps.hp + 35);
+            fps.armor = Math.min(fps.maxArmor, fps.armor + 25);
+            fps.utilities.frag = Math.min(5, (fps.utilities.frag || 0) + 1);
+            fps.utilities.flash = Math.min(5, (fps.utilities.flash || 0) + 1);
+            pushKillFeed(`★ ${site.name} 점령 완료! +220P · 수류탄/섬광 보급`, 'obj');
+            breachOp.siteIdx = (breachOp.siteIdx + 1) % BREACH_SITES.length;
+            syncBreachBeaconPos();
+            deployGarrisonForSite(breachOp.siteIdx);
+            updateFPSHud();
+          }
+        } else if (breachOp.progress > 0) {
+          breachOp.progress = Math.max(0, breachOp.progress - 6 * rawDt);
+        }
+        const objTitleEl = document.getElementById('fps-obj-title');
+        const objFillEl = document.getElementById('fps-obj-fill');
+        if (objTitleEl) {
+          objTitleEl.textContent = insideZone
+            ? `점령 중: ${site.name} (${Math.round(breachOp.progress)}%) · 잔여 적 ${defendersLeft}`
+            : `작전 구역: ${site.name} · ${Math.round(distObj)}m (적 ${defendersLeft})`;
+        }
+        if (objFillEl) objFillEl.style.width = `${breachOp.progress.toFixed(1)}%`;
       }
 
       // 1C) Update Enemy Bullets (blocked by cover, damages player if hit!)
@@ -2220,7 +2840,7 @@
           eb.pos.add(step); eb.mesh.position.copy(eb.pos);
           if (!eb.visualOnly && fps.active && eb.pos.distanceTo(fps.pos) < 0.72) {
             dead = true;
-            damagePlayer(eb.dmg || 11, tSec);
+            damagePlayer(eb.dmg || 11, tSec, eb.shooterPos || eb.pos);
           }
         }
         if (dead || eb.life <= 0) { scene.remove(eb.mesh); enemyBullets.splice(i, 1); }
@@ -2696,11 +3316,60 @@
         hipY + (adsOff.y - hipY) * fps.adsBlend - bobY + swY - relPose.dropY,
         hipZ + (adsOff.z - hipZ) * fps.adsBlend + fps.recoilKick
       );
+      // Tactical Timers: Recon Wallhack, Flash Whiteout, Directional Damage Arc, Kill Streak & Knife Slash!
+      if (fps.reconTimer > 0) fps.reconTimer = Math.max(0, fps.reconTimer - rawDt);
+      if (fps.killStreakTimer > 0) { fps.killStreakTimer = Math.max(0, fps.killStreakTimer - rawDt); if (fps.killStreakTimer <= 0) fps.killStreakCount = 0; }
+      if (fps.knifeCd > 0) fps.knifeCd = Math.max(0, fps.knifeCd - rawDt);
+      if (fps.knifeTimer > 0) fps.knifeTimer = Math.max(0, fps.knifeTimer - rawDt);
+      if (fps.flashBlind > 0) {
+        fps.flashBlind = Math.max(0, fps.flashBlind - rawDt * 0.55);
+        const flEl = document.getElementById('fps-flash-overlay');
+        if (flEl) flEl.style.opacity = String(fps.flashBlind.toFixed(2));
+      }
+      if (fps.dirDmgTimer > 0) {
+        fps.dirDmgTimer = Math.max(0, fps.dirDmgTimer - rawDt);
+        const ddEl = document.getElementById('fps-dir-dmg');
+        if (ddEl) ddEl.style.opacity = String(Math.min(1, fps.dirDmgTimer / 0.45).toFixed(2));
+      }
+
+      // Snappy Knife Diagonal Slash Animation on Viewmodel!
+      const kP = fps.knifeTimer > 0 ? Math.sin((fps.knifeTimer / 0.24) * Math.PI) : 0;
+      vmSway.position.x -= kP * 0.24;
+      vmSway.position.z -= kP * 0.14;
       vmSway.rotation.set(
-        fps.recoilPitch * (2.2 * adsDamp) + relPose.tiltX,
-        swX * 1.4 + relPose.tiltY,
-        -swX * 1.8 + relPose.tiltZ
+        fps.recoilPitch * (2.2 * adsDamp) + relPose.tiltX - kP * 0.55,
+        swX * 1.4 + relPose.tiltY + kP * 0.85,
+        -swX * 1.8 + relPose.tiltZ + kP * 0.65
       );
+
+      // Update Projected Recon Wallhack Tags, Enemy Floating HP Bars & Enemy Grenade Warnings!
+      const reconLayer = document.getElementById('fps-recon-layer');
+      if (reconLayer) {
+        let html = '';
+        const w = window.innerWidth, h = window.innerHeight;
+        for (let i = 0; i < (fps.pvpDuelMode ? 0 : enemies.length); i++) {
+          const en = enemies[i];
+          if (!en.alive) continue;
+          const showTag = fps.reconTimer > 0 || en.stunTimer > 0 || en.hp < en.maxHp;
+          if (!showTag) continue;
+          _projV.set(en.pos.x, en.pos.y + 2.08, en.pos.z).project(camera);
+          if (_projV.z > 1 || _projV.x < -1.05 || _projV.x > 1.05 || _projV.y < -1.05 || _projV.y > 1.05) continue;
+          const sx = (_projV.x * 0.5 + 0.5) * w, sy = (-_projV.y * 0.5 + 0.5) * h;
+          const pct = Math.max(0, Math.min(100, (en.hp / en.maxHp) * 100));
+          const dist = Math.round(en.pos.distanceTo(fps.pos));
+          const lbl = en.stunTimer > 0 ? '✦ 섬광 실명' : (fps.reconTimer > 0 ? `${en.roleLabel} ${dist}m` : '');
+          html += `<div class="recon-tag" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px;">${lbl ? `<span class="recon-lbl${en.stunTimer > 0 ? ' stun' : ''}">${lbl}</span>` : ''}<div class="recon-hp-track"><div class="recon-hp-fill" style="width:${pct.toFixed(0)}%;"></div></div></div>`;
+        }
+        for (let i = 0; i < activeGrenades.length; i++) {
+          const gr = activeGrenades[i];
+          if (gr.type !== 'enemy_frag') continue;
+          _projV.set(gr.pos.x, gr.pos.y + 0.45, gr.pos.z).project(camera);
+          if (_projV.z > 1) continue;
+          const sx = (_projV.x * 0.5 + 0.5) * w, sy = (-_projV.y * 0.5 + 0.5) * h;
+          html += `<div class="recon-tag" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px;"><span class="recon-lbl grenade">⚠ 수류탄 ${Math.round(gr.pos.distanceTo(fps.pos))}m</span></div>`;
+        }
+        reconLayer.innerHTML = html;
+      }
 
       if (currentVM && !fps.reloading && currentVM.anim.slide) currentVM.anim.slide.position.z = fps.recoilKick * 0.58;
       if (fps.flashTimer > 0) {
@@ -2763,6 +3432,12 @@
       useMedkit,
       buyMedkit,
       buyArmor,
+      throwUtility,
+      triggerC4,
+      triggerReconPulse,
+      triggerKnifeSlash,
+      buyUtility,
+      getObjectiveSite: () => (fps.pvpDuelMode ? null : BREACH_SITES[breachOp.siteIdx % BREACH_SITES.length]),
       toggleThirdPerson,
       setMultiplayerMode,
       updateRivalNetState,

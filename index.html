@@ -21,8 +21,8 @@
     <div class="ver-ring"></div>
     <div class="ver-badge-core">
       <span class="ver-tag">APEX STRIKE FPS</span>
-      <span class="ver-num">v16.0</span>
-      <span class="ver-sub">GUNSMITH PARTS · 720M URBAN MAP</span>
+      <span class="ver-num">v17.0</span>
+      <span class="ver-sub">BREACH OPS · 5 UTILITIES · REAL HIT FEEL</span>
     </div>
   </div>
 
@@ -218,20 +218,20 @@
 
     <div class="howto-grid">
       <div class="howto-item">
-        <strong>사격 · 정조준</strong>
-        <span>좌클릭 발사 · 우클릭 정조준 · R 재장전 · 1~5 무기 교체</span>
+        <strong>사격 · 정조준 · 근접</strong>
+        <span>좌클릭 발사 · 우클릭 정조준 · R 재장전 · F 전술 나이프 · 1~5 무기</span>
+      </div>
+      <div class="howto-item">
+        <strong>전술 유틸 5종</strong>
+        <span>G 수류탄 · T 섬광탄 · X 연막탄 · E C4 설치/폭파 · Z 정찰 펄스</span>
       </div>
       <div class="howto-item">
         <strong>상점 · 회복 · 시점</strong>
-        <span>B 무기/탄약/구급 상점 · H 체력 회복 (+55) · P 1인칭↔3인칭 전환</span>
+        <span>B 무기/파츠/유틸 상점 · H 체력 회복 · P 1인칭↔3인칭 전환</span>
       </div>
       <div class="howto-item">
-        <strong>기동 · 불릿타임</strong>
-        <span>Q 불릿타임 · V 대시(무적) · C 슬라이드/앉기 · SPACE×2 이단점프</span>
-      </div>
-      <div class="howto-item">
-        <strong>자기장 생존</strong>
-        <span>축소되는 파란 자기장 안에서 적과 보스를 격파하세요</span>
+        <strong>기동 · 건물 침투 작전</strong>
+        <span>Q 불릿타임 · V 대시 · C 슬라이드 · SPACE×2 이단점프 · 건물 점령</span>
       </div>
     </div>
 
@@ -762,11 +762,15 @@
     </div>
   </div>
 
-  <!-- FPS HUD (Zero-Background Minimal Tactical HUD + Zone Vignette!) -->
+  <!-- FPS HUD (Zero-Background Minimal Tactical HUD + Breach Ops + Utility Strip!) -->
   <div id="fps-hud">
     <div id="fps-damage-vignette"></div>
     <div id="fps-bt-vignette"></div>
     <div id="fps-zone-vignette"></div>
+    <div id="fps-flash-overlay"></div>
+    <div id="fps-dir-dmg"></div>
+    <div id="fps-dmg-layer"></div>
+    <div id="fps-recon-layer"></div>
     <div id="fps-crosshair">
       <span class="ch-line ch-t"></span>
       <span class="ch-line ch-b"></span>
@@ -786,6 +790,25 @@
       <span id="fps-combo-badge" style="display:none;"></span>
       <button id="btn-open-armory" class="pill-btn" type="button">상점 [B]</button>
       <button id="btn-exit-fps" class="pill-btn" type="button">메뉴</button>
+    </div>
+
+    <!-- Active Building Breach & Clear Objective Tracker (Zero Background!) -->
+    <div id="fps-objective-bar">
+      <div id="fps-obj-title">작전: 메트로 글래스 카페 침투</div>
+      <div class="obj-track"><div id="fps-obj-fill"></div></div>
+    </div>
+
+    <!-- Minimal Zero-Background Kill Feed (Top-Right Below Minimap) -->
+    <div id="fps-killfeed"></div>
+
+    <!-- 5 Tactical Utility + Knife Hotbar (Bottom-Center, Zero Background!) -->
+    <div id="fps-utility-bar">
+      <span class="util-slot" id="util-frag"><b>[G]</b> 수류탄 <i>2</i></span>
+      <span class="util-slot" id="util-flash"><b>[T]</b> 섬광 <i>2</i></span>
+      <span class="util-slot" id="util-smoke"><b>[X]</b> 연막 <i>2</i></span>
+      <span class="util-slot" id="util-c4"><b>[E]</b> C4 <i>1</i></span>
+      <span class="util-slot" id="util-recon"><b>[Z]</b> 정찰 <i>2</i></span>
+      <span class="util-slot" id="util-knife"><b>[F]</b> 나이프</span>
     </div>
 
     <div id="fps-vitals-panel">

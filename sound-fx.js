@@ -343,13 +343,16 @@
           o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.16);
           const g = ctx.createGain(); g.gain.setValueAtTime(0.28, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
           o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.20);
-        } else if (surfaceMat === 'glass') {
-          playGlassShatter();
         } else {
+          // Crisp, punchy tactical armor/flesh hit-confirm thwack!
+          const s = ctx.createBufferSource(); s.buffer = noiseBuf(ctx);
+          const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1850; f.Q.value = 1.4;
+          const sg = ctx.createGain(); sg.gain.setValueAtTime(0.20, t); sg.gain.exponentialRampToValueAtTime(0.001, t + 0.036);
+          s.connect(f); f.connect(sg); sg.connect(ctx.destination); s.start(t, Math.random() * 0.2, 0.04);
           const o = ctx.createOscillator(); o.type = 'triangle';
-          o.frequency.setValueAtTime(920, t); o.frequency.exponentialRampToValueAtTime(340, t + 0.045);
-          const g = ctx.createGain(); g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
-          o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.055);
+          o.frequency.setValueAtTime(980, t); o.frequency.exponentialRampToValueAtTime(360, t + 0.048);
+          const g = ctx.createGain(); g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+          o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.06);
         }
       } catch (e) {}
     }
@@ -470,10 +473,128 @@
       } catch (e) {}
     }
 
+    // 28) Valorant-Style Escalating Multi-Kill Dopamine Chord (1..5+ ACE!)
+    function playKillStreak(streak = 1, isHead = false) {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const s = Math.max(1, Math.min(5, streak));
+        const baseNotes = [523.25, 587.33, 659.25, 783.99, 1046.50]; // C5 D5 E5 G5 C6 pentatonic climb!
+        const root = baseNotes[s - 1];
+        // Sub-bass kill impact thump!
+        const sub = ctx.createOscillator(); sub.type = 'sine';
+        sub.frequency.setValueAtTime(120 + s * 10, t); sub.frequency.exponentialRampToValueAtTime(34, t + 0.18);
+        const sg = ctx.createGain(); sg.gain.setValueAtTime(0.30, t); sg.gain.exponentialRampToValueAtTime(0.001, t + 0.20);
+        sub.connect(sg); sg.connect(ctx.destination); sub.start(t); sub.stop(t + 0.22);
+
+        // Metallic crystalline harmonic chord!
+        const chord = isHead ? [root, root * 1.25, root * 1.5, root * 2.0] : [root, root * 1.5];
+        chord.forEach((hz, idx) => {
+          const o = ctx.createOscillator(); o.type = idx === 0 ? 'triangle' : 'sine';
+          o.frequency.setValueAtTime(hz, t + idx * 0.022);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.18 / (1 + idx * 0.25), t + idx * 0.022);
+          g.gain.exponentialRampToValueAtTime(0.0008, t + 0.26 + s * 0.05 + idx * 0.03);
+          o.connect(g); g.connect(ctx.destination);
+          o.start(t + idx * 0.022); o.stop(t + 0.34 + s * 0.05);
+        });
+      } catch (e) {}
+    }
+
+    // 29) Tactical Utility SFX: Grenade Bounce, Flashbang, Smoke Hiss, Recon Sonar, C4 Beep, Knife Slash & Mission Clear!
+    function playGrenadeBounce() {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const o = ctx.createOscillator(); o.type = 'triangle';
+        o.frequency.setValueAtTime(1450 + Math.random() * 350, t); o.frequency.exponentialRampToValueAtTime(520, t + 0.055);
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+        o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.065);
+      } catch (e) {}
+    }
+
+    function playFlashbang(nearPlayer = false) {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const s = ctx.createBufferSource(); s.buffer = noiseBuf(ctx);
+        const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.55, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+        s.connect(hp); hp.connect(g); g.connect(ctx.destination); s.start(t, 0, 0.30);
+        const ring = ctx.createOscillator(); ring.type = 'sine';
+        ring.frequency.setValueAtTime(nearPlayer ? 5600 : 3800, t);
+        const rg = ctx.createGain();
+        rg.gain.setValueAtTime(nearPlayer ? 0.14 : 0.06, t);
+        rg.gain.exponentialRampToValueAtTime(0.0005, t + (nearPlayer ? 1.4 : 0.45));
+        ring.connect(rg); rg.connect(ctx.destination); ring.start(t); ring.stop(t + (nearPlayer ? 1.45 : 0.5));
+      } catch (e) {}
+    }
+
+    function playSmokeHiss() {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const s = ctx.createBufferSource(); s.buffer = noiseBuf(ctx);
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(2600, t); bp.frequency.exponentialRampToValueAtTime(820, t + 1.1);
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.24, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.15);
+        s.connect(bp); bp.connect(g); g.connect(ctx.destination); s.start(t, 0, 1.2);
+      } catch (e) {}
+    }
+
+    function playReconPulse() {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        [0, 0.14].forEach((dly, i) => {
+          const o = ctx.createOscillator(); o.type = 'sine';
+          o.frequency.setValueAtTime(i === 0 ? 640 : 1280, t + dly);
+          o.frequency.exponentialRampToValueAtTime(i === 0 ? 1520 : 2100, t + dly + 0.32);
+          const g = ctx.createGain(); g.gain.setValueAtTime(0.18, t + dly); g.gain.exponentialRampToValueAtTime(0.001, t + dly + 0.42);
+          o.connect(g); g.connect(ctx.destination); o.start(t + dly); o.stop(t + dly + 0.45);
+        });
+      } catch (e) {}
+    }
+
+    function playC4Beep() {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const o = ctx.createOscillator(); o.type = 'square'; o.frequency.setValueAtTime(2400, t);
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.11, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+        o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.09);
+      } catch (e) {}
+    }
+
+    function playKnifeSlash() {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const s = ctx.createBufferSource(); s.buffer = noiseBuf(ctx);
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(2800, t); bp.frequency.exponentialRampToValueAtTime(650, t + 0.14);
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.32, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+        s.connect(bp); bp.connect(g); g.connect(ctx.destination); s.start(t, 0.1, 0.17);
+      } catch (e) {}
+    }
+
+    function playObjectiveClear() {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((hz, i) => {
+          const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(hz, t + i * 0.075);
+          const g = ctx.createGain(); g.gain.setValueAtTime(0.20, t + i * 0.075); g.gain.exponentialRampToValueAtTime(0.001, t + 0.45 + i * 0.075);
+          o.connect(g); g.connect(ctx.destination); o.start(t + i * 0.075); o.stop(t + 0.48 + i * 0.075);
+        });
+      } catch (e) {}
+    }
+
     return {
       playGunshot, playDryFire, playReloadStage, playAimSfx, playEquipSfx, playShellClink,
-      playFootstep, playDash, playBulletTime, playImpact, playGlassShatter, playHit, playExplosion,
-      playHeal, playPurchase, playZoneHorn, playZoneZap, playHeartbeat
+      playFootstep, playDash, playBulletTime, playImpact, playGlassShatter, playHit, playKillStreak,
+      playExplosion, playHeal, playPurchase, playZoneHorn, playZoneZap, playHeartbeat,
+      playGrenadeBounce, playFlashbang, playSmokeHiss, playReconPulse, playC4Beep, playKnifeSlash, playObjectiveClear
     };
   }
 

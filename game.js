@@ -3394,6 +3394,16 @@
             const dx = toX(d.pos.x), dz = toZ(d.pos.z);
             mmCtx.beginPath(); mmCtx.moveTo(dx, dz - 4.5); mmCtx.lineTo(dx + 4.5, dz); mmCtx.lineTo(dx, dz + 4.5); mmCtx.lineTo(dx - 4.5, dz); mmCtx.closePath(); mmCtx.fill();
           });
+          // Active Building Breach Objective Pulsing Gold Circle on Minimap!
+          const objSite = fpsSystem.getObjectiveSite ? fpsSystem.getObjectiveSite() : null;
+          if (objSite) {
+            const ox = toX(objSite.x), oz = toZ(objSite.z);
+            mmCtx.strokeStyle = '#facc15';
+            mmCtx.lineWidth = 2.4;
+            mmCtx.beginPath();
+            mmCtx.arc(ox, oz, Math.max(7, objSite.r * mmMetrics.scale), 0, Math.PI * 2);
+            mmCtx.stroke();
+          }
           // Red enemy AI bot dots
           mmCtx.fillStyle = '#ef4444';
           rd.enemies.forEach(e => {
@@ -3541,8 +3551,14 @@
           keys.jump = true;
         }
 
-        // Pure FPS Controls: P (3rd-Person), H (Heal), Q (Bullet-Time), V (Dash), C (Slide/Crouch), B (Shop), R (Reload), 1-5 (Weapons)
+        // Pure FPS Controls: P (3rd-Person), H (Heal), Q (Bullet-Time), V (Dash), C (Slide/Crouch), B (Shop), R (Reload), 1-5 (Weapons), G/T/X/E/Z (5 Utilities), F (Knife)
         if (gameScreen === 'race' && fpsSystem && fpsSystem.fps.active) {
+          if (code === 'KeyG' && !e.repeat) { fpsSystem.throwUtility('frag'); return; }
+          if (code === 'KeyT' && !e.repeat) { fpsSystem.throwUtility('flash'); return; }
+          if (code === 'KeyX' && !e.repeat) { fpsSystem.throwUtility('smoke'); return; }
+          if (code === 'KeyE' && !e.repeat) { fpsSystem.triggerC4(); return; }
+          if (code === 'KeyZ' && !e.repeat) { fpsSystem.triggerReconPulse(); return; }
+          if (code === 'KeyF' && !e.repeat) { fpsSystem.triggerKnifeSlash(); return; }
           if (code === 'KeyP' && !e.repeat) {
             fpsSystem.toggleThirdPerson();
             return;
@@ -4169,6 +4185,8 @@
             audio.boostGain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.05);
           }
           if (fpsSystem) {
+            // Start with 220P tactical deployment budget so player can buy M4A1 or parts immediately (no boring pistol grind!)
+            if ((player.points || 0) < 220) { player.points = 220; saveProfile(); }
             fpsSystem.resetRunState();
             fpsSystem.enterFPS(new THREE.Vector3(0, 0, 14), Math.PI, 0);
           }
