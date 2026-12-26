@@ -3745,12 +3745,24 @@
       background: radial-gradient(circle at center, transparent 29%, rgba(0,0,0,0.98) 31%);
     }
     #fps-sniper-scope.active { opacity: 1; }
-    #fps-sniper-scope .scope-v { position: absolute; left: 50%; top: 0; bottom: 0; width: 1.5px; background: rgba(0,0,0,0.9); }
-    #fps-sniper-scope .scope-h { position: absolute; top: 50%; left: 0; right: 0; height: 1.5px; background: rgba(0,0,0,0.9); }
+    #fps-sniper-scope .scope-v { position: absolute; left: 50%; top: 0; bottom: 0; width: 1.5px; transform: translateX(-50%); background: rgba(15,23,42,0.88); }
+    #fps-sniper-scope .scope-h { position: absolute; top: 50%; left: 0; right: 0; height: 1.5px; transform: translateY(-50%); background: rgba(15,23,42,0.88); }
+    #fps-sniper-scope .scope-dot {
+      position: absolute; left: 50%; top: 50%; width: 5px; height: 5px;
+      transform: translate(-50%, -50%); border-radius: 50%;
+      background: #ff2b2b; box-shadow: 0 0 8px rgba(255, 43, 43, 0.95);
+    }
     #fps-sniper-scope .scope-ring {
       position: absolute; left: 50%; top: 50%; width: 62vmin; height: 62vmin;
       transform: translate(-50%, -50%); border-radius: 50%;
       border: 3px solid rgba(15,23,42,0.95);
+    }
+    #fps-sniper-scope .scope-mag {
+      position: absolute; left: 50%; top: calc(50% + 22vmin);
+      transform: translateX(-50%);
+      font-family: 'Orbitron', sans-serif; font-size: 12px; font-weight: 800;
+      letter-spacing: 0.14em; color: rgba(248, 250, 252, 0.82);
+      text-shadow: 0 2px 6px rgba(0,0,0,0.95);
     }
 
     #fps-armory {

@@ -206,11 +206,12 @@
       walnut:    new THREE.MeshStandardMaterial({ map: walnutSuite.map, bumpMap: walnutSuite.bumpMap, bumpScale: 0.006, metalness: 0.06, roughness: 0.46 }),
       brass:     new THREE.MeshStandardMaterial({ color: 0xdca83c, metalness: 0.90, roughness: 0.24 }),
       shellRed:  new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.15, roughness: 0.42 }),
-      lensBlue:  new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, metalness: 0.2, roughness: 0.05, transparent: true, opacity: 0.44, emissive: 0x0c4a6e, emissiveIntensity: 0.55 }),
+      lensBlue:  new THREE.MeshPhysicalMaterial({ color: 0xdbeafe, metalness: 0.05, roughness: 0.04, transparent: true, opacity: 0.10, depthWrite: false, emissive: 0x000000, emissiveIntensity: 0.0 }),
+      opticGlass:new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.0, roughness: 0.03, transparent: true, opacity: 0.045, depthWrite: false, emissive: 0x000000, emissiveIntensity: 0.0 }),
       glove:     new THREE.MeshStandardMaterial({ map: gripSuite.map, bumpMap: gripSuite.bumpMap, bumpScale: 0.004, color: 0x2a2f38, metalness: 0.06, roughness: 0.82 }),
       gloveTrim: new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.28, roughness: 0.52 }),
-      tritium:   new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x22c55e, emissiveIntensity: 3.4 }),
-      redDot:    new THREE.MeshStandardMaterial({ color: 0xff3b30, emissive: 0xff2222, emissiveIntensity: 3.9 }),
+      tritium:   new THREE.MeshBasicMaterial({ color: 0x4ade80 }),
+      redDot:    new THREE.MeshBasicMaterial({ color: 0xff2b2b }),
       laserGrn:  new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 3.6 })
     };
 
@@ -251,7 +252,7 @@
         fireMode: 'semi', reloadStyle: 'pistol_mag', shellType: 'brass',
         rpm: 440, magSize: 15, startReserve: 45, maxReserve: 120, reloadSec: 1.55, damage: 38, pellets: 1,
         price: 0, ammoPrice: 20, ammoPack: 30,
-        spread: 0.0055, adsSpread: 0.0002, adsFov: 52, adsOffset: { x: 0.0, y: -0.078, z: -0.34 },
+        spread: 0.0055, adsSpread: 0.0002, adsFov: 52, adsOffset: { x: 0.0, y: -0.076, z: -0.32 },
         recoilKick: 0.036, recoilPitch: 0.012,
         muzzleColor: 0xffb84d, tracerColor: 0xffe49e, sfxType: 'pistol', explosionRadius: 0,
         rarityColor: 0x94a3b8, dropWeight: 0,
@@ -275,7 +276,7 @@
         fireMode: 'semi', reloadStyle: 'shotgun_pump', shellType: 'shotgun_red',
         rpm: 84, magSize: 8, startReserve: 16, maxReserve: 48, reloadSec: 2.35, damage: 22, pellets: 8,
         price: 260, ammoPrice: 40, ammoPack: 16,
-        spread: 0.034, adsSpread: 0.016, adsFov: 50, adsOffset: { x: 0.0, y: -0.090, z: -0.32 },
+        spread: 0.034, adsSpread: 0.016, adsFov: 50, adsOffset: { x: 0.0, y: -0.095, z: -0.32 },
         recoilKick: 0.115, recoilPitch: 0.044,
         muzzleColor: 0xff8c2b, tracerColor: 0xffd27a, sfxType: 'shotgun', explosionRadius: 0,
         rarityColor: 0xf97316, dropWeight: 32,
@@ -287,7 +288,7 @@
         fireMode: 'semi', reloadStyle: 'sniper_bolt', shellType: 'brass_heavy',
         rpm: 72, magSize: 10, startReserve: 10, maxReserve: 40, reloadSec: 2.75, damage: 195, pellets: 1,
         price: 420, ammoPrice: 55, ammoPack: 10,
-        spread: 0.012, adsSpread: 0.0, adsFov: 18, adsOffset: { x: 0.0, y: -0.132, z: -0.26 },
+        spread: 0.012, adsSpread: 0.0, adsFov: 18, adsOffset: { x: 0.0, y: -0.137, z: -0.26 },
         recoilKick: 0.18, recoilPitch: 0.068,
         muzzleColor: 0xff942e, tracerColor: 0xffe799, sfxType: 'barrett', explosionRadius: 0,
         rarityColor: 0xc084fc, dropWeight: 18,
@@ -299,7 +300,7 @@
         fireMode: 'projectile', reloadStyle: 'rpg_warhead', shellType: 'none',
         rpm: 38, magSize: 1, startReserve: 2, maxReserve: 8, reloadSec: 2.35, damage: 280, pellets: 1,
         price: 600, ammoPrice: 80, ammoPack: 2,
-        spread: 0.003, adsSpread: 0.0, adsFov: 46, adsOffset: { x: 0.0, y: -0.105, z: -0.34 },
+        spread: 0.003, adsSpread: 0.0, adsFov: 46, adsOffset: { x: 0.0, y: -0.128, z: -0.34 },
         recoilKick: 0.19, recoilPitch: 0.062,
         muzzleColor: 0xff6b22, tracerColor: 0xff8833, sfxType: 'launcher', explosionRadius: 16,
         rarityColor: 0xfacc15, dropWeight: 8,
@@ -347,26 +348,34 @@
         return;
       }
       if (type === 'reflex') {
-        addBox(parent, 0.036, 0.010, 0.056, MAT.steelDark, 0, yTop + 0.006, zPos);
-        addBox(parent, 0.005, 0.030, 0.014, MAT.steelDark, -0.016, yTop + 0.024, zPos - 0.012);
-        addBox(parent, 0.005, 0.030, 0.014, MAT.steelDark,  0.016, yTop + 0.024, zPos - 0.012);
-        addBox(parent, 0.036, 0.005, 0.014, MAT.steelDark,  0, yTop + 0.038, zPos - 0.012);
-        addBox(parent, 0.028, 0.024, 0.003, MAT.lensBlue,   0, yTop + 0.024, zPos - 0.012);
-        addBox(parent, 0.0035, 0.0035, 0.0035, MAT.redDot,  0, yTop + 0.024, zPos - 0.010);
+        // Wide-aperture crystal-clear Reflex Sight with pinpoint laser-zeroed Red Dot!
+        addBox(parent, 0.038, 0.008, 0.052, MAT.steelDark, 0, yTop + 0.004, zPos);
+        addBox(parent, 0.0036, 0.032, 0.012, MAT.steelDark, -0.019, yTop + 0.024, zPos - 0.010);
+        addBox(parent, 0.0036, 0.032, 0.012, MAT.steelDark,  0.019, yTop + 0.024, zPos - 0.010);
+        addBox(parent, 0.041, 0.0036, 0.012, MAT.steelDark,  0, yTop + 0.040, zPos - 0.010);
+        addBox(parent, 0.034, 0.028, 0.0015, MAT.opticGlass, 0, yTop + 0.024, zPos - 0.010);
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0014, 10, 8), MAT.redDot);
+        dot.position.set(0, yTop + 0.024, zPos - 0.008);
+        dot.renderOrder = 25;
+        parent.add(dot);
       } else if (type === 'holo') {
-        addBox(parent, 0.046, 0.014, 0.074, MAT.steelDark, 0, yTop + 0.008, zPos);
-        addBox(parent, 0.007, 0.039, 0.058, MAT.gunmetal, -0.021, yTop + 0.031, zPos);
-        addBox(parent, 0.007, 0.039, 0.058, MAT.gunmetal,  0.021, yTop + 0.031, zPos);
-        addBox(parent, 0.048, 0.007, 0.058, MAT.gunmetal,  0, yTop + 0.049, zPos);
-        addBox(parent, 0.034, 0.029, 0.003, MAT.lensBlue,  0, yTop + 0.031, zPos - 0.005);
-        addBox(parent, 0.004, 0.004, 0.004, MAT.redDot,    0, yTop + 0.031, zPos);
+        // Wide-aperture EOTech Holographic Sight with ultra-clear glass & crisp pinpoint Red Dot!
+        addBox(parent, 0.048, 0.012, 0.070, MAT.steelDark, 0, yTop + 0.006, zPos);
+        addBox(parent, 0.0048, 0.040, 0.046, MAT.gunmetal, -0.023, yTop + 0.031, zPos);
+        addBox(parent, 0.0048, 0.040, 0.046, MAT.gunmetal,  0.023, yTop + 0.031, zPos);
+        addBox(parent, 0.050, 0.0048, 0.046, MAT.gunmetal,  0, yTop + 0.051, zPos);
+        addBox(parent, 0.040, 0.032, 0.0015, MAT.opticGlass, 0, yTop + 0.031, zPos - 0.004);
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0014, 10, 8), MAT.redDot);
+        dot.position.set(0, yTop + 0.031, zPos);
+        dot.renderOrder = 25;
+        parent.add(dot);
       } else if (type === 'sniper') {
         addBox(parent, 0.024, 0.026, 0.020, MAT.steelDark, 0, yTop + 0.014, zPos + 0.055);
         addBox(parent, 0.024, 0.026, 0.020, MAT.steelDark, 0, yTop + 0.014, zPos - 0.055);
         addCyl(parent, 0.017, 0.017, 0.25, 18, MAT.steelDark, 0, yTop + 0.039, zPos);
         addCyl(parent, 0.028, 0.018, 0.080, 18, MAT.gunmetal,  0, yTop + 0.039, zPos - 0.145);
         addCyl(parent, 0.022, 0.018, 0.050, 18, MAT.gunmetal,  0, yTop + 0.039, zPos + 0.130);
-        addCyl(parent, 0.020, 0.020, 0.004, 18, MAT.lensBlue,  0, yTop + 0.039, zPos + 0.155);
+        addCyl(parent, 0.020, 0.020, 0.002, 18, MAT.opticGlass,0, yTop + 0.039, zPos + 0.155);
         addCyl(parent, 0.010, 0.010, 0.020, 12, MAT.steelBrsh, 0, yTop + 0.060, zPos, 0, 0, 0);
         addCyl(parent, 0.009, 0.009, 0.020, 12, MAT.steelBrsh, 0.021, yTop + 0.039, zPos, 0, 0, Math.PI / 2);
       }
@@ -424,6 +433,8 @@
        ----------------------------------------------------------------------- */
     function buildWeaponModel(meta, includeHands = true) {
       const root = new THREE.Group();
+      const defaultOptic = new THREE.Group();
+      root.add(defaultOptic);
       const anim = {
         slide: null,
         bolt: null,
@@ -494,10 +505,13 @@
         addExtrudedProfile(slide, [
           [0.072, 0.036], [0.092, 0.058], [0.084, 0.064], [0.068, 0.048]
         ], 0.008, MAT.steelBrsh, 0.001);
-        // Rear Tritium U-Notch Sight + Glowing Front Tritium Blade
-        addOptic(slide, 'tritium', 0.066, -0.006);
+        // Rear Tritium U-Notch Sight + Glowing Front Tritium Blade (Aligned at exact y = 0.076!)
+        const slideOptic = new THREE.Group();
+        addOptic(slideOptic, 'tritium', 0.066, -0.006);
+        slide.add(slideOptic);
+        anim.slideOptic = slideOptic;
         addBox(slide, 0.0045, 0.011, 0.014, MAT.steelDark, 0, 0.072, -0.142);
-        addBox(slide, 0.0042, 0.0042, 0.0042, MAT.tritium, 0, 0.074, -0.136);
+        addBox(slide, 0.0040, 0.0040, 0.0040, MAT.tritium, 0, 0.076, -0.136);
         root.add(slide);
         anim.slide = slide;
 
@@ -563,11 +577,11 @@
           [-0.42, 0.010], [-0.30, 0.010], [-0.315, -0.034], [-0.385, -0.026]
         ], 0.032, MAT.tan, 0.0025);
 
-        // Full-Length Top Picatinny Rail + Tan PEQ-15 Laser Module + SureFire Flashlight
+        // Full-Length Top Picatinny Rail + Low-Profile PEQ-15 Laser Module + SureFire Flashlight (Zero sightline obstruction!)
         addPicatinnyRail(root, 0, 0.079, -0.51, 0.09);
-        addBox(root, 0.048, 0.024, 0.078, MAT.tan, 0.006, 0.095, -0.43);
-        addCyl(root, 0.0055, 0.0055, 0.014, 10, MAT.laserGrn, 0.018, 0.095, -0.474);
-        addCyl(root, 0.0055, 0.0055, 0.014, 10, MAT.steelDark, -0.008, 0.095, -0.474);
+        addBox(root, 0.044, 0.016, 0.074, MAT.tan, 0.006, 0.088, -0.43);
+        addCyl(root, 0.0045, 0.0045, 0.014, 10, MAT.laserGrn, 0.018, 0.088, -0.472);
+        addCyl(root, 0.0045, 0.0045, 0.014, 10, MAT.steelDark, -0.008, 0.088, -0.472);
         addCyl(root, 0.013, 0.012, 0.095, 12, MAT.steelDark, 0.036, 0.044, -0.45);
         addCyl(root, 0.010, 0.010, 0.004, 12, MAT.lensBlue, 0.036, 0.044, -0.498);
 
@@ -593,8 +607,8 @@
         addCyl(root, 0.017, 0.016, 0.068, 14, MAT.gunmetal, 0, 0.045, -0.775);
         for (let g = 0; g < 3; g++) addBox(root, 0.038, 0.008, 0.009, MAT.gripRub, 0, 0.045, -0.755 - g * 0.016);
 
-        // EOTech EXPS3 Holographic Sight
-        addOptic(root, 'holo', 0.083, -0.05);
+        // EOTech EXPS3 Holographic Sight (auto-hidden if reddot or acog4x is mounted!)
+        addOptic(defaultOptic, 'holo', 0.083, -0.05);
         if (includeHands) {
           addTacticalHand(root, 0, -0.078, 0.065, 1, 0.24);
           anim.leftHand = addTacticalHand(root, -0.032, -0.022, -0.35, -1, 0.12);
@@ -650,11 +664,11 @@
         root.add(pump);
         anim.pump = pump;
 
-        // Top Picatinny Rail + Ghost-Ring Tritium Sights
+        // Top Picatinny Rail + Ghost-Ring Tritium Sights (Aligned at exact y = 0.095!)
         addPicatinnyRail(root, 0, 0.081, -0.18, 0.08);
-        addOptic(root, 'tritium', 0.085, -0.04);
-        addBox(root, 0.006, 0.016, 0.016, MAT.steelDark, 0, 0.082, -0.68);
-        addBox(root, 0.005, 0.005, 0.005, MAT.tritium, 0, 0.088, -0.675);
+        addOptic(defaultOptic, 'tritium', 0.085, -0.04);
+        addBox(root, 0.006, 0.016, 0.016, MAT.steelDark, 0, 0.086, -0.68);
+        addBox(root, 0.0045, 0.0045, 0.0045, MAT.tritium, 0, 0.095, -0.675);
         if (includeHands) addTacticalHand(root, 0, -0.072, 0.062, 1, 0.24);
         muzzlePos.set(0, 0.056, -0.77);
         ejectPos.set(0.038, 0.048, -0.065);
@@ -716,9 +730,9 @@
         addBox(root, 0.092, 0.016, 0.024, MAT.steelBrsh, 0, 0.052, -0.98);
         addBox(root, 0.092, 0.016, 0.024, MAT.steelBrsh, 0, 0.052, -1.03);
 
-        // Full-Length Top Rail + Nightforce 8x Sniper Scope
+        // Full-Length Top Rail + Nightforce 8x Sniper Scope (auto-hidden if reddot or acog4x is mounted!)
         addPicatinnyRail(root, 0, 0.094, -0.32, 0.14);
-        addOptic(root, 'sniper', 0.098, -0.06);
+        addOptic(defaultOptic, 'sniper', 0.098, -0.06);
         if (includeHands) {
           addTacticalHand(root, 0, -0.080, 0.062, 1, 0.24);
           anim.leftHand = addTacticalHand(root, -0.036, -0.022, -0.34, -1, 0.10);
@@ -750,8 +764,8 @@
         ], 0.026, MAT.walnut, 0.003);
 
         // Folding Ladder Iron Sight + Side-Mounted PGO-7 Optical Scope!
-        addBox(root, 0.014, 0.068, 0.014, MAT.steelDark, 0, 0.112, -0.50);
-        addBox(root, 0.024, 0.006, 0.008, MAT.tritium, 0, 0.128, -0.50);
+        addBox(defaultOptic, 0.014, 0.068, 0.014, MAT.steelDark, 0, 0.112, -0.50);
+        addBox(defaultOptic, 0.024, 0.006, 0.008, MAT.tritium, 0, 0.128, -0.50);
         addBox(root, 0.026, 0.036, 0.022, MAT.steelDark, -0.046, 0.082, -0.22);
         addCyl(root, 0.018, 0.016, 0.15, 16, MAT.gunmetal, -0.056, 0.108, -0.22);
         addCyl(root, 0.015, 0.015, 0.004, 14, MAT.lensBlue, -0.056, 0.108, -0.145);
@@ -780,7 +794,7 @@
       const attachments3D = {};
       if (includeHands) {
         const mz = muzzlePos;
-        const railY = meta.id === 0 ? 0.068 : (meta.id === 3 ? 0.098 : 0.084);
+        const railY = getOpticRailY(meta.id);
         const railZ = meta.id === 0 ? -0.02 : -0.06;
         const underY = meta.id === 0 ? -0.008 : 0.004;
         const underZ = meta.id === 0 ? -0.11 : -0.34;
@@ -797,18 +811,18 @@
         for (let g = 0; g < 3; g++) addBox(compGrp, 0.048, 0.011, 0.012, MAT.gripRub, mz.x, mz.y, mz.z - 0.018 - g * 0.022);
         compGrp.visible = false; root.add(compGrp); attachments3D.compensator = compGrp;
 
-        // 3) Reflex Red-Dot Optic
+        // 3) Reflex Red-Dot Optic (Ultra-clear glass + laser-zeroed red dot at y = railY + 0.024!)
         const rdGrp = new THREE.Group();
         addOptic(rdGrp, 'reflex', railY, railZ);
         rdGrp.visible = false; root.add(rdGrp); attachments3D.reddot = rdGrp;
 
-        // 4) 4x ACOG Optical Scope (Sculpted Tube + Fiber Strip + Coated Blue Lens)
+        // 4) 4x ACOG Optical Scope (Sculpted Tube + Fiber Strip + Ultra-Clear Optical Lens)
         const acogGrp = new THREE.Group();
         addBox(acogGrp, 0.032, 0.018, 0.072, MAT.steelDark, 0, railY + 0.010, railZ);
         addCyl(acogGrp, 0.017, 0.017, 0.145, 16, MAT.gunmetal, 0, railY + 0.034, railZ);
         addCyl(acogGrp, 0.024, 0.017, 0.045, 16, MAT.steelDark, 0, railY + 0.034, railZ - 0.075);
-        addCyl(acogGrp, 0.019, 0.019, 0.004, 14, MAT.lensBlue, 0, railY + 0.034, railZ + 0.074);
-        addBox(acogGrp, 0.006, 0.006, 0.068, MAT.redDot, 0, railY + 0.054, railZ - 0.01);
+        addCyl(acogGrp, 0.019, 0.019, 0.002, 14, MAT.opticGlass, 0, railY + 0.034, railZ + 0.074);
+        addBox(acogGrp, 0.005, 0.005, 0.068, MAT.redDot, 0, railY + 0.054, railZ - 0.01);
         acogGrp.visible = false; root.add(acogGrp); attachments3D.acog4x = acogGrp;
 
         // 5) Tactical Vertical Foregrip
@@ -876,7 +890,46 @@
         if (obj.isMesh) { obj.frustumCulled = false; obj.renderOrder = 10; }
       });
 
-      return { group: root, meta, muzzlePos, ejectPos, flashGrp, anim, attachments3D };
+      return { group: root, meta, muzzlePos, ejectPos, flashGrp, anim, attachments3D, defaultOptic };
+    }
+
+    // Single source of truth for rail height & exact zeroed optic ADS alignment!
+    function getOpticRailY(weaponId) {
+      if (weaponId === 0) return 0.068;
+      if (weaponId === 3) return 0.098;
+      if (weaponId === 4) return 0.106;
+      return 0.084;
+    }
+
+    function getOpticAdsConfig(meta, attState) {
+      const opticId = (attState && attState.optic) || null;
+      const railY = getOpticRailY(meta.id);
+      if (opticId === 'reddot') {
+        const dotY = railY + 0.024;
+        const z = meta.id === 0 ? -0.26 : (meta.id === 3 ? -0.24 : -0.28);
+        return {
+          adsOffset: { x: 0.0, y: -dotY, z },
+          aimY: dotY,
+          hasScopeOverlay: false,
+          scopeLabel: ''
+        };
+      }
+      if (opticId === 'acog4x') {
+        const axisY = railY + 0.034;
+        return {
+          adsOffset: { x: 0.0, y: -axisY, z: -0.24 },
+          aimY: axisY,
+          hasScopeOverlay: true,
+          scopeLabel: '4× ACOG'
+        };
+      }
+      // Default built-in sight (M9A3 iron, M4A1 EOTech holo, M870 ghost-ring, Barrett 8x sniper, RPG ladder)
+      return {
+        adsOffset: { x: meta.adsOffset.x, y: meta.adsOffset.y, z: meta.adsOffset.z },
+        aimY: -meta.adsOffset.y,
+        hasScopeOverlay: meta.id === 3,
+        scopeLabel: meta.id === 3 ? '8× BARRETT' : ''
+      };
     }
 
     function applyAttachmentsToModel(vm, attState) {
@@ -885,6 +938,10 @@
       Object.keys(vm.attachments3D).forEach(k => {
         vm.attachments3D[k].visible = activeIds.has(k);
       });
+      // Hide built-in optic (EOTech holo, iron sights, Barrett 8x scope) whenever an external optic is mounted!
+      const hasCustomOptic = !!(attState && attState.optic);
+      if (vm.defaultOptic) vm.defaultOptic.visible = !hasCustomOptic;
+      if (vm.anim && vm.anim.slideOptic) vm.anim.slideOptic.visible = !hasCustomOptic;
     }
 
     const modelCache = new Map();
@@ -963,6 +1020,8 @@
       COUNT: WEAPON_CATALOG.length,
       getWeaponModel,
       applyAttachmentsToModel,
+      getOpticRailY,
+      getOpticAdsConfig,
       createPickupMesh,
       renderWeaponPreviews,
       getWeaponPreview: (id) => previewCache[id] || ''

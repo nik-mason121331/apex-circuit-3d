@@ -1235,8 +1235,16 @@
         if (a.adsSpeedMult) adsSpeedMult *= a.adsSpeedMult;
         if (a.suppressed) suppressed = true;
       });
+      // When reddot is mounted on Barrett sniper, use crisp fast reflex zoom (42°) instead of forced 8× sniper FOV
+      if (meta.id === 3 && eq.optic === 'reddot') adsFov = 42;
+      const opticCfg = weaponsHD.getOpticAdsConfig
+        ? weaponsHD.getOpticAdsConfig(meta, eq)
+        : { adsOffset: meta.adsOffset, aimY: -meta.adsOffset.y, hasScopeOverlay: meta.id === 3 || eq.optic === 'acog4x', scopeLabel: eq.optic === 'acog4x' ? '4× ACOG' : (meta.id === 3 ? '8× BARRETT' : '') };
       return {
         recoilMult, spreadMult, reloadMult, adsFov, adsSpeedMult, suppressed,
+        adsOffset: opticCfg.adsOffset,
+        hasScopeOverlay: !!opticCfg.hasScopeOverlay,
+        scopeLabel: opticCfg.scopeLabel || '',
         magSize: Math.max(meta.magSize, Math.round(meta.magSize * magMult)),
         reloadSec: meta.reloadSec * reloadMult
       };
@@ -2600,7 +2608,8 @@
       camera.rotation.x = fps.pitch + shakeY * 0.3;
       camera.rotation.z = fps.slideTimer > 0 ? 0.065 : 0;
 
-      const isSniperScopePre = currentVM && currentVM.meta.id === 3 && fps.adsBlend > 0.82;
+      const curMods = getWeaponMods(fps.weaponIdx);
+      const isSniperScopePre = !!(currentVM && curMods.hasScopeOverlay && fps.adsBlend > 0.78);
       if (fps.thirdPerson && !isSniperScopePre) {
         const backDist = 3.2 - fps.adsBlend * 1.35;
         const camBack = new THREE.Vector3(Math.sin(fps.yaw) * Math.cos(fps.pitch), -Math.sin(fps.pitch), Math.cos(fps.yaw) * Math.cos(fps.pitch)).normalize();
@@ -2621,7 +2630,6 @@
       }
 
       // Weapon Cooldown, Attachment-Scaled Reload & Articulated Left-Hand Animation
-      const curMods = getWeaponMods(fps.weaponIdx);
       if (fps.fireCooldown > 0) fps.fireCooldown -= pDt;
       let relPose = { tiltX: 0, tiltY: 0, tiltZ: 0, dropY: 0 };
       if (fps.reloading && currentVM) {
@@ -2654,8 +2662,19 @@
       fps.adsBlend += (targetAds - fps.adsBlend) * Math.min(1, rawDt * 13 * curMods.adsSpeedMult);
       const desiredFov = 68 + (curMods.adsFov - 68) * fps.adsBlend + fps.fovKick * (1 - fps.adsBlend * 0.85);
       if (Math.abs(camera.fov - desiredFov) > 0.05) { camera.fov = desiredFov; camera.updateProjectionMatrix(); }
-      const isSniperScope = currentVM && currentVM.meta.id === 3 && fps.adsBlend > 0.82;
-      const scopeEl = document.getElementById('fps-sniper-scope'); if (scopeEl) scopeEl.classList.toggle('active', !!isSniperScope);
+      const isSniperScope = !!(currentVM && curMods.hasScopeOverlay && fps.adsBlend > 0.78);
+      const scopeEl = document.getElementById('fps-sniper-scope');
+      if (scopeEl) {
+        scopeEl.classList.toggle('active', isSniperScope);
+        const magEl = scopeEl.querySelector('.scope-mag');
+        if (magEl && curMods.scopeLabel) magEl.textContent = curMods.scopeLabel;
+      }
+      const chEl = document.getElementById('fps-crosshair');
+      if (chEl) {
+        if (isSniperScope) chEl.style.opacity = '0';
+        else if (!fps.thirdPerson) chEl.style.opacity = String(Math.max(0, Math.min(1, 1 - (fps.adsBlend - 0.18) * 2.1)));
+        else chEl.style.opacity = '1';
+      }
       vmPivot.visible = fps.active && !isSniperScope && !fps.thirdPerson;
 
       fps.swayX += (0 - fps.swayX) * Math.min(1, dt * 10);
@@ -2663,17 +2682,25 @@
       fps.recoilKick += (0 - fps.recoilKick) * Math.min(1, dt * 14);
       fps.recoilPitch += (0 - fps.recoilPitch) * Math.min(1, dt * 12);
 
-      const bobAmp = mLen > 0.001 ? (1 - fps.adsBlend * 0.85) : 0.12;
+      // Lock 3D red-dot/optic dead-center onto exact bullet trajectory (0, 0) during ADS!
+      const adsDamp = Math.max(0, 1.0 - fps.adsBlend);
+      const bobAmp = (mLen > 0.001 ? 1.0 : 0.12) * adsDamp;
       const bobX = Math.cos(fps.bobTime) * 0.011 * bobAmp;
       const bobY = Math.abs(Math.sin(fps.bobTime)) * 0.012 * bobAmp;
-      const adsOff = (currentVM && currentVM.meta.adsOffset) || { x: 0, y: -0.105, z: -0.32 };
+      const swX = fps.swayX * adsDamp;
+      const swY = fps.swayY * adsDamp;
+      const adsOff = curMods.adsOffset || (currentVM && currentVM.meta.adsOffset) || { x: 0, y: -0.105, z: -0.32 };
       const hipX = 0.22, hipY = -0.20, hipZ = -0.44;
       vmSway.position.set(
-        hipX + (adsOff.x - hipX) * fps.adsBlend + bobX + fps.swayX,
-        hipY + (adsOff.y - hipY) * fps.adsBlend - bobY + fps.swayY - relPose.dropY,
+        hipX + (adsOff.x - hipX) * fps.adsBlend + bobX + swX,
+        hipY + (adsOff.y - hipY) * fps.adsBlend - bobY + swY - relPose.dropY,
         hipZ + (adsOff.z - hipZ) * fps.adsBlend + fps.recoilKick
       );
-      vmSway.rotation.set(fps.recoilPitch * 2.2 + relPose.tiltX, fps.swayX * 1.4 + relPose.tiltY, -fps.swayX * 1.8 + relPose.tiltZ);
+      vmSway.rotation.set(
+        fps.recoilPitch * (2.2 * adsDamp) + relPose.tiltX,
+        swX * 1.4 + relPose.tiltY,
+        -swX * 1.8 + relPose.tiltZ
+      );
 
       if (currentVM && !fps.reloading && currentVM.anim.slide) currentVM.anim.slide.position.z = fps.recoilKick * 0.58;
       if (fps.flashTimer > 0) {
