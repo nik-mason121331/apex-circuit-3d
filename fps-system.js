@@ -5642,8 +5642,9 @@
       const bobY = Math.abs(Math.sin(fps.bobTime)) * 0.012 * bobAmp;
       const swX = fps.swayX * adsDamp;
       const swY = fps.swayY * adsDamp;
-      const adsOff = curMods.adsOffset || (currentVM && currentVM.meta.adsOffset) || { x: 0, y: -0.105, z: -0.32 };
-      const hipX = 0.22, hipY = -0.20, hipZ = -0.44;
+      const adsOff = curMods.adsOffset || (currentVM && currentVM.meta.adsOffset) || { x: 0, y: -0.105, z: -0.24 };
+      const hipOff = (currentVM && currentVM.meta.hipOffset) || { x: 0.185, y: -0.162, z: -0.24, rotY: 0.05, rotX: 0.015 };
+      const hipX = hipOff.x, hipY = hipOff.y, hipZ = hipOff.z;
       vmSway.position.set(
         hipX + (adsOff.x - hipX) * fps.adsBlend + bobX + swX,
         hipY + (adsOff.y - hipY) * fps.adsBlend - bobY + swY - relPose.dropY - sp.z * (fps.ads ? 0.024 : 0.055),
@@ -5665,13 +5666,15 @@
         if (ddEl) ddEl.style.opacity = String(Math.min(1, fps.dirDmgTimer / 0.45).toFixed(2));
       }
 
-      // Snappy Knife Diagonal Slash + Spring-Driven Muzzle Climb (Stays Alive & Punchy in ADS too!)
+      // Snappy Knife Diagonal Slash + Natural Hipfire Cant (blends smoothly to 0 in ADS) + Spring-Driven Muzzle Climb!
       const kP = fps.knifeTimer > 0 ? Math.sin((fps.knifeTimer / 0.24) * Math.PI) : 0;
+      const hipRotX = (hipOff.rotX || 0) * adsDamp;
+      const hipRotY = (hipOff.rotY || 0) * adsDamp;
       vmSway.position.x -= kP * 0.24;
       vmSway.position.z -= kP * 0.14;
       vmSway.rotation.set(
-        sp.pitch * (fps.ads ? 0.52 : 1.05) + relPose.tiltX - kP * 0.55,
-        swX * 1.4 + relPose.tiltY + kP * 0.85,
+        hipRotX + sp.pitch * (fps.ads ? 0.52 : 1.05) + relPose.tiltX - kP * 0.55,
+        hipRotY + swX * 1.4 + relPose.tiltY + kP * 0.85,
         -swX * 1.8 + sp.roll * 0.65 + relPose.tiltZ + kP * 0.65
       );
 

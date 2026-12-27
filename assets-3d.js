@@ -13,23 +13,23 @@
     // Verified binary bounds: all 4 point straight down -Z (rotY: 0); vmOff calibrated to exact top-rail height!
     w0: {
       url: 'assets/models/w_pistol.glb', rotY: 0, sideRotY: -Math.PI * 0.5,
-      vmLen: 0.27, vmOff: [0, -0.032, -0.075], dropLen: 0.34,
+      vmLen: 0.34, vmOff: [0, -0.058, -0.06], dropLen: 0.36,
       shopLen: 0.36, shopRot: [0.08, -Math.PI * 0.5 + 0.34, 0]
     },
     w1: {
       url: 'assets/models/w_ar.glb', rotY: 0, sideRotY: -Math.PI * 0.5,
-      vmLen: 0.80, vmOff: [0, -0.006, -0.28], dropLen: 0.96,
+      vmLen: 0.96, vmOff: [0, -0.024, -0.16], dropLen: 0.98,
       shopLen: 0.66, shopRot: [0.06, -Math.PI * 0.5 + 0.28, 0],
       opticHideNodes: ['Sight', 'Sight_2', 'Switch1', 'Switch2']
     },
     w2: {
       url: 'assets/models/w_shotgun.glb', rotY: 0, sideRotY: -Math.PI * 0.5,
-      vmLen: 0.88, vmOff: [0, -0.003, -0.30], dropLen: 1.02,
+      vmLen: 1.04, vmOff: [0, -0.019, -0.20], dropLen: 1.04,
       shopLen: 0.68, shopRot: [0.06, -Math.PI * 0.5 + 0.26, 0]
     },
     w3: {
       url: 'assets/models/w_sniper.glb', rotY: 0, sideRotY: -Math.PI * 0.5,
-      vmLen: 1.06, vmOff: [0, 0.036, -0.36], dropLen: 1.18,
+      vmLen: 1.22, vmOff: [0, 0.026, -0.24], dropLen: 1.20,
       shopLen: 0.72, shopRot: [0.06, -Math.PI * 0.5 + 0.24, 0],
       alwaysHideNodes: ['Scope']
     },

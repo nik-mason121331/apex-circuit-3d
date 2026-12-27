@@ -293,7 +293,9 @@
         fireMode: 'semi', reloadStyle: 'pistol_mag', shellType: 'brass',
         rpm: 440, magSize: 15, startReserve: 45, maxReserve: 240, reloadSec: 1.55, damage: 38, pellets: 1,
         price: 0, ammoPrice: 35, ammoPack: 45,
-        spread: 0.0055, adsSpread: 0.0002, adsFov: 52, adsOffset: { x: 0.0, y: -0.088, z: -0.32 },
+        spread: 0.0055, adsSpread: 0.0002, adsFov: 52,
+        hipOffset: { x: 0.165, y: -0.152, z: -0.26, rotY: 0.048, rotX: 0.018 },
+        adsOffset: { x: 0.0, y: -0.086, z: -0.24 },
         recoilKick: 0.036, recoilPitch: 0.012,
         muzzleColor: 0xffb84d, tracerColor: 0xffe49e, sfxType: 'pistol', explosionRadius: 0,
         rarityColor: 0x94a3b8, dropWeight: 0,
@@ -305,7 +307,9 @@
         fireMode: 'auto', reloadStyle: 'rifle_mag', shellType: 'brass',
         rpm: 780, magSize: 30, startReserve: 60, maxReserve: 240, reloadSec: 1.85, damage: 36, pellets: 1,
         price: 240, ammoPrice: 35, ammoPack: 45,
-        spread: 0.006, adsSpread: 0.00025, adsFov: 44, adsOffset: { x: 0.0, y: -0.128, z: -0.28 },
+        spread: 0.006, adsSpread: 0.00025, adsFov: 44,
+        hipOffset: { x: 0.185, y: -0.162, z: -0.24, rotY: 0.055, rotX: 0.015 },
+        adsOffset: { x: 0.0, y: -0.124, z: -0.23 },
         recoilKick: 0.038, recoilPitch: 0.012,
         muzzleColor: 0xffb347, tracerColor: 0xffe49e, sfxType: 'ar', explosionRadius: 0,
         rarityColor: 0x38bdf8, dropWeight: 42,
@@ -317,7 +321,9 @@
         fireMode: 'semi', reloadStyle: 'shotgun_pump', shellType: 'shotgun_red',
         rpm: 84, magSize: 8, startReserve: 16, maxReserve: 64, reloadSec: 2.35, damage: 22, pellets: 8,
         price: 320, ammoPrice: 45, ammoPack: 12,
-        spread: 0.034, adsSpread: 0.016, adsFov: 50, adsOffset: { x: 0.0, y: -0.106, z: -0.30 },
+        spread: 0.034, adsSpread: 0.016, adsFov: 50,
+        hipOffset: { x: 0.185, y: -0.162, z: -0.23, rotY: 0.055, rotX: 0.015 },
+        adsOffset: { x: 0.0, y: -0.104, z: -0.24 },
         recoilKick: 0.115, recoilPitch: 0.044,
         muzzleColor: 0xff8c2b, tracerColor: 0xffd27a, sfxType: 'shotgun', explosionRadius: 0,
         rarityColor: 0xf97316, dropWeight: 32,
@@ -329,7 +335,9 @@
         fireMode: 'semi', reloadStyle: 'sniper_bolt', shellType: 'brass_heavy',
         rpm: 72, magSize: 10, startReserve: 8, maxReserve: 36, reloadSec: 2.75, damage: 195, pellets: 1,
         price: 520, ammoPrice: 70, ammoPack: 6,
-        spread: 0.012, adsSpread: 0.0, adsFov: 46, adsOffset: { x: 0.0, y: -0.118, z: -0.28 },
+        spread: 0.012, adsSpread: 0.0, adsFov: 46,
+        hipOffset: { x: 0.190, y: -0.172, z: -0.23, rotY: 0.050, rotX: 0.012 },
+        adsOffset: { x: 0.0, y: -0.118, z: -0.22 },
         recoilKick: 0.18, recoilPitch: 0.068,
         muzzleColor: 0xff942e, tracerColor: 0xffe799, sfxType: 'barrett', explosionRadius: 0,
         rarityColor: 0xc084fc, dropWeight: 18,
@@ -341,7 +349,9 @@
         fireMode: 'projectile', reloadStyle: 'rpg_warhead', shellType: 'none',
         rpm: 38, magSize: 1, startReserve: 4, maxReserve: 36, reloadSec: 2.35, damage: 280, pellets: 1,
         price: 720, ammoPrice: 70, ammoPack: 6,
-        spread: 0.003, adsSpread: 0.0, adsFov: 46, adsOffset: { x: 0.0, y: -0.146, z: -0.32 },
+        spread: 0.003, adsSpread: 0.0, adsFov: 46,
+        hipOffset: { x: 0.205, y: -0.172, z: -0.22, rotY: 0.045, rotX: 0.010 },
+        adsOffset: { x: 0.0, y: -0.146, z: -0.26 },
         recoilKick: 0.19, recoilPitch: 0.062,
         muzzleColor: 0xff6b22, tracerColor: 0xff8833, sfxType: 'launcher', explosionRadius: 16,
         rarityColor: 0xfacc15, dropWeight: 8,
@@ -498,8 +508,8 @@
       h.userData.isHand = true;
       h.position.set(x, y, z);
       h.rotation.set(rotX, side * 0.16, 0);
-      // Tapered tactical jacket forearm sleeve
-      addCyl(h, 0.032, 0.044, 0.24, 12, MAT.olive, side * 0.015, -0.042, 0.155, Math.PI / 2 - 0.24, side * 0.12, 0);
+      // Tapered tactical jacket forearm sleeve (extended cleanly toward shoulder so no chopped arm end shows!)
+      addCyl(h, 0.033, 0.048, 0.36, 12, MAT.olive, side * 0.022, -0.056, 0.215, Math.PI / 2 - 0.24, side * 0.12, 0);
       // Rounded wrist cuff + tactical watch/strap
       addCyl(h, 0.031, 0.033, 0.034, 12, MAT.gloveTrim, side * 0.004, -0.014, 0.052, Math.PI / 2 - 0.16, 0, 0);
       // Contoured palm + carbon knuckle shell
@@ -633,11 +643,11 @@
         addCyl(root, 0.0065, 0.0065, 0.006, 12, MAT.gripRub, 0, 0.047, -0.196); // Bore hole!
 
         if (includeHands) {
-          addTacticalHand(root, 0, -0.074, 0.050, 1, 0.25);
-          anim.leftHand = addTacticalHand(root, -0.032, -0.082, 0.042, -1, 0.22);
+          addTacticalHand(root, 0.004, -0.088, 0.028, 1, 0.24);
+          anim.leftHand = addTacticalHand(root, -0.028, -0.094, 0.018, -1, 0.22);
         }
-        muzzlePos.set(0, 0.047, -0.21);
-        ejectPos.set(0.032, 0.055, -0.038);
+        muzzlePos.set(0, 0.042, -0.23);
+        ejectPos.set(0.032, 0.052, -0.04);
 
       } else if (meta.id === 1) {
         // =====================================================================
@@ -706,10 +716,10 @@
         // Bare Iron Sights Only (ZERO built-in holographic/optic!)
         addOptic(defaultOptic, 'iron', 0.083, -0.05);
         if (includeHands) {
-          addTacticalHand(root, 0, -0.078, 0.065, 1, 0.24);
-          anim.leftHand = addTacticalHand(root, -0.032, -0.022, -0.35, -1, 0.12);
+          addTacticalHand(root, 0.004, -0.074, 0.044, 1, 0.24);
+          anim.leftHand = addTacticalHand(root, -0.028, -0.006, -0.33, -1, 0.12);
         }
-        muzzlePos.set(0, 0.045, -0.68);
+        muzzlePos.set(0, 0.045, -0.64);
         ejectPos.set(0.038, 0.050, -0.055);
 
       } else if (meta.id === 2) {
@@ -756,7 +766,7 @@
         pump.position.set(0, 0.016, -0.36);
         addCyl(pump, 0.029, 0.028, 0.22, 14, MAT.walnut, 0, 0, 0);
         for (let r = 0; r < 6; r++) addCyl(pump, 0.0305, 0.0305, 0.008, 14, MAT.gripRub, 0, 0, -0.08 + r * 0.032);
-        if (includeHands) anim.leftHand = addTacticalHand(pump, -0.028, -0.036, 0.01, -1, 0.12);
+        if (includeHands) anim.leftHand = addTacticalHand(pump, -0.022, -0.024, -0.05, -1, 0.12);
         root.add(pump);
         anim.pump = pump;
 
@@ -765,8 +775,8 @@
         addOptic(defaultOptic, 'tritium', 0.085, -0.04);
         addBox(root, 0.006, 0.016, 0.016, MAT.steelDark, 0, 0.086, -0.68);
         addBox(root, 0.0045, 0.0045, 0.0045, MAT.tritium, 0, 0.095, -0.675);
-        if (includeHands) addTacticalHand(root, 0, -0.072, 0.062, 1, 0.24);
-        muzzlePos.set(0, 0.056, -0.74);
+        if (includeHands) addTacticalHand(root, 0.004, -0.044, 0.034, 1, 0.22);
+        muzzlePos.set(0, 0.056, -0.72);
         ejectPos.set(0.038, 0.048, -0.065);
 
       } else if (meta.id === 3) {
@@ -830,10 +840,10 @@
         addPicatinnyRail(root, 0, 0.094, -0.32, 0.14);
         addOptic(defaultOptic, 'iron', 0.098, -0.06);
         if (includeHands) {
-          addTacticalHand(root, 0, -0.080, 0.062, 1, 0.24);
-          anim.leftHand = addTacticalHand(root, -0.036, -0.022, -0.34, -1, 0.10);
+          addTacticalHand(root, 0.005, -0.048, 0.044, 1, 0.22);
+          anim.leftHand = addTacticalHand(root, -0.024, -0.018, -0.34, -1, 0.10);
         }
-        muzzlePos.set(0, 0.052, -0.89);
+        muzzlePos.set(0, 0.052, -0.85);
         ejectPos.set(0.046, 0.056, -0.04);
 
       } else {
@@ -886,8 +896,9 @@
         anim.warhead = warhead;
 
         if (includeHands) {
-          addTacticalHand(root, 0, -0.062, -0.11, 1, 0.2);
-          anim.leftHand = addTacticalHand(root, -0.032, -0.052, -0.34, -1, 0.1);
+          addTacticalHand(root, 0.004, -0.066, -0.11, 1, 0.20);
+          anim.leftHand = addTacticalHand(root, -0.028, -0.058, -0.33, -1, 0.12);
+          root.scale.setScalar(1.12);
         }
         muzzlePos.set(0, 0.046, -0.88);
       }
