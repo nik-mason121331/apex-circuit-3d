@@ -141,28 +141,45 @@
       dirLight.shadow.mapSize.set(shadowRes, shadowRes);
       dirLight.shadow.camera.near = 20;
       dirLight.shadow.camera.far = 680;
-      const dCam = 98;
+      // Tighter high-precision shadow frustum (~6.6cm/texel on 2048px -> razor-sharp character & cover shadows!)
+      const dCam = isMobileDevice ? 74 : 68;
       dirLight.shadow.camera.left = -dCam;
       dirLight.shadow.camera.right = dCam;
       dirLight.shadow.camera.top = dCam;
       dirLight.shadow.camera.bottom = -dCam;
-      dirLight.shadow.bias = -0.00035;
-      dirLight.shadow.normalBias = 0.04;
+      dirLight.shadow.bias = -0.00028;
+      dirLight.shadow.normalBias = 0.032;
       scene.add(dirLight);
       scene.add(dirLight.target);
 
-      const _sunOffsetNight = new THREE.Vector3(145, 225, -185);
-      const _sunOffsetDusk = new THREE.Vector3(210, 96, -245);
-      const _sunOffsetDay = new THREE.Vector3(155, 270, -185);
+      // Subtle cool-tactical indoor fill bounce light for Sector-8 enclosed rooms (0 intensity outdoors!)
+      const indoorBounceLight = new THREE.PointLight(0xbbe6ff, 0.0, 26, 1.5);
+      scene.add(indoorBounceLight);
+
+      const _sunOffsetNight   = new THREE.Vector3(145, 215, -185);
+      const _sunOffsetDusk    = new THREE.Vector3(210, 96, -245);
+      const _sunOffsetDay     = new THREE.Vector3(155, 250, -185);
+      const _sunOffsetSector8 = new THREE.Vector3(65, 240, -75);
+      const _syncedSunDir     = new THREE.Vector3(0.62, 0.28, -0.73).normalize();
+      let urbanArena = null, sector8Arena = null, activeArenaImpl = null;
+      function getSyncedSunOffset() {
+        if (sector8Arena && activeArenaImpl === sector8Arena) {
+          return _sunOffsetSector8;
+        }
+        return state.timeMode === 'day'
+          ? _sunOffsetDay
+          : (state.timeMode === 'sunset' ? _sunOffsetDusk : _sunOffsetNight);
+      }
       function updateShadowFollow(tx, ty, tz) {
+        const isS8 = !!(sector8Arena && activeArenaImpl === sector8Arena);
+        indoorBounceLight.position.set(tx, ty + 2.8, tz);
+        indoorBounceLight.intensity = isS8 ? 0.92 : 0.0;
         if (!dirLight.castShadow) return;
         // Snap target to shadow texel grid so shadows stay razor-sharp with zero swimming!
         const texel = (dCam * 2) / shadowRes;
         const sx = Math.round(tx / texel) * texel;
         const sz = Math.round(tz / texel) * texel;
-        const off = state.timeMode === 'day'
-          ? _sunOffsetDay
-          : (state.timeMode === 'sunset' ? _sunOffsetDusk : _sunOffsetNight);
+        const off = getSyncedSunOffset();
         dirLight.target.position.set(sx, ty, sz);
         dirLight.position.set(sx + off.x, ty + off.y, sz + off.z);
         dirLight.target.updateMatrixWorld();
@@ -202,6 +219,8 @@
         dirLight.castShadow = useShadows;
         renderer.shadowMap.needsUpdate = useShadows;
         postFX.enabled = postFX.supported && (q === 'ultra' || (!isMobileDevice && q === 'high'));
+        postFX.enableFXAA = (q === 'ultra' || q === 'high');
+        postFX.enableSSAO = postFX.hasDepthTex && (q === 'ultra' || (!isMobileDevice && q === 'high'));
         const baseBloom = state.timeMode === 'day' ? 0.28 : (state.timeMode === 'sunset' ? 0.44 : 0.62);
         postFX.bloomStrength = q === 'ultra' ? baseBloom : baseBloom * 0.72;
         renderer.toneMapping = postFX.enabled ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
@@ -277,20 +296,27 @@
          ========================================================= */
       const APEX_CAR_SCALE = 1.46;
 
-      // Multi-Mode HDR PMREM Environment Maps (Golden-Hour Sunset, Bright Tropical Day, Metro Night, Studio Garage)
+      // Multi-Mode True-HDR PMREM Environment Maps (Day, Golden-Hour Sunset, Metro Night, Studio Garage, AND Sector-8 Indoor Facility!)
       const envMaps = {
         day: window.ApexFX.buildPhotorealEnvMap(renderer, 'day'),
         dusk: window.ApexFX.buildPhotorealEnvMap(renderer, 'dusk'),
         nightCity: window.ApexFX.buildPhotorealEnvMap(renderer, 'nightCity'),
-        garage: window.ApexFX.buildPhotorealEnvMap(renderer, 'garage')
+        garage: window.ApexFX.buildPhotorealEnvMap(renderer, 'garage'),
+        facility: window.ApexFX.buildPhotorealEnvMap(renderer, 'facility')
       };
       function syncEnvMap() {
+        const isSector8Now = !!(sector8Arena && activeArenaImpl === sector8Arena);
         let chosen;
         if (gameScreen === 'car') chosen = envMaps.garage;
+        else if (isSector8Now) chosen = envMaps.facility;
         else if (state.timeMode === 'day') chosen = envMaps.day;
         else if (state.timeMode === 'sunset') chosen = envMaps.dusk;
         else chosen = envMaps.nightCity;
         if (chosen && chosen.texture) scene.environment = chosen.texture;
+        if (postFX) postFX.indoorMode = isSector8Now ? 1.0 : 0.0;
+        if (weaponsHD && weaponsHD.setEnvironmentScale) {
+          weaponsHD.setEnvironmentScale(isSector8Now ? 0.65 : (state.timeMode === 'night' ? 0.82 : 1.0));
+        }
       }
       if (envMaps.dusk && envMaps.dusk.texture) scene.environment = envMaps.dusk.texture;
 
@@ -1730,9 +1756,9 @@
         registerSharedMats,
         buildingMats: worldHD.MATS.buildings
       });
-      const urbanArena = window.ApexArena.createArenaSystem();
-      const sector8Arena = window.ApexSector8 ? window.ApexSector8.createSector8System() : null;
-      let activeArenaImpl = urbanArena;
+      urbanArena = window.ApexArena.createArenaSystem();
+      sector8Arena = window.ApexSector8 ? window.ApexSector8.createSector8System() : null;
+      activeArenaImpl = urbanArena;
       arenaSystem = new Proxy({}, {
         get(_, prop) {
           const val = activeArenaImpl[prop];
@@ -4164,6 +4190,12 @@
         skyObj.uniforms.uDay.value = isDay ? 1.0 : 0.0;
         skyObj.uniforms.uIsCity.value = 1.0;
 
+        // 1:1 EXACT SUN DIRECTION SYNC across Sky Dome, Directional Shadows, Ocean Specular & Sun Shafts!
+        const rawSunOff = isDay ? _sunOffsetDay : (isSunset ? _sunOffsetDusk : _sunOffsetNight);
+        _syncedSunDir.copy(rawSunOff).normalize();
+        if (skyObj.uniforms.uSunDir) skyObj.uniforms.uSunDir.value.copy(_syncedSunDir);
+        if (postFX.sunDirWorld) postFX.sunDirWorld.copy(_syncedSunDir);
+
         if (groundUniforms && groundUniforms.uTimeOfDay) {
           groundUniforms.uTimeOfDay.value = isDay ? 2.0 : (isSunset ? 1.0 : 0.0);
         }
@@ -4293,6 +4325,7 @@
             if ((player.points || 0) < 60) { player.points = 60; saveProfile(); }
             const chosenKind = (mp.inRace && mp.mpMapKind) ? mp.mpMapKind : state.mapKind;
             activeArenaImpl = (chosenKind === 'sector8' && sector8Arena) ? sector8Arena : urbanArena;
+            syncEnvMap();
             if (arenaSystem) {
               if (activeArenaImpl === sector8Arena) {
                 sector8Arena.buildArena({ arenaGroup, physicsWorld });
@@ -6834,6 +6867,7 @@
           if (sector8SizeBar) sector8SizeBar.style.display = kind === 'sector8' ? 'block' : 'none';
           // Live 3D Title Background Preview Switch (Urban Warzone <-> Sector-8 Labyrinth!)
           activeArenaImpl = (kind === 'sector8' && sector8Arena) ? sector8Arena : urbanArena;
+          syncEnvMap();
           if (arenaSystem) {
             if (activeArenaImpl === sector8Arena) sector8Arena.buildArena({ arenaGroup, physicsWorld });
             else urbanArena.buildArena({ arenaGroup, scale: state.mapScale || 2, physicsWorld });
@@ -7212,6 +7246,7 @@
           }
           if (arenaSystem) {
             arenaSystem.updateArena(simDt, tSec, state.timeMode, null, 0, {
+              sunDir: _syncedSunDir,
               fogColor: scene.fog.color,
               fogDensity: scene.fog.density
             });
@@ -7252,7 +7287,8 @@
           }
           drawMinimap();
           skyDome.position.copy(camera.position);
-          if (dirLight.castShadow && (shadowTick++ & 1) === 0) renderer.shadowMap.needsUpdate = true;
+          // Every-frame shadow update on desktop (ZERO 30Hz shadow lag while sprinting/turning!)
+          if (dirLight.castShadow && (!isMobileDevice || (shadowTick++ & 1) === 0)) renderer.shadowMap.needsUpdate = true;
           postFX.render(scene, camera);
 
           // Mobile auto-scaler: keep locked 60fps even on older phones
@@ -7296,7 +7332,7 @@
             updateShadowFollow(0, 0, 12);
           }
           if (camera.fov !== 46) { camera.fov = 46; camera.updateProjectionMatrix(); }
-          if (arenaSystem) arenaSystem.updateArena(dt, tSec, state.timeMode, null, 0, { fogColor: scene.fog.color, fogDensity: scene.fog.density });
+          if (arenaSystem) arenaSystem.updateArena(dt, tSec, state.timeMode, null, 0, { sunDir: _syncedSunDir, fogColor: scene.fog.color, fogDensity: scene.fog.density });
         } else if (gameScreen === 'map') {
           const ang = tSec * 0.16;
           const rad = 185;

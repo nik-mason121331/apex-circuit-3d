@@ -152,69 +152,136 @@
       return tex;
     }
 
-    // GTA6-GRADE MATTE PHOTOREALISTIC COARSE-AGGREGATE TARMAC + BOARD CONCRETE + CORRUGATED STEEL PBR!
+    // GTA6-GRADE MATTE PHOTOREALISTIC COARSE-AGGREGATE TARMAC + ARCHITECTURAL FULL-PBR SUITES!
     const tacAsphalt = window.ApexFX.createTacticalAsphaltSuite(16);
-    tacAsphalt.map.repeat.set(62, 62);
-    tacAsphalt.normalMap.repeat.set(62, 62);
-    tacAsphalt.roughnessMap.repeat.set(62, 62);
+    tacAsphalt.map.repeat.set(38, 38);
+    tacAsphalt.normalMap.repeat.set(38, 38);
+    tacAsphalt.roughnessMap.repeat.set(38, 38);
     const tarmacMat = new THREE.MeshStandardMaterial({
       map: tacAsphalt.map,
       normalMap: tacAsphalt.normalMap,
-      normalScale: new THREE.Vector2(1.35, 1.35),
+      normalScale: new THREE.Vector2(0.76, 0.76),
       roughnessMap: tacAsphalt.roughnessMap,
       roughness: 1.0,
       metalness: 0.04,
-      envMapIntensity: 0.62
+      envMapIntensity: 0.68
     });
     const wetArenaUniforms = window.ApexFX.enhanceTacticalGroundMaterial(tarmacMat);
     const waterObj = window.ApexFX.createPhotorealWaterMaterial();
-    const skylineSuites = window.ApexFX.createBuildingFacadeSuites(8);
-    const skylineMats = skylineSuites.slice(0, 4).map(s => new THREE.MeshStandardMaterial({
+    const blueZoneFx = window.ApexFX.createBlueZoneShaderMaterial();
+    const skylineSuites = window.ApexFX.createBuildingFacadeSuites(16);
+    const skylineMats = skylineSuites.map(s => new THREE.MeshStandardMaterial({
       map: s.map, emissive: 0xffe4b8, emissiveMap: s.emissiveMap, emissiveIntensity: 0.65,
-      roughnessMap: s.roughnessMap, roughness: 0.82, metalness: 0.24, envMapIntensity: 1.2
+      roughnessMap: s.roughnessMap, roughness: 0.80, metalness: 0.28, envMapIntensity: 1.25
     }));
 
+    const archPBR   = window.ApexFX.createArchitecturalPBRSuites(16);
+    const tirePBR   = window.ApexFX.createTirePBR(16);
     const boardConc = window.ApexFX.createBoardConcreteSuite(16);
     const cRed   = window.ApexFX.createCorrugatedSteelSuite('#7e2622', '#522214', 'VICE-01', 16);
     const cBlue  = window.ApexFX.createCorrugatedSteelSuite('#1f456b', '#522818', 'PORT-04', 16);
     const cOlive = window.ApexFX.createCorrugatedSteelSuite('#3a4833', '#522a16', 'MIL-09', 16);
     const cRust  = window.ApexFX.createCorrugatedSteelSuite('#6c3e26', '#4a2112', 'APEX-77', 16);
 
+    const concreteMat = new THREE.MeshStandardMaterial({
+      map: boardConc.map, normalMap: boardConc.normalMap, normalScale: new THREE.Vector2(1.05, 1.05),
+      roughnessMap: boardConc.roughnessMap, roughness: 1.0, metalness: 0.04
+    });
+    window.ApexFX.enhanceArchitecturalPBR(concreteMat, { worldUvScale: 0.22, baseboardAO: 0.44, weathering: 0.28, cacheTag: 'urban_conc' });
+
+    const bldgExtMat = new THREE.MeshStandardMaterial({
+      map: boardConc.map, normalMap: boardConc.normalMap, normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: boardConc.roughnessMap, color: 0xd8dce2, roughness: 0.94, metalness: 0.05
+    });
+    window.ApexFX.enhanceArchitecturalPBR(bldgExtMat, { worldUvScale: 0.19, baseboardAO: 0.48, weathering: 0.30, cacheTag: 'urban_ext' });
+
+    const bldgWallInMat = new THREE.MeshStandardMaterial({
+      map: archPBR.plasterInterior.map, normalMap: archPBR.plasterInterior.normalMap, normalScale: new THREE.Vector2(0.65, 0.65),
+      roughnessMap: archPBR.plasterInterior.roughnessMap, color: 0xd2d8e0, roughness: 1.0, metalness: 0.02
+    });
+    window.ApexFX.enhanceArchitecturalPBR(bldgWallInMat, { worldUvScale: 0.30, baseboardAO: 0.38, weathering: 0.16, cacheTag: 'urban_in' });
+
+    const bldgTileMat = new THREE.MeshStandardMaterial({
+      map: archPBR.ceramicTile.map, normalMap: archPBR.ceramicTile.normalMap, normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: archPBR.ceramicTile.roughnessMap, roughness: 0.92, metalness: 0.06
+    });
+    window.ApexFX.enhanceArchitecturalPBR(bldgTileMat, { worldUvScale: 0.38, baseboardAO: 0.0, weathering: 0.14, cacheTag: 'urban_tile' });
+
+    const sidewalkMat = new THREE.MeshStandardMaterial({
+      map: boardConc.map, normalMap: boardConc.normalMap, normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: boardConc.roughnessMap, color: 0xbcc1c8, roughness: 0.96, metalness: 0.02
+    });
+    window.ApexFX.enhanceArchitecturalPBR(sidewalkMat, { worldUvScale: 0.26, baseboardAO: 0.0, weathering: 0.24, cacheTag: 'urban_sw' });
+
+    const cafeWoodMat = new THREE.MeshStandardMaterial({
+      map: archPBR.cafeWood.map, normalMap: archPBR.cafeWood.normalMap, normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: archPBR.cafeWood.roughnessMap, roughness: 0.92, metalness: 0.05
+    });
+    window.ApexFX.enhanceArchitecturalPBR(cafeWoodMat, { worldUvScale: 0.45, baseboardAO: 0.22, weathering: 0.12, cacheTag: 'urban_wood' });
+
     const MAT = {
       tarmac: tarmacMat,
-      concrete: new THREE.MeshStandardMaterial({ map: boardConc.map, normalMap: boardConc.normalMap, normalScale: new THREE.Vector2(1.15, 1.15), roughnessMap: boardConc.roughnessMap, roughness: 1.0, metalness: 0.04 }),
-      steelDeck: new THREE.MeshStandardMaterial({ map: makeConcreteTex(312, [74, 80, 90], true), roughness: 0.72, metalness: 0.45 }),
-      rampMat: new THREE.MeshStandardMaterial({ map: makeRampStripeTex(), roughness: 0.74, metalness: 0.22 }),
-      containerRed:   new THREE.MeshStandardMaterial({ map: cRed.map,   normalMap: cRed.normalMap,   normalScale: new THREE.Vector2(1.4, 1.4), roughnessMap: cRed.roughnessMap,   roughness: 0.92, metalness: 0.42, envMapIntensity: 0.9 }),
-      containerBlue:  new THREE.MeshStandardMaterial({ map: cBlue.map,  normalMap: cBlue.normalMap,  normalScale: new THREE.Vector2(1.4, 1.4), roughnessMap: cBlue.roughnessMap,  roughness: 0.92, metalness: 0.42, envMapIntensity: 0.9 }),
-      containerOlive: new THREE.MeshStandardMaterial({ map: cOlive.map, normalMap: cOlive.normalMap, normalScale: new THREE.Vector2(1.4, 1.4), roughnessMap: cOlive.roughnessMap, roughness: 0.92, metalness: 0.38, envMapIntensity: 0.85 }),
-      containerRust:  new THREE.MeshStandardMaterial({ map: cRust.map,  normalMap: cRust.normalMap,  normalScale: new THREE.Vector2(1.4, 1.4), roughnessMap: cRust.roughnessMap,  roughness: 0.95, metalness: 0.34, envMapIntensity: 0.8 }),
-      crate:   new THREE.MeshStandardMaterial({ map: makeCrateTex(), roughness: 0.86, metalness: 0.03 }),
-      sandbag: new THREE.MeshStandardMaterial({ map: makeSandbagTex(), roughness: 0.94, metalness: 0.02 }),
-      tire:    new THREE.MeshStandardMaterial({ color: 0x1a1d22, roughness: 0.94, metalness: 0.04 }),
-      fencePost: new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.78, roughness: 0.38, envMapIntensity: 1.1 }),
+      concrete: concreteMat,
+      steelDeck: new THREE.MeshStandardMaterial({
+        map: archPBR.steelChecker.map, normalMap: archPBR.steelChecker.normalMap, normalScale: new THREE.Vector2(1.1, 1.1),
+        roughnessMap: archPBR.steelChecker.roughnessMap, roughness: 0.88, metalness: 0.56
+      }),
+      rampMat: new THREE.MeshStandardMaterial({
+        map: archPBR.hazardRamp.map, normalMap: archPBR.hazardRamp.normalMap, normalScale: new THREE.Vector2(1.0, 1.0),
+        roughnessMap: archPBR.hazardRamp.roughnessMap, roughness: 0.92, metalness: 0.22
+      }),
+      containerRed:   new THREE.MeshStandardMaterial({ map: cRed.map,   normalMap: cRed.normalMap,   normalScale: new THREE.Vector2(1.3, 1.3), roughnessMap: cRed.roughnessMap,   roughness: 0.92, metalness: 0.42, envMapIntensity: 0.9 }),
+      containerBlue:  new THREE.MeshStandardMaterial({ map: cBlue.map,  normalMap: cBlue.normalMap,  normalScale: new THREE.Vector2(1.3, 1.3), roughnessMap: cBlue.roughnessMap,  roughness: 0.92, metalness: 0.42, envMapIntensity: 0.9 }),
+      containerOlive: new THREE.MeshStandardMaterial({ map: cOlive.map, normalMap: cOlive.normalMap, normalScale: new THREE.Vector2(1.3, 1.3), roughnessMap: cOlive.roughnessMap, roughness: 0.92, metalness: 0.38, envMapIntensity: 0.85 }),
+      containerRust:  new THREE.MeshStandardMaterial({ map: cRust.map,  normalMap: cRust.normalMap,  normalScale: new THREE.Vector2(1.3, 1.3), roughnessMap: cRust.roughnessMap,  roughness: 0.95, metalness: 0.34, envMapIntensity: 0.8 }),
+      crate: new THREE.MeshStandardMaterial({
+        map: archPBR.woodCrate.map, normalMap: archPBR.woodCrate.normalMap, normalScale: new THREE.Vector2(1.15, 1.15),
+        roughnessMap: archPBR.woodCrate.roughnessMap, roughness: 0.95, metalness: 0.04
+      }),
+      sandbag: new THREE.MeshStandardMaterial({
+        map: archPBR.sandbagWoven.map, normalMap: archPBR.sandbagWoven.normalMap, normalScale: new THREE.Vector2(1.35, 1.35),
+        roughnessMap: archPBR.sandbagWoven.roughnessMap, roughness: 0.98, metalness: 0.02
+      }),
+      tire: new THREE.MeshStandardMaterial({
+        map: tirePBR.map, normalMap: tirePBR.normalMap, normalScale: new THREE.Vector2(1.2, 1.2),
+        color: 0x262a32, roughness: 0.92, metalness: 0.04
+      }),
+      fencePost: new THREE.MeshStandardMaterial({
+        map: archPBR.brushedSteel.map, normalMap: archPBR.brushedSteel.normalMap, normalScale: new THREE.Vector2(0.8, 0.8),
+        roughnessMap: archPBR.brushedSteel.roughnessMap, color: 0x64748b, metalness: 0.78, roughness: 0.72, envMapIntensity: 1.0
+      }),
       fenceMesh: new THREE.MeshStandardMaterial({
         map: makeChainlinkTex(), transparent: true, alphaTest: 0.25,
         side: THREE.DoubleSide, metalness: 0.72, roughness: 0.42
       }),
-      wreckBody:  new THREE.MeshStandardMaterial({ color: 0x3b424c, roughness: 0.58, metalness: 0.48, envMapIntensity: 1.0 }),
-      wreckGlass: new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.14, metalness: 0.82, envMapIntensity: 1.4 }),
-      floodGlow:  new THREE.MeshStandardMaterial({ color: 0xfff3d6, emissive: 0xffd584, emissiveIntensity: 2.8 }),
-      // Architectural Building Interior & Urban Street Materials!
-      bldgExt:    new THREE.MeshStandardMaterial({ map: boardConc.map, normalMap: boardConc.normalMap, normalScale: new THREE.Vector2(1.0, 1.0), color: 0xd8dce2, roughness: 0.86, metalness: 0.05 }),
-      bldgWallIn: new THREE.MeshStandardMaterial({ color: 0xcbd2da, roughness: 0.88, metalness: 0.03 }),
-      bldgTile:   new THREE.MeshStandardMaterial({ map: makeConcreteTex(551, [168, 172, 176], true), roughness: 0.72, metalness: 0.08 }),
-      cafeWood:   new THREE.MeshStandardMaterial({ color: 0x7c5334, roughness: 0.72, metalness: 0.06 }),
-      darkSteel:  new THREE.MeshStandardMaterial({ color: 0x242a34, roughness: 0.45, metalness: 0.75 }),
-      deskMat:    new THREE.MeshStandardMaterial({ color: 0x3b4250, roughness: 0.62, metalness: 0.25 }),
-      screenGlow: new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 2.2, roughness: 0.2 }),
-      lampTube:   new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0xe2f1ff, emissiveIntensity: 2.6 }),
-      warmLamp:   new THREE.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xffcf86, emissiveIntensity: 2.6 }),
-      sidewalk:   new THREE.MeshStandardMaterial({ map: boardConc.map, color: 0xb8bcc2, roughness: 0.92, metalness: 0.02 }),
-      roadStripe: new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.68, depthWrite: false }),
-      roadYellow: new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.75, depthWrite: false }),
-      glassPane:  new THREE.MeshPhysicalMaterial({ color: 0xa5d8f3, roughness: 0.08, metalness: 0.12, transparent: true, opacity: 0.36, side: THREE.DoubleSide }),
-      ocean: waterObj.material
+      wreckBody: new THREE.MeshStandardMaterial({
+        map: archPBR.wreckMetal.map, normalMap: archPBR.wreckMetal.normalMap, normalScale: new THREE.Vector2(1.1, 1.1),
+        roughnessMap: archPBR.wreckMetal.roughnessMap, roughness: 0.90, metalness: 0.48, envMapIntensity: 0.95
+      }),
+      wreckGlass: new THREE.MeshPhysicalMaterial({ color: 0x111827, roughness: 0.12, metalness: 0.82, clearcoat: 0.8, envMapIntensity: 1.3 }),
+      floodGlow:  new THREE.MeshStandardMaterial({ color: 0xfff3d6, emissive: 0xffd584, emissiveIntensity: 2.2 }),
+      // Architectural Building Interior & Urban Street FULL-PBR Materials!
+      bldgExt:    bldgExtMat,
+      bldgWallIn: bldgWallInMat,
+      bldgTile:   bldgTileMat,
+      cafeWood:   cafeWoodMat,
+      darkSteel:  new THREE.MeshStandardMaterial({
+        map: archPBR.brushedSteel.map, normalMap: archPBR.brushedSteel.normalMap, normalScale: new THREE.Vector2(0.85, 0.85),
+        roughnessMap: archPBR.brushedSteel.roughnessMap, color: 0x3b4454, roughness: 0.76, metalness: 0.74
+      }),
+      deskMat:    new THREE.MeshStandardMaterial({
+        map: archPBR.brushedSteel.map, normalMap: archPBR.brushedSteel.normalMap, normalScale: new THREE.Vector2(0.55, 0.55),
+        roughnessMap: archPBR.brushedSteel.roughnessMap, color: 0x525c6e, roughness: 0.74, metalness: 0.22
+      }),
+      screenGlow: new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.7, roughness: 0.18 }),
+      lampTube:   new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0xe2f1ff, emissiveIntensity: 2.0 }),
+      warmLamp:   new THREE.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xffcf86, emissiveIntensity: 2.0 }),
+      sidewalk:   sidewalkMat,
+      // Physically lit weathered asphalt paint markings (react to Day/Sunset/Night instead of neon night-glow!)
+      roadStripe: new THREE.MeshStandardMaterial({ color: 0xdbe3ee, alphaMap: archPBR.roadPaintAlpha, transparent: true, opacity: 0.76, roughness: 0.90, metalness: 0.02, depthWrite: false }),
+      roadYellow: new THREE.MeshStandardMaterial({ color: 0xe89b14, alphaMap: archPBR.roadPaintAlpha, transparent: true, opacity: 0.82, roughness: 0.88, metalness: 0.02, depthWrite: false }),
+      glassPane:  new THREE.MeshPhysicalMaterial({ color: 0xa5d8f3, roughness: 0.06, metalness: 0.12, clearcoat: 0.9, transparent: true, opacity: 0.34, side: THREE.DoubleSide }),
+      ocean: waterObj.mat
     };
 
     // BATTLE ROYALE SHRINKING BLUE ZONE (Dynamically scaled to 2x=720m or 4x=1440m -> Boss spawns at max shrink!)
@@ -325,11 +392,14 @@
         }
       };
 
-      // Scale asphalt texture repeat cleanly with mapScale so pavement stays razor sharp!
-      const texRep = 62 * mapScale;
+      // Physically calibrated coarse-aggregate tarmac repeat (ZERO micro-tile worm aliasing!)
+      const texRep = 38 * mapScale;
       if (MAT.tarmac.map) MAT.tarmac.map.repeat.set(texRep, texRep);
       if (MAT.tarmac.normalMap) MAT.tarmac.normalMap.repeat.set(texRep, texRep);
       if (MAT.tarmac.roughnessMap) MAT.tarmac.roughnessMap.repeat.set(texRep, texRep);
+      if (waterObj && waterObj.uniforms && waterObj.uniforms.uArenaRadius) {
+        waterObj.uniforms.uArenaRadius.value = ARENA_RADIUS;
+      }
 
       // 1) Circular Matte Coarse-Aggregate Asphalt Floor
       const floorGeo = new THREE.CircleGeometry(ARENA_RADIUS + 2, 96);
@@ -341,8 +411,8 @@
       arenaGroup.add(floorMesh);
       coverMeshes.push(floorMesh);
 
-      // Subtle weathered combat-zone tarmac lane stencils
-      const laneMat = new THREE.MeshBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.22, depthWrite: false });
+      // Subtle weathered combat-zone tarmac lane stencils (properly lit MeshStandardMaterial!)
+      const laneMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, alphaMap: archPBR.roadPaintAlpha, transparent: true, opacity: 0.26, roughness: 0.92, metalness: 0.02, depthWrite: false });
       [132, 320, mapScale === 4 ? 760 : 520].forEach(rad => {
         if (rad >= ARENA_RADIUS - 30) return;
         const ringG = new THREE.RingGeometry(rad, rad + 0.85, 84); ringG.rotateX(-Math.PI / 2);
@@ -1347,16 +1417,16 @@
         addCoverOBB(cx + Math.cos(a + 0.04) * 2.4, cz + Math.sin(a + 0.04) * 2.4, 1.8, 1.4, 1.8, a + 0.3, MAT.crate, 'wood', 'crate', { destructible: true, hp: 32 });
       }
 
-      // Distant Lit Vice Metropolis Skyline across the ocean outside the fence!
+      // Distant Lit Vice Metropolis Skyline across the animated coastal ocean (uses ALL 8 facade suites + crowns!)
       const bGeo = new THREE.BoxGeometry(1, 1, 1);
       skylineMats.forEach((sMat, mi) => {
-        const count = 14;
+        const count = 8;
         const bInst = new THREE.InstancedMesh(bGeo, sMat, count);
         for (let i = 0; i < count; i++) {
           const idx = i * skylineMats.length + mi;
           const a = (idx / (count * skylineMats.length)) * Math.PI * 2;
-          const dist = ARENA_RADIUS + 240 + (idx % 4) * 140;
-          const h = 85 + ((idx * 37) % 190);
+          const dist = ARENA_RADIUS + 240 + (idx % 4) * 145;
+          const h = 95 + ((idx * 37) % 210);
           dummy.position.set(Math.cos(a) * dist, h * 0.5 - 2, Math.sin(a) * dist);
           dummy.rotation.set(0, -a, 0);
           dummy.scale.set(34 + (idx % 3) * 16, h, 34 + ((idx * 2) % 3) * 14);
@@ -1367,21 +1437,17 @@
         arenaGroup.add(bInst);
       });
 
-      // Glowing Translucent Electric-Blue Battle Royale Storm Wall (자기장)
-      const bzWallMat = new THREE.MeshBasicMaterial({
-        color: 0x0ea5e9, transparent: true, opacity: 0.18,
-        side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
-      });
-      blueZone.wallMesh = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 72, 64, 1, true), bzWallMat);
-      blueZone.wallMesh.position.y = 36;
+      // Next-Gen Animated GLSL Hexagonal Tactical Storm Forcefield Wall (자기장)
+      blueZone.wallMesh = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 86, 80, 1, true), blueZoneFx.mat);
+      blueZone.wallMesh.position.y = 43;
       blueZone.wallMesh.scale.set(blueZone.radius, 1, blueZone.radius);
       arenaGroup.add(blueZone.wallMesh);
 
       const bzRingMat = new THREE.MeshBasicMaterial({
-        color: 0x38bdf8, transparent: true, opacity: 0.72,
+        color: 0x38bdf8, transparent: true, opacity: 0.78,
         side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
       });
-      blueZone.ringMesh = new THREE.Mesh(new THREE.RingGeometry(0.988, 1.0, 64), bzRingMat);
+      blueZone.ringMesh = new THREE.Mesh(new THREE.RingGeometry(0.988, 1.0, 80), bzRingMat);
       blueZone.ringMesh.rotation.x = -Math.PI / 2;
       blueZone.ringMesh.position.y = 0.06;
       blueZone.ringMesh.scale.set(blueZone.radius, blueZone.radius, 1);
@@ -1537,8 +1603,15 @@
       waterObj.uniforms.uDusk.value = isSunset ? 1.0 : 0.0;
       waterObj.uniforms.uDay.value  = isDay ? 1.0 : 0.0;
       waterObj.uniforms.uIsCity.value = 1.0;
+      if (opts.sunDir && waterObj.uniforms.uSunDir) waterObj.uniforms.uSunDir.value.copy(opts.sunDir);
       if (opts.fogColor) waterObj.uniforms.uFogColor.value.copy(opts.fogColor);
       if (opts.fogDensity !== undefined) waterObj.uniforms.uFogDensity.value = opts.fogDensity;
+
+      if (blueZoneFx && blueZoneFx.uniforms) {
+        blueZoneFx.uniforms.uTime.value = tSec;
+        blueZoneFx.uniforms.uRadius.value = blueZone.radius;
+        blueZoneFx.uniforms.uUrgency.value = blueZone.shrinking ? 1.0 : (blueZone.phase >= 3 ? 0.65 : 0.15);
+      }
 
       const winEm = isNight ? 1.25 : (isSunset ? 0.55 : 0.08);
       skylineMats.forEach(m => { m.emissiveIntensity = winEm; });

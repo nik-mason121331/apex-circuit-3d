@@ -1929,6 +1929,7 @@
       return true;
     }
 
+    const vfxSprites = (window.ApexFX && window.ApexFX.createTacticalVFXSprites) ? window.ApexFX.createTacticalVFXSprites() : null;
     const bulletGeo = new THREE.CylinderGeometry(0.012, 0.016, 0.22, 6); bulletGeo.rotateX(Math.PI / 2);
     const bulletMat = new THREE.MeshBasicMaterial({ color: 0xffdf85 });
     const enemyBulletMat = new THREE.MeshBasicMaterial({ color: 0xff3b30 });
@@ -1937,29 +1938,72 @@
     const enemyTrailMat = new THREE.MeshBasicMaterial({ color: 0xff2a3c, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
 
     const puffGeo   = new THREE.DodecahedronGeometry(0.65, 1);
-    const sparkGeo  = new THREE.BoxGeometry(0.09, 0.09, 0.28);
-    const dropGeo   = new THREE.SphereGeometry(0.085, 6, 5);
-    const dropMat   = new THREE.MeshPhysicalMaterial({ color: 0xdcf4ff, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.88, clearcoat: 1.0 });
+    // Velocity-stretched additive incandescent spark streak plane (replaces BoxGeometry bricks!)
+    const sparkGeo  = new THREE.PlaneGeometry(0.11, 0.56); sparkGeo.rotateX(Math.PI * 0.5);
+    const dropGeo   = new THREE.SphereGeometry(0.068, 6, 5);
+    const dropMat   = new THREE.MeshPhysicalMaterial({ color: 0xdcf4ff, roughness: 0.06, metalness: 0.08, transparent: true, opacity: 0.86, clearcoat: 1.0 });
     const plumeGeo  = new THREE.ConeGeometry(0.34, 1.5, 8);
-    const rippleGeo = new THREE.RingGeometry(0.18, 0.30, 20); rippleGeo.rotateX(-Math.PI / 2);
-    // Flat decal geometry facing +Z so quaternion.setFromUnitVectors((0,0,1), worldNormal) aligns flush to ANY wall OR floor!!
-    const decalGeo  = new THREE.CircleGeometry(0.095, 10);
-    const holeMat   = new THREE.MeshBasicMaterial({ color: 0x0b0d11, transparent: true, opacity: 0.86, depthWrite: false, side: THREE.DoubleSide });
-    const craterGeo = new THREE.CircleGeometry(2.6, 18); craterGeo.rotateX(-Math.PI / 2);
-    const craterMat = new THREE.MeshBasicMaterial({ color: 0x101114, transparent: true, opacity: 0.78, depthWrite: false });
+    const rippleGeo = new THREE.RingGeometry(0.18, 0.30, 24); rippleGeo.rotateX(-Math.PI / 2);
+    // Photoreal Radial Cracked Concrete / Scorched Steel Bullet Holes & Charred Blast Craters!
+    const decalGeo  = new THREE.PlaneGeometry(0.24, 0.24);
+    const holeConcreteMat = new THREE.MeshBasicMaterial({
+      map: vfxSprites ? vfxSprites.bulletHoleConcreteTex : null,
+      color: 0xffffff, transparent: true, opacity: 0.92, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1
+    });
+    const holeMetalMat = new THREE.MeshBasicMaterial({
+      map: vfxSprites ? vfxSprites.bulletHoleMetalTex : null,
+      color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1
+    });
+    const holeMat = holeConcreteMat;
+    const craterGeo = new THREE.PlaneGeometry(5.6, 5.6); craterGeo.rotateX(-Math.PI / 2);
+    const craterMat = new THREE.MeshBasicMaterial({
+      map: vfxSprites ? vfxSprites.blastCraterTex : null,
+      color: 0xffffff, transparent: true, opacity: 0.88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1
+    });
+    // Shared pooled particle materials (ZERO per-particle material allocation leak!)
+    const sharedSparkGold   = new THREE.MeshBasicMaterial({ map: vfxSprites ? vfxSprites.sparkTex : null, color: 0xffe49e, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const sharedSparkOrange = new THREE.MeshBasicMaterial({ map: vfxSprites ? vfxSprites.sparkTex : null, color: 0xff8c2b, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const sharedSparkWhite  = new THREE.MeshBasicMaterial({ map: vfxSprites ? vfxSprites.sparkTex : null, color: 0xffffff, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const sharedBloodDark   = new THREE.MeshBasicMaterial({ color: 0x991b1b });
+    const sharedBloodBright = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
+    const sharedDebrisWood  = new THREE.MeshBasicMaterial({ color: 0x8b6239 });
+    const sharedDebrisMetal = new THREE.MeshBasicMaterial({ color: 0x64748b });
+    [sharedSparkGold, sharedSparkOrange, sharedSparkWhite, sharedBloodDark, sharedBloodBright, sharedDebrisWood, sharedDebrisMetal, dropMat, holeConcreteMat, holeMetalMat, craterMat].forEach(m => {
+      m.userData = m.userData || {}; m.userData.shared = true;
+    });
     const brassShellGeo = new THREE.CylinderGeometry(0.008, 0.008, 0.032, 6);
     const redShellGeo   = new THREE.CylinderGeometry(0.012, 0.012, 0.052, 7);
     const brassShellMat = new THREE.MeshStandardMaterial({ color: 0xe5b442, metalness: 0.92, roughness: 0.22 });
     const redShellMat   = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.2, roughness: 0.45 });
     const _zAxis = new THREE.Vector3(0, 0, 1);
+    const _sparkTarget = new THREE.Vector3();
+
+    function safeDisposeParticleMat(m) {
+      if (m && m.material && !(m.material.userData && m.material.userData.shared) && typeof m.material.dispose === 'function') {
+        m.material.dispose();
+      }
+    }
 
     function spawnSmokePuff(pos, vel, startScale, endScale, life, colorHex, opacity = 0.58) {
-      const m = new THREE.Mesh(puffGeo, new THREE.MeshStandardMaterial({
-        color: colorHex, roughness: 1.0, metalness: 0.0, transparent: true, opacity, depthWrite: false
-      }));
-      m.position.copy(pos); m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
-      m.scale.setScalar(startScale); scene.add(m);
-      smokePuffs.push({ mesh: m, vel, startScale, endScale, life, maxLife: life, startOp: opacity });
+      let m;
+      if (vfxSprites && typeof THREE.Sprite === 'function') {
+        const sMat = new THREE.SpriteMaterial({
+          map: vfxSprites.smokeTex, color: colorHex, transparent: true, opacity, depthWrite: false
+        });
+        sMat.rotation = Math.random() * Math.PI * 2;
+        m = new THREE.Sprite(sMat);
+        m.position.copy(pos);
+        m.scale.setScalar(startScale * 2.2);
+        scene.add(m);
+        smokePuffs.push({ mesh: m, vel, startScale: startScale * 2.2, endScale: endScale * 2.2, life, maxLife: life, startOp: opacity, rotRate: (Math.random() - 0.5) * 1.4 });
+      } else {
+        m = new THREE.Mesh(puffGeo, new THREE.MeshStandardMaterial({
+          color: colorHex, roughness: 1.0, metalness: 0.0, transparent: true, opacity, depthWrite: false
+        }));
+        m.position.copy(pos); m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+        m.scale.setScalar(startScale); scene.add(m);
+        smokePuffs.push({ mesh: m, vel, startScale, endScale, life, maxLife: life, startOp: opacity });
+      }
     }
 
     function spawnVolumetricExplosion(pos, radius, triggerChain = true, opts = {}) {
@@ -1972,32 +2016,45 @@
         spawnWaterSplash(new THREE.Vector3(pos.x, 0.05, pos.z), 3.0);
       }
 
-      const firePalette = [0xfff6cc, 0xffc83b, 0xff771a, 0xd9380a];
-      for (let i = 0; i < 16; i++) {
-        const fm = new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({
-          color: firePalette[i % 4], transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false
-        }));
-        const ang = Math.random() * Math.PI * 2, r = Math.random() * 1.4, s0 = 0.6 + Math.random() * 0.9;
-        fm.position.set(pos.x + Math.cos(ang) * r, pos.y + 0.4 + Math.random() * 1.2, pos.z + Math.sin(ang) * r);
-        fm.scale.setScalar(s0); scene.add(fm);
-        fireballs.push({ mesh: fm, vel: new THREE.Vector3(Math.cos(ang) * (2.5 + Math.random() * 5.5), 4.5 + Math.random() * 7.5, Math.sin(ang) * (2.5 + Math.random() * 5.5)), startScale: s0, endScale: 2.8 + Math.random() * 3.4, life: 0.34 + Math.random() * 0.32, maxLife: 0.66 });
+      // Blackbody Volumetric Billboard Fireball Plumes (White-hot core -> Molten orange -> Deep crimson!)
+      for (let i = 0; i < 14; i++) {
+        const ang = Math.random() * Math.PI * 2, r = Math.random() * 1.4, s0 = 1.6 + Math.random() * 1.8;
+        let fm;
+        if (vfxSprites && typeof THREE.Sprite === 'function') {
+          const fMat = new THREE.SpriteMaterial({
+            map: vfxSprites.fireTex, color: 0xffffff, transparent: true, opacity: 0.98,
+            blending: THREE.AdditiveBlending, depthWrite: false
+          });
+          fMat.rotation = Math.random() * Math.PI * 2;
+          fm = new THREE.Sprite(fMat);
+          fm.position.set(pos.x + Math.cos(ang) * r, pos.y + 0.5 + Math.random() * 1.3, pos.z + Math.sin(ang) * r);
+          fm.scale.setScalar(s0); scene.add(fm);
+          fireballs.push({ mesh: fm, vel: new THREE.Vector3(Math.cos(ang) * (2.2 + Math.random() * 4.8), 4.2 + Math.random() * 7.0, Math.sin(ang) * (2.2 + Math.random() * 4.8)), startScale: s0, endScale: 6.2 + Math.random() * 5.8, life: 0.36 + Math.random() * 0.34, maxLife: 0.70, isBlackbody: true, rotRate: (Math.random() - 0.5) * 2.2 });
+        } else {
+          fm = new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({ color: 0xff8822, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
+          fm.position.set(pos.x + Math.cos(ang) * r, pos.y + 0.4 + Math.random() * 1.2, pos.z + Math.sin(ang) * r);
+          fm.scale.setScalar(s0 * 0.5); scene.add(fm);
+          fireballs.push({ mesh: fm, vel: new THREE.Vector3(Math.cos(ang) * (2.5 + Math.random() * 5.5), 4.5 + Math.random() * 7.5, Math.sin(ang) * (2.5 + Math.random() * 5.5)), startScale: s0 * 0.5, endScale: 2.8 + Math.random() * 3.4, life: 0.34 + Math.random() * 0.32, maxLife: 0.66 });
+        }
       }
-      for (let i = 0; i < 22; i++) {
+      for (let i = 0; i < 18; i++) {
         const ang = Math.random() * Math.PI * 2, r = Math.random() * 2.4;
-        spawnSmokePuff(new THREE.Vector3(pos.x + Math.cos(ang) * r, pos.y + 0.6 + Math.random() * 2.0, pos.z + Math.sin(ang) * r), new THREE.Vector3(Math.cos(ang) * (1.2 + Math.random() * 3.2), 3.2 + Math.random() * 6.2, Math.sin(ang) * (1.2 + Math.random() * 3.2)), 0.9 + Math.random() * 0.9, 4.5 + Math.random() * 4.0, 1.5 + Math.random() * 1.2, i % 3 === 0 ? 0x1e2024 : 0x3a3d42, 0.68);
+        spawnSmokePuff(new THREE.Vector3(pos.x + Math.cos(ang) * r, pos.y + 0.6 + Math.random() * 2.0, pos.z + Math.sin(ang) * r), new THREE.Vector3(Math.cos(ang) * (1.2 + Math.random() * 3.2), 3.2 + Math.random() * 6.2, Math.sin(ang) * (1.2 + Math.random() * 3.2)), 1.0 + Math.random() * 0.9, 4.6 + Math.random() * 3.8, 1.5 + Math.random() * 1.2, i % 3 === 0 ? 0x22252b : 0x454a54, 0.62);
       }
-      for (let i = 0; i < 26; i++) {
-        const sm = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xffe49e : 0xff7b22 }));
+      for (let i = 0; i < 24; i++) {
+        const sm = new THREE.Mesh(sparkGeo, i % 2 === 0 ? sharedSparkGold : sharedSparkOrange);
         sm.position.set(pos.x, pos.y + 0.5, pos.z);
-        const ang = Math.random() * Math.PI * 2, spd = 8 + Math.random() * 18;
-        scene.add(sm); shrapnel.push({ mesh: sm, vel: new THREE.Vector3(Math.cos(ang) * spd, 6 + Math.random() * 14, Math.sin(ang) * spd), life: 0.8 + Math.random() * 0.7 });
+        sm.scale.set(1.3, 1.3, 2.2);
+        const ang = Math.random() * Math.PI * 2, spd = 10 + Math.random() * 18;
+        scene.add(sm); shrapnel.push({ mesh: sm, vel: new THREE.Vector3(Math.cos(ang) * spd, 6 + Math.random() * 14, Math.sin(ang) * spd), life: 0.72 + Math.random() * 0.65, isStreak: true });
       }
-      const ringM = new THREE.Mesh(rippleGeo, new THREE.MeshBasicMaterial({ color: 0xd8c8b0, transparent: true, opacity: 0.82, depthWrite: false, side: THREE.DoubleSide }));
+      const ringM = new THREE.Mesh(rippleGeo, new THREE.MeshBasicMaterial({ color: 0xffe4be, transparent: true, opacity: 0.80, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
       ringM.position.set(pos.x, Math.max(0.06, pos.y * 0.1), pos.z); scene.add(ringM);
-      shockRings.push({ mesh: ringM, life: 0.55, maxLife: 0.55, growSpeed: 32.0 });
+      shockRings.push({ mesh: ringM, life: 0.52, maxLife: 0.52, growSpeed: 32.0 });
 
       if (pos.y < 1.5) {
         const cr = new THREE.Mesh(craterGeo, craterMat); cr.position.set(pos.x, 0.032, pos.z);
+        cr.rotation.z = Math.random() * Math.PI * 2;
         scene.add(cr); bulletHoles.push(cr); if (bulletHoles.length > 84) scene.remove(bulletHoles.shift());
       }
 
@@ -2037,9 +2094,19 @@
         m.scale.setScalar((0.55 + Math.random() * 1.1) * Math.min(2.0, power)); scene.add(m);
         waterDrops.push({ mesh: m, vel: new THREE.Vector3(Math.cos(ang) * spd, vy, Math.sin(ang) * spd), floorY: pos.y, life: 0.55 + Math.random() * 0.35 });
       }
-      const plume = new THREE.Mesh(plumeGeo, new THREE.MeshBasicMaterial({ color: 0xe0f7ff, transparent: true, opacity: 0.72, depthWrite: false }));
-      plume.position.set(pos.x, pos.y + 0.38 * power, pos.z); scene.add(plume);
-      fireballs.push({ mesh: plume, vel: new THREE.Vector3(0, 1.2, 0), startScale: 0.5 * power, endScale: 1.45 * power, life: 0.26, maxLife: 0.26, isPlume: true });
+      // Volumetric Frothy Water Splash Plume Sprite (replaces geometric ConeGeometry!)
+      if (vfxSprites && typeof THREE.Sprite === 'function') {
+        const plMat = new THREE.SpriteMaterial({ map: vfxSprites.splashTex, color: 0xe8f9ff, transparent: true, opacity: 0.86, depthWrite: false });
+        const plume = new THREE.Sprite(plMat);
+        plume.position.set(pos.x, pos.y + 0.55 * power, pos.z);
+        plume.scale.set(0.9 * power, 1.8 * power, 1.0);
+        scene.add(plume);
+        fireballs.push({ mesh: plume, vel: new THREE.Vector3(0, 1.6, 0), startScale: 0.8 * power, endScale: 2.2 * power, life: 0.30, maxLife: 0.30, isPlume: true });
+      } else {
+        const plume = new THREE.Mesh(plumeGeo, new THREE.MeshBasicMaterial({ color: 0xe0f7ff, transparent: true, opacity: 0.72, depthWrite: false }));
+        plume.position.set(pos.x, pos.y + 0.38 * power, pos.z); scene.add(plume);
+        fireballs.push({ mesh: plume, vel: new THREE.Vector3(0, 1.2, 0), startScale: 0.5 * power, endScale: 1.45 * power, life: 0.26, maxLife: 0.26, isPlume: true });
+      }
       for (let r = 0; r < 2; r++) {
         const ring = new THREE.Mesh(rippleGeo, new THREE.MeshBasicMaterial({ color: 0xe8f8ff, transparent: true, opacity: 0.78 - r * 0.2, depthWrite: false, side: THREE.DoubleSide }));
         ring.position.set(pos.x, pos.y + 0.045, pos.z); scene.add(ring);
@@ -2051,26 +2118,27 @@
     function spawnSurfaceImpact(pos, surfaceMat, worldNormal) {
       playSurfaceImpactSfx(surfaceMat);
       if (surfaceMat === 'metal') {
-        for (let i = 0; i < 7; i++) {
-          const sm = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: 0xffe07d }));
+        for (let i = 0; i < 8; i++) {
+          const sm = new THREE.Mesh(sparkGeo, i % 2 === 0 ? sharedSparkGold : sharedSparkWhite);
           sm.position.copy(pos); const ang = Math.random() * Math.PI * 2; scene.add(sm);
-          shrapnel.push({ mesh: sm, vel: new THREE.Vector3(Math.cos(ang) * 6, 2 + Math.random() * 5, Math.sin(ang) * 6), life: 0.25 + Math.random() * 0.2 });
+          shrapnel.push({ mesh: sm, vel: new THREE.Vector3(Math.cos(ang) * 7.5, 2.5 + Math.random() * 6, Math.sin(ang) * 7.5), life: 0.24 + Math.random() * 0.22, isStreak: true });
         }
       } else if (surfaceMat === 'wood') {
-        spawnSmokePuff(pos, new THREE.Vector3(0, 1.4, 0), 0.22, 0.85, 0.42, 0x9c7448, 0.52);
+        spawnSmokePuff(pos, new THREE.Vector3(0, 1.4, 0), 0.26, 0.95, 0.42, 0xa87d4f, 0.52);
       } else {
-        spawnSmokePuff(pos, new THREE.Vector3(0, 1.6, 0), 0.25, 0.95, 0.46, 0x8e9299, 0.48);
-        for (let i = 0; i < 4; i++) {
-          const sm = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: 0xffcb74 }));
+        spawnSmokePuff(pos, new THREE.Vector3(0, 1.6, 0), 0.28, 1.05, 0.46, 0x9aa0a8, 0.50);
+        for (let i = 0; i < 5; i++) {
+          const sm = new THREE.Mesh(sparkGeo, sharedSparkOrange);
           sm.position.copy(pos); scene.add(sm);
-          shrapnel.push({ mesh: sm, vel: new THREE.Vector3((Math.random() - 0.5) * 6, 2 + Math.random() * 4, (Math.random() - 0.5) * 6), life: 0.2 });
+          shrapnel.push({ mesh: sm, vel: new THREE.Vector3((Math.random() - 0.5) * 6.5, 2.2 + Math.random() * 4.5, (Math.random() - 0.5) * 6.5), life: 0.22, isStreak: true });
         }
       }
-      // WALL & FLOOR ALIGNED BULLET HOLE DECAL (works on vertical containers, concrete barriers AND asphalt!)
+      // MATERIAL-AWARE PHOTOREAL BULLET HOLE DECAL (Cracked Concrete vs Scorched Bent Steel + Random Rotation!)
       const n = (worldNormal && worldNormal.lengthSq() > 0.01) ? worldNormal.clone().normalize() : new THREE.Vector3(0, 1, 0);
-      const decal = new THREE.Mesh(decalGeo, holeMat);
+      const decal = new THREE.Mesh(decalGeo, surfaceMat === 'metal' ? holeMetalMat : holeConcreteMat);
       decal.position.copy(pos).addScaledVector(n, 0.025);
       decal.quaternion.setFromUnitVectors(_zAxis, n);
+      decal.rotateZ(Math.random() * Math.PI * 2);
       scene.add(decal);
       bulletHoles.push(decal);
       if (bulletHoles.length > 84) scene.remove(bulletHoles.shift());
@@ -2139,17 +2207,29 @@
     }
 
     function spawnImpactFlash(pt, isHead = false, isKill = false) {
-      // Giant high-visibility 3D starburst core + dual shockwave ring right on target impact point!
-      const mat = new THREE.MeshBasicMaterial({
-        color: isHead ? 0xfef08a : (isKill ? 0xff4d4d : 0xffbb55),
-        transparent: true, opacity: 1.0,
-        blending: THREE.AdditiveBlending, depthWrite: false
-      });
-      const m = new THREE.Mesh(impactFlashGeo, mat);
-      m.position.copy(pt);
-      m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
-      const s0 = isKill ? (isHead ? 3.2 : 2.5) : (isHead ? 2.4 : 1.55);
-      m.scale.setScalar(s0);
+      // Crisp Anamorphic Starburst Flare Sprite right on target impact point (replaces OctahedronGeometry!)
+      const s0 = isKill ? (isHead ? 2.6 : 2.1) : (isHead ? 1.9 : 1.35);
+      let m;
+      if (vfxSprites && typeof THREE.Sprite === 'function') {
+        const sMat = new THREE.SpriteMaterial({
+          map: vfxSprites.starburstTex,
+          color: isHead ? 0xfef08a : (isKill ? 0xff4d4d : 0xffcc70),
+          transparent: true, opacity: 1.0,
+          blending: THREE.AdditiveBlending, depthWrite: false
+        });
+        sMat.rotation = (Math.random() - 0.5) * 0.45;
+        m = new THREE.Sprite(sMat);
+        m.position.copy(pt);
+        m.scale.setScalar(s0);
+      } else {
+        const mat = new THREE.MeshBasicMaterial({
+          color: isHead ? 0xfef08a : (isKill ? 0xff4d4d : 0xffbb55),
+          transparent: true, opacity: 1.0, blending: THREE.AdditiveBlending, depthWrite: false
+        });
+        m = new THREE.Mesh(impactFlashGeo, mat);
+        m.position.copy(pt);
+        m.scale.setScalar(s0);
+      }
       scene.add(m);
       impactFlashes.push({ mesh: m, life: isKill ? 0.14 : 0.11, maxLife: isKill ? 0.14 : 0.11, s0 });
       // Crisp expanding camera-facing 3D impact shock ring on EVERY hit!
@@ -2157,7 +2237,7 @@
         impactRingGeo,
         new THREE.MeshBasicMaterial({
           color: isHead ? 0xfacc15 : (isKill ? 0xff2a3c : 0xffffff),
-          transparent: true, opacity: 0.96, depthWrite: false, side: THREE.DoubleSide
+          transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
         })
       );
       ring.position.copy(pt);
@@ -2197,45 +2277,57 @@
     }
 
     function spawnImpactBurst(pos, hitDir, isHead, isKill) {
-      // MASSIVE, UNMISTAKABLE directional crimson blood plume + blazing Kevlar spark shower!
-      const bloodN = isKill ? 24 : (isHead ? 18 : 12);
-      const sparkN = isKill ? 16 : (isHead ? 14 : 8);
+      // Volumetric Crimson Blood Mist Plumes + Velocity-Stretched Kevlar Spark Shower (ZERO marble spheres / brick sparks!)
+      const mistN = isKill ? 7 : (isHead ? 5 : 3);
+      const sparkN = isKill ? 14 : (isHead ? 12 : 7);
       const baseDir = hitDir ? hitDir.clone().normalize() : new THREE.Vector3(0, 0.3, 1);
-      for (let i = 0; i < bloodN; i++) {
-        const col = i % 3 === 0 ? 0xff1e2d : (i % 3 === 1 ? 0xdc2626 : 0x7f1d1d);
-        const m = new THREE.Mesh(dropGeo, new THREE.MeshBasicMaterial({ color: col }));
-        m.scale.setScalar((isKill ? 2.15 : 1.55) * (0.7 + Math.random() * 0.9));
+
+      // Textured volumetric blood mist clouds expanding along exit trajectory!
+      if (vfxSprites && typeof THREE.Sprite === 'function') {
+        for (let i = 0; i < mistN; i++) {
+          const bMat = new THREE.SpriteMaterial({
+            map: vfxSprites.bloodTex, color: i % 2 === 0 ? 0xdc1428 : 0x8f0d18,
+            transparent: true, opacity: isKill ? 0.88 : 0.74, depthWrite: false
+          });
+          bMat.rotation = Math.random() * Math.PI * 2;
+          const spr = new THREE.Sprite(bMat);
+          spr.position.copy(pos);
+          const s0 = isKill ? (0.45 + Math.random() * 0.35) : (0.32 + Math.random() * 0.24);
+          spr.scale.setScalar(s0);
+          scene.add(spr);
+          const spraySign = i < mistN * 0.7 ? 1 : -0.4;
+          const vel = new THREE.Vector3(
+            baseDir.x * spraySign * (3.5 + Math.random() * 5.2) + (Math.random() - 0.5) * 2.8,
+            1.4 + Math.random() * 3.2,
+            baseDir.z * spraySign * (3.5 + Math.random() * 5.2) + (Math.random() - 0.5) * 2.8
+          );
+          smokePuffs.push({ mesh: spr, vel, startScale: s0, endScale: s0 * (isKill ? 3.8 : 2.9), life: 0.42 + Math.random() * 0.24, maxLife: 0.66, startOp: isKill ? 0.88 : 0.74, rotRate: (Math.random() - 0.5) * 3.5 });
+        }
+      }
+      // Fine fast crimson arterial droplets using shared pooled materials (ZERO GC leak!)
+      const dropN = isKill ? 10 : 5;
+      for (let i = 0; i < dropN; i++) {
+        const m = new THREE.Mesh(dropGeo, i % 2 === 0 ? sharedBloodBright : sharedBloodDark);
+        m.scale.setScalar(0.75 + Math.random() * 0.75);
         m.position.copy(pos);
-        const spraySign = i < bloodN * 0.70 ? 1 : -0.5;
         const vel = new THREE.Vector3(
-          baseDir.x * spraySign * (7 + Math.random() * 9.5) + (Math.random() - 0.5) * 6.5,
-          2.8 + Math.random() * 6.5,
-          baseDir.z * spraySign * (7 + Math.random() * 9.5) + (Math.random() - 0.5) * 6.5
+          baseDir.x * (6.5 + Math.random() * 8.0) + (Math.random() - 0.5) * 5.2,
+          2.6 + Math.random() * 5.8,
+          baseDir.z * (6.5 + Math.random() * 8.0) + (Math.random() - 0.5) * 5.2
         );
         scene.add(m);
-        shrapnel.push({ mesh: m, vel, life: 0.52 + Math.random() * 0.34 });
+        shrapnel.push({ mesh: m, vel, life: 0.44 + Math.random() * 0.28 });
       }
+      // Incandescent Kevlar/Helmet Spark Streaks oriented along velocity!
       for (let i = 0; i < sparkN; i++) {
-        const sm = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: isHead ? 0xffffff : 0xffd166 }));
-        sm.scale.set(1.6, 1.6, 2.6);
+        const sm = new THREE.Mesh(sparkGeo, isHead ? sharedSparkWhite : sharedSparkGold);
+        sm.scale.set(1.2, 1.2, 1.9);
         sm.position.copy(pos);
         const ang = Math.random() * Math.PI * 2;
-        const spd = 8 + Math.random() * 14;
+        const spd = 8.5 + Math.random() * 14;
         scene.add(sm);
-        shrapnel.push({ mesh: sm, vel: new THREE.Vector3(Math.cos(ang) * spd, 4 + Math.random() * 8.5, Math.sin(ang) * spd), life: 0.34 + Math.random() * 0.25 });
+        shrapnel.push({ mesh: sm, vel: new THREE.Vector3(Math.cos(ang) * spd, 4 + Math.random() * 8.5, Math.sin(ang) * spd), life: 0.30 + Math.random() * 0.22, isStreak: true });
       }
-      // Additive full-body impact aura flash right on the enemy so hits glow unmistakably at 80m!
-      const aura = new THREE.Mesh(
-        impactFlashGeo,
-        new THREE.MeshBasicMaterial({
-          color: isHead ? 0xfacc15 : (isKill ? 0xff2a3c : 0xffffff),
-          transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false
-        })
-      );
-      aura.position.copy(pos);
-      aura.scale.set(isKill ? 2.4 : 1.6, isKill ? 3.4 : 2.2, isKill ? 2.4 : 1.6);
-      scene.add(aura);
-      impactFlashes.push({ mesh: aura, life: 0.10, maxLife: 0.10, s0: isKill ? 2.4 : 1.6 });
     }
 
     function spawnFlyingHelmet(pos, hitDir, isGold = false) {
@@ -4646,28 +4738,40 @@
       for (let i = fireballs.length - 1; i >= 0; i--) {
         const f = fireballs[i]; f.life -= dt; const p = 1.0 - Math.max(0, f.life / f.maxLife);
         f.mesh.position.addScaledVector(f.vel, dt); f.vel.multiplyScalar(0.95);
-        if (f.isPlume) f.mesh.scale.set(0.5 + p * 0.9, Math.sin(p * Math.PI) * f.endScale, 0.5 + p * 0.9);
+        if (f.isPlume) f.mesh.scale.set(f.startScale * (0.65 + p * 0.85), Math.sin(p * Math.PI) * f.endScale, 1.0);
         else f.mesh.scale.setScalar(f.startScale + p * (f.endScale - f.startScale));
-        f.mesh.material.opacity = Math.max(0, (1 - p) * 0.92);
-        if (f.life <= 0) { scene.remove(f.mesh); f.mesh.material.dispose(); fireballs.splice(i, 1); }
+        if (f.rotRate && f.mesh.material && typeof f.mesh.material.rotation === 'number') f.mesh.material.rotation += f.rotRate * dt;
+        // Blackbody Fire Temperature Cooling (White-Hot -> Molten Orange -> Deep Crimson!)
+        if (f.isBlackbody && f.mesh.material && f.mesh.material.color) {
+          f.mesh.material.color.setRGB(1.0, Math.max(0.18, 1.0 - p * 0.92), Math.max(0.02, 1.0 - p * 1.9));
+        }
+        f.mesh.material.opacity = Math.max(0, (1 - p) * (f.isPlume ? 0.86 : 0.96));
+        if (f.life <= 0) { scene.remove(f.mesh); safeDisposeParticleMat(f.mesh); fireballs.splice(i, 1); }
       }
       for (let i = smokePuffs.length - 1; i >= 0; i--) {
         const s = smokePuffs[i]; s.life -= dt; const p = 1.0 - Math.max(0, s.life / s.maxLife);
         s.mesh.position.addScaledVector(s.vel, dt); s.vel.multiplyScalar(0.97);
         s.mesh.scale.setScalar(s.startScale + p * (s.endScale - s.startScale));
+        if (s.rotRate && s.mesh.material && typeof s.mesh.material.rotation === 'number') s.mesh.material.rotation += s.rotRate * dt;
         s.mesh.material.opacity = Math.max(0, (1 - p) * s.startOp);
-        if (s.life <= 0) { scene.remove(s.mesh); s.mesh.material.dispose(); smokePuffs.splice(i, 1); }
+        if (s.life <= 0) { scene.remove(s.mesh); safeDisposeParticleMat(s.mesh); smokePuffs.splice(i, 1); }
       }
       for (let i = shrapnel.length - 1; i >= 0; i--) {
         const sp = shrapnel[i]; sp.life -= dt; sp.vel.y -= 20.0 * dt; sp.mesh.position.addScaledVector(sp.vel, dt);
         if (sp.mesh.position.y < 0.08) { sp.mesh.position.y = 0.08; sp.vel.y *= -0.45; sp.vel.x *= 0.65; sp.vel.z *= 0.65; }
-        sp.mesh.rotation.x += 12 * dt; sp.mesh.rotation.y += 10 * dt;
-        if (sp.life <= 0) { scene.remove(sp.mesh); sp.mesh.material.dispose(); shrapnel.splice(i, 1); }
+        if (sp.isStreak) {
+          // Orient spark streak along live velocity vector!
+          _sparkTarget.copy(sp.mesh.position).add(sp.vel);
+          sp.mesh.lookAt(_sparkTarget);
+        } else {
+          sp.mesh.rotation.x += 12 * dt; sp.mesh.rotation.y += 10 * dt;
+        }
+        if (sp.life <= 0) { scene.remove(sp.mesh); safeDisposeParticleMat(sp.mesh); shrapnel.splice(i, 1); }
       }
       for (let i = shockRings.length - 1; i >= 0; i--) {
         const rp = shockRings[i]; rp.life -= dt; const p = 1.0 - Math.max(0, rp.life / rp.maxLife);
         rp.mesh.scale.setScalar(0.35 + p * rp.growSpeed); rp.mesh.material.opacity = Math.max(0, (1 - p) * 0.78);
-        if (rp.life <= 0) { scene.remove(rp.mesh); rp.mesh.material.dispose(); shockRings.splice(i, 1); }
+        if (rp.life <= 0) { scene.remove(rp.mesh); safeDisposeParticleMat(rp.mesh); shockRings.splice(i, 1); }
       }
       for (let i = waterDrops.length - 1; i >= 0; i--) {
         const d = waterDrops[i]; d.life -= dt; d.vel.y -= 18.5 * dt; d.mesh.position.addScaledVector(d.vel, dt);
@@ -5316,17 +5420,17 @@
         if (body.lightBulb) {
           if (sfx) sfx.playGlassShatter();
           for (let k = 0; k < 8; k++) {
-            const sm = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: 0xfff3b0 }));
+            const sm = new THREE.Mesh(sparkGeo, sharedSparkWhite);
             sm.position.copy(p); scene.add(sm);
-            shrapnel.push({ mesh: sm, vel: new THREE.Vector3((Math.random() - 0.5) * 6, 1 + Math.random() * 4, (Math.random() - 0.5) * 6), life: 0.45 });
+            shrapnel.push({ mesh: sm, vel: new THREE.Vector3((Math.random() - 0.5) * 6, 1 + Math.random() * 4, (Math.random() - 0.5) * 6), life: 0.45, isStreak: true });
           }
           return;
         }
         playSurfaceImpactSfx(body.matType || 'wood');
-        const col = body.matType === 'metal' ? 0x64748b : 0x8b6239;
+        const debMat = body.matType === 'metal' ? sharedDebrisMetal : sharedDebrisWood;
         for (let k = 0; k < 10; k++) {
-          const deb = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: col }));
-          deb.scale.set(1.8, 1.2, 2.2);
+          const deb = new THREE.Mesh(dropGeo, debMat);
+          deb.scale.set(1.6, 1.0, 2.0);
           deb.position.set(p.x + (Math.random() - 0.5) * 0.6, p.y + (Math.random() - 0.5) * 0.5, p.z + (Math.random() - 0.5) * 0.6);
           const ang = Math.random() * Math.PI * 2;
           const v = new THREE.Vector3(Math.cos(ang) * (3 + Math.random() * 6), 3 + Math.random() * 6, Math.sin(ang) * (3 + Math.random() * 6));

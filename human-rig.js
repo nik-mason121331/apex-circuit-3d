@@ -59,11 +59,14 @@
       bctx.beginPath(); bctx.moveTo(0, y); bctx.lineTo(W, y); bctx.stroke();
     });
 
+    if (window.ApexFX && window.ApexFX.createFullPBRFromCanvases) {
+      return window.ApexFX.createFullPBRFromCanvases(c, b, { maxAniso: 16, normalStrength: 2.2, roughBase: 0.86, roughRange: 0.16, wrap: true });
+    }
     const map = new THREE.CanvasTexture(c);
-    map.wrapS = map.wrapT = THREE.RepeatWrapping; map.encoding = THREE.sRGBEncoding;
+    map.wrapS = map.wrapT = THREE.RepeatWrapping; map.encoding = THREE.sRGBEncoding; map.anisotropy = 16;
     const bumpMap = new THREE.CanvasTexture(b);
-    bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
-    return { map, bumpMap };
+    bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping; bumpMap.anisotropy = 16;
+    return { map, normalMap: bumpMap, roughnessMap: bumpMap };
   }
 
   function makePlateCarrierSuite(baseHex, trimHex, accentHex) {
@@ -97,35 +100,121 @@
     ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 4;
     ctx.strokeRect(158, 58, 196, 52);
 
-    const map = new THREE.CanvasTexture(c);
-    map.encoding = THREE.sRGBEncoding;
-    const bumpMap = new THREE.CanvasTexture(b);
-    return { map, bumpMap };
+    if (window.ApexFX && window.ApexFX.createFullPBRFromCanvases) {
+      return window.ApexFX.createFullPBRFromCanvases(c, b, { maxAniso: 16, normalStrength: 2.8, roughBase: 0.72, roughRange: 0.24, wrap: false });
+    }
+    const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding; map.anisotropy = 16;
+    const bumpMap = new THREE.CanvasTexture(b); bumpMap.anisotropy = 16;
+    return { map, normalMap: bumpMap, roughnessMap: bumpMap };
   }
 
-  function makeArmorPlateTex(baseHex, stripeHex) {
+  function makeArmorPlateSuite(baseHex, stripeHex) {
     const W = 256, H = 256;
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const ctx = c.getContext('2d');
+    const b = document.createElement('canvas'); b.width = W; b.height = H;
+    const bctx = b.getContext('2d');
     ctx.fillStyle = baseHex; ctx.fillRect(0, 0, W, H);
-    // Carbon fiber hex/diagonal grain + tactical panel lines + hazard stripe
+    bctx.fillStyle = '#808080'; bctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 2;
+    bctx.strokeStyle = '#9a9a9a'; bctx.lineWidth = 2;
     for (let i = 0; i < W; i += 12) {
       ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, H); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(W, i); ctx.stroke();
+      bctx.beginPath(); bctx.moveTo(i, 0); bctx.lineTo(i, H); bctx.stroke();
+      bctx.beginPath(); bctx.moveTo(0, i); bctx.lineTo(W, i); bctx.stroke();
     }
-    ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 6;
-    ctx.strokeRect(8, 8, W - 16, H - 16);
-    if (stripeHex) {
-      ctx.fillStyle = stripeHex;
-      ctx.fillRect(22, H - 40, W - 44, 14);
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 6; ctx.strokeRect(8, 8, W - 16, H - 16);
+    bctx.strokeStyle = '#242424'; bctx.lineWidth = 7; bctx.strokeRect(8, 8, W - 16, H - 16);
+    if (stripeHex) { ctx.fillStyle = stripeHex; ctx.fillRect(22, H - 40, W - 44, 14); }
+    ctx.strokeStyle = 'rgba(226,232,240,0.20)'; ctx.lineWidth = 2; ctx.strokeRect(14, 14, W - 28, H - 28);
+    if (window.ApexFX && window.ApexFX.createFullPBRFromCanvases) {
+      return window.ApexFX.createFullPBRFromCanvases(c, b, { maxAniso: 16, normalStrength: 2.6, roughBase: 0.42, roughRange: 0.28, invertRough: true, wrap: false });
     }
-    // Edge wear metallic scuffs
-    ctx.strokeStyle = 'rgba(226,232,240,0.18)'; ctx.lineWidth = 2;
-    ctx.strokeRect(14, 14, W - 28, H - 28);
-    const tex = new THREE.CanvasTexture(c);
-    tex.encoding = THREE.sRGBEncoding;
-    return tex;
+    const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding; map.anisotropy = 16;
+    return { map, normalMap: null, roughnessMap: null };
+  }
+
+  // Procedural Realistic Operator Skin (Subtle Pores + Stubble + Warm Cheekbone Shading + Subsurface Wrap!)
+  function makeSkinPBRSuite(baseHex, shadeHex, seed = 77) {
+    const W = 256, H = 256;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    const b = document.createElement('canvas'); b.width = W; b.height = H;
+    const bctx = b.getContext('2d');
+    ctx.fillStyle = baseHex; ctx.fillRect(0, 0, W, H);
+    bctx.fillStyle = '#808080'; bctx.fillRect(0, 0, W, H);
+    let s = seed >>> 0;
+    const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    // Subtle warm hemoglobin mottling & tactical grime
+    for (let i = 0; i < 65; i++) {
+      ctx.fillStyle = i % 2 === 0 ? shadeHex : 'rgba(235,175,148,0.14)';
+      ctx.globalAlpha = 0.08 + rnd() * 0.12;
+      ctx.beginPath(); ctx.arc(rnd() * W, rnd() * H, 10 + rnd() * 28, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // Fine skin micro-pores for normal & specular sheen breakup
+    for (let i = 0; i < 2200; i++) {
+      const x = rnd() * W, y = rnd() * H;
+      ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,232,216,0.05)' : 'rgba(92,54,36,0.06)';
+      ctx.fillRect(x, y, 2, 2);
+      bctx.fillStyle = rnd() > 0.5 ? '#969696' : '#686868';
+      bctx.fillRect(x, y, 2, 2);
+    }
+    if (window.ApexFX && window.ApexFX.createFullPBRFromCanvases) {
+      return window.ApexFX.createFullPBRFromCanvases(c, b, { maxAniso: 8, normalStrength: 1.4, roughBase: 0.62, roughRange: 0.18, wrap: true });
+    }
+    const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding;
+    return { map, normalMap: null, roughnessMap: null };
+  }
+
+  function makeGhilliePBRSuite() {
+    const W = 256, H = 256;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    const b = document.createElement('canvas'); b.width = W; b.height = H;
+    const bctx = b.getContext('2d');
+    ctx.fillStyle = '#2d3a28'; ctx.fillRect(0, 0, W, H);
+    bctx.fillStyle = '#505050'; bctx.fillRect(0, 0, W, H);
+    let s = 3309;
+    const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    const cols = ['#3e4e34', '#232e1e', '#565038', '#465836', '#695f42'];
+    for (let i = 0; i < 280; i++) {
+      const x = rnd() * W, y = rnd() * H, ang = rnd() * Math.PI;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+      ctx.fillStyle = cols[i % cols.length]; ctx.fillRect(-14, -3, 28, 6); ctx.restore();
+      bctx.save(); bctx.translate(x, y); bctx.rotate(ang);
+      bctx.fillStyle = i % 2 === 0 ? '#dcdcdc' : '#9a9a9a'; bctx.fillRect(-14, -3, 28, 6); bctx.restore();
+    }
+    if (window.ApexFX && window.ApexFX.createFullPBRFromCanvases) {
+      return window.ApexFX.createFullPBRFromCanvases(c, b, { maxAniso: 16, normalStrength: 3.6, roughBase: 0.95, roughRange: 0.10, wrap: true });
+    }
+    const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding;
+    return { map, normalMap: null, roughnessMap: null };
+  }
+
+  function makeLeatherPBRSuite(baseHex) {
+    const W = 256, H = 256;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    const b = document.createElement('canvas'); b.width = W; b.height = H;
+    const bctx = b.getContext('2d');
+    ctx.fillStyle = baseHex; ctx.fillRect(0, 0, W, H);
+    bctx.fillStyle = '#787878'; bctx.fillRect(0, 0, W, H);
+    let s = 8123;
+    const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    for (let i = 0; i < 1800; i++) {
+      const x = rnd() * W, y = rnd() * H, r = 1.5 + rnd() * 3.0;
+      ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.09)';
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      bctx.fillStyle = rnd() > 0.5 ? '#a8a8a8' : '#525252';
+      bctx.beginPath(); bctx.arc(x, y, r, 0, Math.PI * 2); bctx.fill();
+    }
+    if (window.ApexFX && window.ApexFX.createFullPBRFromCanvases) {
+      return window.ApexFX.createFullPBRFromCanvases(c, b, { maxAniso: 8, normalStrength: 2.4, roughBase: 0.68, roughRange: 0.24, invertRough: true, wrap: true });
+    }
+    const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding;
+    return { map, normalMap: null, roughnessMap: null };
   }
 
   let sharedMatCache = null;
@@ -145,50 +234,73 @@
       const sVest = makePlateCarrierSuite('#263024', '#171e16', '#84cc16');
       const hVest = makePlateCarrierSuite('#20242c', '#111419', '#f59e0b');
 
-      const carbonTex = makeArmorPlateTex('#1d222b', '#dc2626');
-      const heavyTex  = makeArmorPlateTex('#262a33', '#f59e0b');
-      const goldTex   = makeArmorPlateTex('#c68a1c', '#fef08a');
+      const carbonPBR = makeArmorPlateSuite('#1d222b', '#dc2626');
+      const heavyPBR  = makeArmorPlateSuite('#262a33', '#f59e0b');
+      const goldPBR   = makeArmorPlateSuite('#c68a1c', '#fef08a');
+      const skinPBR   = makeSkinPBRSuite('#d4a17e', 'rgba(148,74,56,0.35)', 77);
+      const skinDkPBR = makeSkinPBRSuite('#b07c5b', 'rgba(98,48,34,0.35)', 88);
+      const ghilliePBR= makeGhilliePBRSuite();
+      const leatherPBR= makeLeatherPBRSuite('#181b22');
+      const scarfPBR  = makeRipstopCamoSuite('#4f4538', '#383026', '#665b4c', '#2a241c', 909);
+      const archPBR   = (window.ApexFX && window.ApexFX.createArchitecturalPBRSuites) ? window.ApexFX.createArchitecturalPBRSuites(8) : null;
+
+      const skinMat = new THREE.MeshStandardMaterial({
+        map: skinPBR.map, normalMap: skinPBR.normalMap, normalScale: new THREE.Vector2(0.45, 0.45),
+        roughnessMap: skinPBR.roughnessMap, roughness: 0.92, metalness: 0.02
+      });
+      // Subtle warm subsurface scattering (SSS) rim wrap on skin so faces look human, never plastic!
+      skinMat.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <dithering_fragment>', /* glsl */`
+          gl_FragColor.rgb += vec3(0.055, 0.018, 0.010) * (1.0 - clamp(abs(normal.z), 0.0, 1.0));
+          #include <dithering_fragment>
+        `);
+      };
 
       sharedMatCache = {
-        skin:       new THREE.MeshStandardMaterial({ color: 0xd4a17e, roughness: 0.64, metalness: 0.03 }),
-        skinDark:   new THREE.MeshStandardMaterial({ color: 0xb07c5b, roughness: 0.72, metalness: 0.02 }),
-        lips:       new THREE.MeshStandardMaterial({ color: 0xa15e52, roughness: 0.62, metalness: 0.02 }),
-        eyeWhite:   new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.22, metalness: 0.0 }),
-        eyeIris:    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.14, metalness: 0.1 }),
-        hair:       new THREE.MeshStandardMaterial({ color: 0x1a1715, roughness: 0.88, metalness: 0.02 }),
-        boot:       new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.72, metalness: 0.18 }),
-        bootSole:   new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.90, metalness: 0.04 }),
-        glove:      new THREE.MeshStandardMaterial({ color: 0x1b1e24, roughness: 0.74, metalness: 0.14 }),
-        carbon:     new THREE.MeshStandardMaterial({ map: carbonTex, roughness: 0.42, metalness: 0.56 }),
-        heavyPlate: new THREE.MeshStandardMaterial({ map: heavyTex,  roughness: 0.36, metalness: 0.68 }),
-        goldArmor:  new THREE.MeshStandardMaterial({ map: goldTex,   roughness: 0.28, metalness: 0.84 }),
-        gunMetal:   new THREE.MeshStandardMaterial({ color: 0x1a1f27, roughness: 0.34, metalness: 0.84 }),
-        gunPoly:    new THREE.MeshStandardMaterial({ color: 0x2a303a, roughness: 0.65, metalness: 0.22 }),
+        skin:       skinMat,
+        skinDark:   new THREE.MeshStandardMaterial({ map: skinDkPBR.map, normalMap: skinDkPBR.normalMap, normalScale: new THREE.Vector2(0.45, 0.45), roughnessMap: skinDkPBR.roughnessMap, roughness: 0.94, metalness: 0.02 }),
+        lips:       new THREE.MeshStandardMaterial({ color: 0xa15e52, roughness: 0.58, metalness: 0.02 }),
+        eyeWhite:   new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.18, metalness: 0.0 }),
+        eyeIris:    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.12, metalness: 0.1 }),
+        hair:       new THREE.MeshStandardMaterial({ map: leatherPBR.map, normalMap: leatherPBR.normalMap, normalScale: new THREE.Vector2(0.6, 0.6), color: 0x241f1c, roughness: 0.90, metalness: 0.02 }),
+        boot:       new THREE.MeshStandardMaterial({ map: leatherPBR.map, normalMap: leatherPBR.normalMap, normalScale: new THREE.Vector2(0.9, 0.9), roughnessMap: leatherPBR.roughnessMap, roughness: 0.85, metalness: 0.16 }),
+        bootSole:   new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.92, metalness: 0.04 }),
+        glove:      new THREE.MeshStandardMaterial({ map: leatherPBR.map, normalMap: leatherPBR.normalMap, normalScale: new THREE.Vector2(0.85, 0.85), roughnessMap: leatherPBR.roughnessMap, color: 0x22262e, roughness: 0.88, metalness: 0.14 }),
+        carbon:     new THREE.MeshStandardMaterial({ map: carbonPBR.map, normalMap: carbonPBR.normalMap, normalScale: new THREE.Vector2(0.95, 0.95), roughnessMap: carbonPBR.roughnessMap, roughness: 0.86, metalness: 0.56 }),
+        heavyPlate: new THREE.MeshStandardMaterial({ map: heavyPBR.map,  normalMap: heavyPBR.normalMap,  normalScale: new THREE.Vector2(1.0, 1.0),  roughnessMap: heavyPBR.roughnessMap,  roughness: 0.82, metalness: 0.68 }),
+        goldArmor:  new THREE.MeshStandardMaterial({ map: goldPBR.map,   normalMap: goldPBR.normalMap,   normalScale: new THREE.Vector2(0.85, 0.85), roughnessMap: goldPBR.roughnessMap,  roughness: 0.68, metalness: 0.84 }),
+        gunMetal:   new THREE.MeshStandardMaterial({ map: archPBR ? archPBR.brushedSteel.map : null, normalMap: archPBR ? archPBR.brushedSteel.normalMap : null, color: 0x2a313d, roughness: 0.36, metalness: 0.84 }),
+        gunPoly:    new THREE.MeshStandardMaterial({ map: leatherPBR.map, normalMap: leatherPBR.normalMap, normalScale: new THREE.Vector2(0.5, 0.5), color: 0x2f3642, roughness: 0.68, metalness: 0.20 }),
         brass:      new THREE.MeshStandardMaterial({ color: 0xd9a838, roughness: 0.26, metalness: 0.90 }),
-        ghillie:    new THREE.MeshStandardMaterial({ color: 0x33402f, roughness: 0.96, metalness: 0.02 }),
-        scarf:      new THREE.MeshStandardMaterial({ color: 0x4b4237, roughness: 0.92, metalness: 0.02 }),
-        pad:        new THREE.MeshStandardMaterial({ color: 0x171b22, roughness: 0.52, metalness: 0.34 }),
-        shellRed:   new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45, metalness: 0.15 }),
-        visorRed:   new THREE.MeshStandardMaterial({ color: 0xff2238, emissive: 0xff1e32, emissiveIntensity: 2.8, roughness: 0.12, metalness: 0.4 }),
-        visorCyan:  new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 2.5, roughness: 0.12, metalness: 0.4 }),
-        visorAmber: new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 2.6, roughness: 0.12, metalness: 0.4 }),
-        chemGreen:  new THREE.MeshBasicMaterial({ color: 0x4ade80 }),
-        chemRed:    new THREE.MeshBasicMaterial({ color: 0xff2a3c }),
-        laserRed:   new THREE.MeshBasicMaterial({ color: 0xff1e2d, transparent: true, opacity: 0.88 }),
+        ghillie:    new THREE.MeshStandardMaterial({ map: ghilliePBR.map, normalMap: ghilliePBR.normalMap, normalScale: new THREE.Vector2(1.25, 1.25), roughnessMap: ghilliePBR.roughnessMap, roughness: 0.98, metalness: 0.02 }),
+        scarf:      new THREE.MeshStandardMaterial({ map: scarfPBR.map, normalMap: scarfPBR.normalMap, normalScale: new THREE.Vector2(0.9, 0.9), roughnessMap: scarfPBR.roughnessMap, roughness: 0.94, metalness: 0.02 }),
+        pad:        new THREE.MeshStandardMaterial({ map: leatherPBR.map, normalMap: leatherPBR.normalMap, normalScale: new THREE.Vector2(0.7, 0.7), color: 0x1c212a, roughness: 0.60, metalness: 0.30 }),
+        shellRed:   new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.42, metalness: 0.16 }),
+        // Tamed sleek glass-clearcoat ballistic visors (ZERO giant lightbulb bloom blowout!)
+        visorRed:   new THREE.MeshPhysicalMaterial({ color: 0xff2238, emissive: 0xdc1428, emissiveIntensity: 0.95, roughness: 0.08, metalness: 0.35, clearcoat: 1.0 }),
+        visorCyan:  new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.90, roughness: 0.08, metalness: 0.35, clearcoat: 1.0 }),
+        visorAmber: new THREE.MeshPhysicalMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.92, roughness: 0.08, metalness: 0.35, clearcoat: 1.0 }),
+        chemGreen:  new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x22c55e, emissiveIntensity: 1.15, roughness: 0.35 }),
+        chemRed:    new THREE.MeshStandardMaterial({ color: 0xff2a3c, emissive: 0xe11d48, emissiveIntensity: 1.15, roughness: 0.35 }),
+        laserRed:   new THREE.MeshBasicMaterial({ color: 0xff1e2d, transparent: true, opacity: 0.82 }),
 
-        pUniform:   new THREE.MeshStandardMaterial({ map: pUni.map,  bumpMap: pUni.bumpMap,  bumpScale: 0.025, roughness: 0.82, metalness: 0.08 }),
-        rUniform:   new THREE.MeshStandardMaterial({ map: rUni.map,  bumpMap: rUni.bumpMap,  bumpScale: 0.025, roughness: 0.82, metalness: 0.08 }),
-        aUniform:   new THREE.MeshStandardMaterial({ map: aUni.map,  bumpMap: aUni.bumpMap,  bumpScale: 0.028, roughness: 0.84, metalness: 0.08 }),
-        ruUniform:  new THREE.MeshStandardMaterial({ map: ruUni.map, bumpMap: ruUni.bumpMap, bumpScale: 0.028, roughness: 0.80, metalness: 0.12 }),
-        sUniform:   new THREE.MeshStandardMaterial({ map: sUni.map,  bumpMap: sUni.bumpMap,  bumpScale: 0.030, roughness: 0.90, metalness: 0.04 }),
-        hUniform:   new THREE.MeshStandardMaterial({ map: hUni.map,  bumpMap: hUni.bumpMap,  bumpScale: 0.025, roughness: 0.70, metalness: 0.24 }),
+        pUniform:   new THREE.MeshStandardMaterial({ map: pUni.map,  normalMap: pUni.normalMap,  normalScale: new THREE.Vector2(0.9, 0.9), roughnessMap: pUni.roughnessMap,  roughness: 0.96, metalness: 0.08 }),
+        rUniform:   new THREE.MeshStandardMaterial({ map: rUni.map,  normalMap: rUni.normalMap,  normalScale: new THREE.Vector2(0.9, 0.9), roughnessMap: rUni.roughnessMap,  roughness: 0.96, metalness: 0.08 }),
+        aUniform:   new THREE.MeshStandardMaterial({ map: aUni.map,  normalMap: aUni.normalMap,  normalScale: new THREE.Vector2(0.95, 0.95), roughnessMap: aUni.roughnessMap, roughness: 0.96, metalness: 0.08 }),
+        ruUniform:  new THREE.MeshStandardMaterial({ map: ruUni.map, normalMap: ruUni.normalMap, normalScale: new THREE.Vector2(0.95, 0.95), roughnessMap: ruUni.roughnessMap, roughness: 0.92, metalness: 0.12 }),
+        sUniform:   new THREE.MeshStandardMaterial({ map: sUni.map,  normalMap: sUni.normalMap,  normalScale: new THREE.Vector2(1.0, 1.0), roughnessMap: sUni.roughnessMap,  roughness: 0.98, metalness: 0.04 }),
+        hUniform:   new THREE.MeshStandardMaterial({ map: hUni.map,  normalMap: hUni.normalMap,  normalScale: new THREE.Vector2(0.9, 0.9), roughnessMap: hUni.roughnessMap,  roughness: 0.86, metalness: 0.24 }),
 
-        pVest:      new THREE.MeshStandardMaterial({ map: pVest.map,  bumpMap: pVest.bumpMap,  bumpScale: 0.032, roughness: 0.68, metalness: 0.26 }),
-        rVest:      new THREE.MeshStandardMaterial({ map: rVest.map,  bumpMap: rVest.bumpMap,  bumpScale: 0.032, roughness: 0.68, metalness: 0.26 }),
-        aVest:      new THREE.MeshStandardMaterial({ map: aVest.map,  bumpMap: aVest.bumpMap,  bumpScale: 0.032, roughness: 0.72, metalness: 0.24 }),
-        ruVest:     new THREE.MeshStandardMaterial({ map: ruVest.map, bumpMap: ruVest.bumpMap, bumpScale: 0.032, roughness: 0.66, metalness: 0.28 }),
-        sVest:      new THREE.MeshStandardMaterial({ map: sVest.map,  bumpMap: sVest.bumpMap,  bumpScale: 0.032, roughness: 0.78, metalness: 0.16 }),
-        hVest:      new THREE.MeshStandardMaterial({ map: hVest.map,  bumpMap: hVest.bumpMap,  bumpScale: 0.035, roughness: 0.46, metalness: 0.58 })
+        pVest:      new THREE.MeshStandardMaterial({ map: pVest.map,  normalMap: pVest.normalMap,  normalScale: new THREE.Vector2(1.05, 1.05), roughnessMap: pVest.roughnessMap,  roughness: 0.90, metalness: 0.26 }),
+        rVest:      new THREE.MeshStandardMaterial({ map: rVest.map,  normalMap: rVest.normalMap,  normalScale: new THREE.Vector2(1.05, 1.05), roughnessMap: rVest.roughnessMap,  roughness: 0.90, metalness: 0.26 }),
+        aVest:      new THREE.MeshStandardMaterial({ map: aVest.map,  normalMap: aVest.normalMap,  normalScale: new THREE.Vector2(1.05, 1.05), roughnessMap: aVest.roughnessMap,  roughness: 0.92, metalness: 0.24 }),
+        ruVest:     new THREE.MeshStandardMaterial({ map: ruVest.map, normalMap: ruVest.normalMap, normalScale: new THREE.Vector2(1.05, 1.05), roughnessMap: ruVest.roughnessMap, roughness: 0.88, metalness: 0.28 }),
+        sVest:      new THREE.MeshStandardMaterial({ map: sVest.map,  normalMap: sVest.normalMap,  normalScale: new THREE.Vector2(1.05, 1.05), roughnessMap: sVest.roughnessMap,  roughness: 0.94, metalness: 0.16 }),
+        hVest:      new THREE.MeshStandardMaterial({ map: hVest.map,  normalMap: hVest.normalMap,  normalScale: new THREE.Vector2(1.10, 1.10), roughnessMap: hVest.roughnessMap,  roughness: 0.72, metalness: 0.56 }),
+        contactShadow: new THREE.MeshBasicMaterial({
+          map: (window.ApexFX && window.ApexFX.createTacticalVFXSprites) ? window.ApexFX.createTacticalVFXSprites().operatorShadowTex : null,
+          color: 0x000000, transparent: true, opacity: 0.72, depthWrite: false
+        })
       };
     }
 
@@ -627,6 +739,15 @@
     }
     const legL = buildLeg(-1);
     const legR = buildLeg(1);
+
+    // Grounded Floor-Contact Ambient Occlusion Shadow Disc under EVERY Operator (prevents floating feet!)
+    if (M.contactShadow) {
+      const shDisc = new THREE.Mesh(new THREE.PlaneGeometry(1.15 * bodyScale, 1.15 * bodyScale), M.contactShadow);
+      shDisc.rotation.x = -Math.PI * 0.5;
+      shDisc.position.y = 0.032;
+      shDisc.renderOrder = 2;
+      root.add(shDisc);
+    }
 
     return {
       root, hips, spine, chest, neck, head, helmetGroup,

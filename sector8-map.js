@@ -158,53 +158,28 @@
       return tex;
     }
 
-    const boardConc = window.ApexFX.createBoardConcreteSuite();
-    const steelBlue = window.ApexFX.createCorrugatedSteelSuite('#23405c', '#15283a', 'RAD-01');
-    const steelRed  = window.ApexFX.createCorrugatedSteelSuite('#7a2923', '#421915', 'HAZMAT');
-    const steelOlv  = window.ApexFX.createCorrugatedSteelSuite('#2d5a46', '#163529', 'RADIANITE');
-    const steelRust = window.ApexFX.createCorrugatedSteelSuite('#784c2a', '#422814', 'FOUNDRY');
+    const boardConc = window.ApexFX.createBoardConcreteSuite(16);
+    const steelBlue = window.ApexFX.createCorrugatedSteelSuite('#23405c', '#15283a', 'RAD-01', 16);
+    const steelRed  = window.ApexFX.createCorrugatedSteelSuite('#7a2923', '#421915', 'HAZMAT', 16);
+    const steelOlv  = window.ApexFX.createCorrugatedSteelSuite('#2d5a46', '#163529', 'RADIANITE', 16);
+    const steelRust = window.ApexFX.createCorrugatedSteelSuite('#784c2a', '#422814', 'FOUNDRY', 16);
+    const archPBR   = window.ApexFX.createArchitecturalPBRSuites(16);
+    const tirePBR   = window.ApexFX.createTirePBR(16);
+    const serverPBR = window.ApexFX.createSector8ServerSuite(16);
+    const breachPBR = window.ApexFX.createSector8BreachSuite(16);
+    const blastDoorPBR = window.ApexFX.createSector8BlastDoorSuite(16);
 
-    const FLOOR_TEXS = {
-      concrete: makeValorantFloorTex('#2b323d', 'rgba(148,163,184,0.22)', '#38bdf8', 11),
-      server:   makeValorantFloorTex('#0e1726', 'rgba(0,245,212,0.24)', '#00f5d4', 22),
-      atrium:   makeValorantFloorTex('#433a31', 'rgba(255,241,214,0.22)', '#fde047', 33),
-      foundry:  makeValorantFloorTex('#2a2522', 'rgba(245,158,11,0.22)', '#f59e0b', 44),
-      hangar:   makeValorantFloorTex('#283336', 'rgba(74,222,128,0.20)', '#4ade80', 55),
-      metro:    makeValorantFloorTex('#1f2630', 'rgba(148,163,184,0.24)', '#38bdf8', 66),
-      kill:     makeValorantFloorTex('#332c24', 'rgba(249,115,22,0.22)', '#f97316', 77),
-      heli:     makeValorantFloorTex('#242d38', 'rgba(250,204,21,0.24)', '#facc15', 88)
+    // Full PBR Poured-Concrete Architectural Floor Suites (map + Sobel normalMap + roughnessMap + 16x Anisotropy!)
+    const FLOOR_SUITES = {
+      concrete: window.ApexFX.createSector8FloorSuite('#2b323d', '#38bdf8', 11, 16),
+      server:   window.ApexFX.createSector8FloorSuite('#0f1826', '#00f5d4', 22, 16),
+      atrium:   window.ApexFX.createSector8FloorSuite('#433a31', '#fde047', 33, 16),
+      foundry:  window.ApexFX.createSector8FloorSuite('#2a2522', '#f59e0b', 44, 16),
+      hangar:   window.ApexFX.createSector8FloorSuite('#283336', '#4ade80', 55, 16),
+      metro:    window.ApexFX.createSector8FloorSuite('#1f2630', '#38bdf8', 66, 16),
+      kill:     window.ApexFX.createSector8FloorSuite('#332c24', '#f97316', 77, 16),
+      heli:     window.ApexFX.createSector8FloorSuite('#242d38', '#facc15', 88, 16)
     };
-
-    function makeBlastDoorTex() {
-      const W = 512, H = 256;
-      const c = document.createElement('canvas'); c.width = W; c.height = H;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#1e2733'; ctx.fillRect(0, 0, W, H);
-      // Heavy vertical hydraulic blast ribs & rivets
-      for (let x = 0; x < W; x += 64) {
-        ctx.fillStyle = '#141b24'; ctx.fillRect(x, 0, 8, H);
-        ctx.fillStyle = '#334155'; ctx.fillRect(x + 8, 0, 10, H);
-        ctx.fillStyle = '#475569';
-        ctx.fillRect(x + 28, 22, 6, 6); ctx.fillRect(x + 28, H - 56, 6, 6);
-      }
-      // Horizontal reinforcement seam
-      ctx.fillStyle = '#0f172a'; ctx.fillRect(0, H * 0.48, W, 10);
-      // Industrial yellow-black hazard chevron stripe along bottom edge
-      ctx.save();
-      ctx.beginPath(); ctx.rect(0, H - 38, W, 38); ctx.clip();
-      ctx.fillStyle = '#eab308'; ctx.fillRect(0, H - 38, W, 38);
-      ctx.fillStyle = '#0b0f17';
-      for (let x = -64; x < W + 64; x += 40) {
-        ctx.beginPath(); ctx.moveTo(x, H - 38); ctx.lineTo(x + 20, H - 38); ctx.lineTo(x - 10, H); ctx.lineTo(x - 30, H); ctx.closePath(); ctx.fill();
-      }
-      ctx.restore();
-      // Center blast lock stencil
-      ctx.fillStyle = 'rgba(226,232,240,0.45)';
-      ctx.font = 'bold 24px monospace'; ctx.textAlign = 'center';
-      ctx.fillText('HYDRAULIC BLAST GATE · SEC-8', W * 0.5, H * 0.42);
-      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
-      return tex;
-    }
 
     function makeSectorSignTex(code, name, accentHex) {
       const W = 512, H = 160;
@@ -219,7 +194,7 @@
       ctx.fillText(`SECTOR ${code}`, 152, 54);
       ctx.fillStyle = accentHex; ctx.font = 'bold 28px sans-serif';
       ctx.fillText(name, 152, 106);
-      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 16;
       return tex;
     }
 
@@ -232,55 +207,135 @@
       ctx.fillStyle = unlocked ? '#00f5d4' : '#ff4d5a';
       ctx.font = '900 38px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(unlocked ? `EXIT OPEN ▸ SECTOR ${nextCode}` : 'LOCKED · CLEAR MISSION', W * 0.5, H * 0.52);
-      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 16;
       return tex;
     }
 
-    const serverTex = makeServerRackTex();
-    const breachTex = makeBreachWallTex();
-    const blastDoorTex = makeBlastDoorTex();
+    // World-Space Triplanar + Floor-Contact Baseboard AO + Rhythmic Ceiling Light Pools for ALL Sector-8 Architecture!
+    const s8WallOuter = new THREE.MeshStandardMaterial({
+      map: boardConc.map, normalMap: boardConc.normalMap, normalScale: new THREE.Vector2(1.15, 1.15),
+      roughnessMap: boardConc.roughnessMap, color: 0x525d6d, roughness: 0.96, metalness: 0.12
+    });
+    window.ApexFX.enhanceArchitecturalPBR(s8WallOuter, { worldUvScale: 0.22, baseboardAO: 0.48, weathering: 0.30, ceilingPools: true, poolColor: 0x93c5fd, cacheTag: 's8_wout' });
+
+    const s8WallInner = new THREE.MeshStandardMaterial({
+      map: boardConc.map, normalMap: boardConc.normalMap, normalScale: new THREE.Vector2(1.05, 1.05),
+      roughnessMap: boardConc.roughnessMap, color: 0x737d8c, roughness: 0.94, metalness: 0.08
+    });
+    window.ApexFX.enhanceArchitecturalPBR(s8WallInner, { worldUvScale: 0.24, baseboardAO: 0.44, weathering: 0.26, ceilingPools: true, poolColor: 0xbae6fd, cacheTag: 's8_win' });
+
+    const s8Concrete = new THREE.MeshStandardMaterial({
+      map: boardConc.map, normalMap: boardConc.normalMap, normalScale: new THREE.Vector2(1.05, 1.05),
+      roughnessMap: boardConc.roughnessMap, color: 0x8d96a6, roughness: 0.94, metalness: 0.06
+    });
+    window.ApexFX.enhanceArchitecturalPBR(s8Concrete, { worldUvScale: 0.28, baseboardAO: 0.40, weathering: 0.24, ceilingPools: true, poolColor: 0xcbd5e1, cacheTag: 's8_conc' });
+
+    const s8RoofDeck = new THREE.MeshStandardMaterial({
+      map: archPBR.brushedSteel.map, normalMap: archPBR.brushedSteel.normalMap, normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: archPBR.brushedSteel.roughnessMap, color: 0x1c2432, roughness: 0.84, metalness: 0.58, side: THREE.DoubleSide
+    });
+    window.ApexFX.enhanceArchitecturalPBR(s8RoofDeck, { worldUvScale: 0.16, baseboardAO: 0.0, weathering: 0.22, cacheTag: 's8_roof' });
+
+    const s8SteelDeck = new THREE.MeshStandardMaterial({
+      map: archPBR.steelChecker.map, normalMap: archPBR.steelChecker.normalMap, normalScale: new THREE.Vector2(1.15, 1.15),
+      roughnessMap: archPBR.steelChecker.roughnessMap, color: 0x627084, roughness: 0.86, metalness: 0.60
+    });
+    window.ApexFX.enhanceArchitecturalPBR(s8SteelDeck, { worldUvScale: 0.35, baseboardAO: 0.0, weathering: 0.18, ceilingPools: true, poolColor: 0xbae6fd, cacheTag: 's8_sdeck' });
 
     const MAT = {
-      wallOuter: new THREE.MeshStandardMaterial({ map: boardConc.map, bumpMap: boardConc.bumpMap, bumpScale: 0.03, color: 0x4b5563, roughness: 0.85, metalness: 0.14 }),
-      wallInner: new THREE.MeshStandardMaterial({ map: boardConc.map, bumpMap: boardConc.bumpMap, bumpScale: 0.025, color: 0x6b7280, roughness: 0.82, metalness: 0.10 }),
-      concrete:  new THREE.MeshStandardMaterial({ map: boardConc.map, bumpMap: boardConc.bumpMap, bumpScale: 0.02, color: 0x87909e, roughness: 0.86, metalness: 0.08 }),
-      radCrate:  new THREE.MeshStandardMaterial({ map: steelOlv.map, bumpMap: steelOlv.bumpMap, bumpScale: 0.035, color: 0x10b981, roughness: 0.42, metalness: 0.45 }),
-      steelDark: new THREE.MeshStandardMaterial({ color: 0x1e2530, roughness: 0.42, metalness: 0.74 }),
-      roofDeck:  new THREE.MeshStandardMaterial({ color: 0x141a24, roughness: 0.68, metalness: 0.55, side: THREE.DoubleSide }),
-      skylight:  new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.14, side: THREE.DoubleSide }),
-      steelDeck: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.54, metalness: 0.58 }),
-      blastDoor: new THREE.MeshStandardMaterial({ map: blastDoorTex, roughness: 0.36, metalness: 0.78 }),
-      shutter:   new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.42, metalness: 0.76 }),
-      breachWall:new THREE.MeshStandardMaterial({ map: breachTex, roughness: 0.90, metalness: 0.05 }),
-      contBlue:  new THREE.MeshStandardMaterial({ map: steelBlue.map, bumpMap: steelBlue.bumpMap, bumpScale: 0.04, roughness: 0.62, metalness: 0.36 }),
-      contRed:   new THREE.MeshStandardMaterial({ map: steelRed.map,  bumpMap: steelRed.bumpMap,  bumpScale: 0.04, roughness: 0.62, metalness: 0.36 }),
-      contOlv:   new THREE.MeshStandardMaterial({ map: steelOlv.map,  bumpMap: steelOlv.bumpMap,  bumpScale: 0.04, roughness: 0.62, metalness: 0.36 }),
-      contRust:  new THREE.MeshStandardMaterial({ map: steelRust.map, bumpMap: steelRust.bumpMap, bumpScale: 0.04, roughness: 0.65, metalness: 0.36 }),
-      server:    new THREE.MeshStandardMaterial({ map: serverTex, emissiveMap: serverTex, emissive: new THREE.Color(0x38bdf8), emissiveIntensity: 0.75, roughness: 0.32, metalness: 0.65 }),
-      pipeYel:   new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.42, metalness: 0.52 }),
-      woodDesk:  new THREE.MeshStandardMaterial({ color: 0x6b4c32, roughness: 0.74, metalness: 0.06 }),
-      plywood:   new THREE.MeshStandardMaterial({ color: 0x9c7648, roughness: 0.88, metalness: 0.04 }),
-      sandbag:   new THREE.MeshStandardMaterial({ color: 0x7a6b52, roughness: 0.94, metalness: 0.02 }),
-      apcArmor:  new THREE.MeshStandardMaterial({ color: 0x384232, roughness: 0.68, metalness: 0.38 }),
-      trainBody: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.38, metalness: 0.68 }),
-      trainTrim: new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.32, metalness: 0.45 }),
-      crate:     new THREE.MeshStandardMaterial({ color: 0x8a653a, roughness: 0.86, metalness: 0.05 }),
-      tire:      new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.92, metalness: 0.04 }),
-      cone:      new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.50, metalness: 0.08 }),
-      drumBlue:  new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.42, metalness: 0.62 }),
-      barrelRed: new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.40, metalness: 0.52 }),
+      wallOuter: s8WallOuter,
+      wallInner: s8WallInner,
+      concrete:  s8Concrete,
+      radCrate:  new THREE.MeshStandardMaterial({
+        map: steelOlv.map, normalMap: steelOlv.normalMap, normalScale: new THREE.Vector2(1.3, 1.3),
+        roughnessMap: steelOlv.roughnessMap, color: 0x14b884, roughness: 0.78, metalness: 0.48
+      }),
+      steelDark: new THREE.MeshStandardMaterial({
+        map: archPBR.brushedSteel.map, normalMap: archPBR.brushedSteel.normalMap, normalScale: new THREE.Vector2(0.9, 0.9),
+        roughnessMap: archPBR.brushedSteel.roughnessMap, color: 0x2c3545, roughness: 0.72, metalness: 0.74
+      }),
+      roofDeck:  s8RoofDeck,
+      skylight:  new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.16, side: THREE.DoubleSide }),
+      steelDeck: s8SteelDeck,
+      blastDoor: new THREE.MeshStandardMaterial({
+        map: blastDoorPBR.map, normalMap: blastDoorPBR.normalMap, normalScale: new THREE.Vector2(1.25, 1.25),
+        roughnessMap: blastDoorPBR.roughnessMap, roughness: 0.85, metalness: 0.76
+      }),
+      shutter:   new THREE.MeshStandardMaterial({
+        map: steelBlue.map, normalMap: steelBlue.normalMap, normalScale: new THREE.Vector2(1.2, 1.2),
+        roughnessMap: steelBlue.roughnessMap, color: 0x475569, roughness: 0.80, metalness: 0.74
+      }),
+      breachWall:new THREE.MeshStandardMaterial({
+        map: breachPBR.map, normalMap: breachPBR.normalMap, normalScale: new THREE.Vector2(1.45, 1.45),
+        roughnessMap: breachPBR.roughnessMap, roughness: 0.96, metalness: 0.08
+      }),
+      contBlue:  new THREE.MeshStandardMaterial({ map: steelBlue.map, normalMap: steelBlue.normalMap, normalScale: new THREE.Vector2(1.35, 1.35), roughnessMap: steelBlue.roughnessMap, roughness: 0.88, metalness: 0.42 }),
+      contRed:   new THREE.MeshStandardMaterial({ map: steelRed.map,  normalMap: steelRed.normalMap,  normalScale: new THREE.Vector2(1.35, 1.35), roughnessMap: steelRed.roughnessMap,  roughness: 0.88, metalness: 0.42 }),
+      contOlv:   new THREE.MeshStandardMaterial({ map: steelOlv.map,  normalMap: steelOlv.normalMap,  normalScale: new THREE.Vector2(1.35, 1.35), roughnessMap: steelOlv.roughnessMap,  roughness: 0.88, metalness: 0.42 }),
+      contRust:  new THREE.MeshStandardMaterial({ map: steelRust.map, normalMap: steelRust.normalMap, normalScale: new THREE.Vector2(1.35, 1.35), roughnessMap: steelRust.roughnessMap, roughness: 0.92, metalness: 0.36 }),
+      // Fixed Server Rack: Dark brushed steel chassis + DEDICATED LED-ONLY emissive mask (no glowing cabinet!)
+      server:    new THREE.MeshStandardMaterial({
+        map: serverPBR.map, normalMap: serverPBR.normalMap, normalScale: new THREE.Vector2(1.2, 1.2),
+        roughnessMap: serverPBR.roughnessMap, emissiveMap: serverPBR.emissiveMap,
+        emissive: new THREE.Color(0xffffff), emissiveIntensity: 1.55, roughness: 0.82, metalness: 0.68
+      }),
+      pipeYel:   new THREE.MeshStandardMaterial({
+        map: archPBR.brushedSteel.map, normalMap: archPBR.brushedSteel.normalMap, normalScale: new THREE.Vector2(0.7, 0.7),
+        roughnessMap: archPBR.brushedSteel.roughnessMap, color: 0xd97706, roughness: 0.72, metalness: 0.56
+      }),
+      woodDesk:  new THREE.MeshStandardMaterial({
+        map: archPBR.cafeWood.map, normalMap: archPBR.cafeWood.normalMap, normalScale: new THREE.Vector2(0.95, 0.95),
+        roughnessMap: archPBR.cafeWood.roughnessMap, roughness: 0.92, metalness: 0.05
+      }),
+      plywood:   new THREE.MeshStandardMaterial({
+        map: archPBR.woodCrate.map, normalMap: archPBR.woodCrate.normalMap, normalScale: new THREE.Vector2(1.0, 1.0),
+        roughnessMap: archPBR.woodCrate.roughnessMap, color: 0xb08b5c, roughness: 0.94, metalness: 0.03
+      }),
+      sandbag:   new THREE.MeshStandardMaterial({
+        map: archPBR.sandbagWoven.map, normalMap: archPBR.sandbagWoven.normalMap, normalScale: new THREE.Vector2(1.35, 1.35),
+        roughnessMap: archPBR.sandbagWoven.roughnessMap, roughness: 0.98, metalness: 0.02
+      }),
+      apcArmor:  new THREE.MeshStandardMaterial({
+        map: archPBR.stealthArmor.map, normalMap: archPBR.stealthArmor.normalMap, normalScale: new THREE.Vector2(1.1, 1.1),
+        roughnessMap: archPBR.stealthArmor.roughnessMap, color: 0x56644c, roughness: 0.86, metalness: 0.44
+      }),
+      trainBody: new THREE.MeshStandardMaterial({
+        map: archPBR.brushedSteel.map, normalMap: archPBR.brushedSteel.normalMap, normalScale: new THREE.Vector2(0.9, 0.9),
+        roughnessMap: archPBR.brushedSteel.roughnessMap, color: 0x4b5c72, roughness: 0.72, metalness: 0.68
+      }),
+      trainTrim: new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.34, metalness: 0.48 }),
+      crate:     new THREE.MeshStandardMaterial({
+        map: archPBR.woodCrate.map, normalMap: archPBR.woodCrate.normalMap, normalScale: new THREE.Vector2(1.15, 1.15),
+        roughnessMap: archPBR.woodCrate.roughnessMap, roughness: 0.94, metalness: 0.04
+      }),
+      tire:      new THREE.MeshStandardMaterial({
+        map: tirePBR.map, normalMap: tirePBR.normalMap, normalScale: new THREE.Vector2(1.2, 1.2),
+        color: 0x242830, roughness: 0.92, metalness: 0.04
+      }),
+      cone:      new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.48, metalness: 0.08 }),
+      drumBlue:  new THREE.MeshStandardMaterial({
+        map: archPBR.brushedSteel.map, normalMap: archPBR.brushedSteel.normalMap, normalScale: new THREE.Vector2(0.7, 0.7),
+        color: 0x1d4ed8, roughness: 0.46, metalness: 0.62
+      }),
+      barrelRed: new THREE.MeshStandardMaterial({
+        map: archPBR.wreckMetal.map, normalMap: archPBR.wreckMetal.normalMap, normalScale: new THREE.Vector2(0.8, 0.8),
+        color: 0xdc2626, roughness: 0.46, metalness: 0.52
+      }),
       barrelStr: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 }),
-      screenGlow:new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 2.2 }),
-      lampCyan:  new THREE.MeshStandardMaterial({ color: 0xe0f7ff, emissive: 0x38bdf8, emissiveIntensity: 2.4 }),
-      lampWarm:  new THREE.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xffcf86, emissiveIntensity: 2.4 }),
-      glassPane: new THREE.MeshPhysicalMaterial({ color: 0xa5d8f3, roughness: 0.08, metalness: 0.12, transparent: true, opacity: 0.34, side: THREE.DoubleSide }),
-      heliLine:  new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.88, depthWrite: false }),
+      screenGlow:new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.65 }),
+      lampCyan:  new THREE.MeshStandardMaterial({ color: 0xe0f7ff, emissive: 0x7dd3fc, emissiveIntensity: 1.95 }),
+      lampWarm:  new THREE.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xffcf86, emissiveIntensity: 1.95 }),
+      glassPane: new THREE.MeshPhysicalMaterial({ color: 0xa5d8f3, roughness: 0.06, metalness: 0.12, clearcoat: 0.9, transparent: true, opacity: 0.34, side: THREE.DoubleSide }),
+      heliLine:  new THREE.MeshStandardMaterial({ color: 0xfacc15, alphaMap: archPBR.roadPaintAlpha, transparent: true, opacity: 0.90, roughness: 0.85, depthWrite: false }),
       laserRed:  new THREE.MeshBasicMaterial({ color: 0xff1e38, transparent: true, opacity: 0.88 }),
       portalCyan:new THREE.MeshBasicMaterial({ color: 0x00f5d4, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false }),
       ziplineMat:new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 }),
       fuseBody:  new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.65, roughness: 0.42, metalness: 0.5 }),
-      switchOn:  new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 1.5, roughness: 0.35 }),
-      turretMat: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.82 }),
+      switchOn:  new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 1.35, roughness: 0.35 }),
+      turretMat: new THREE.MeshStandardMaterial({
+        map: archPBR.stealthArmor.map, normalMap: archPBR.stealthArmor.normalMap, normalScale: new THREE.Vector2(0.9, 0.9),
+        color: 0x334155, roughness: 0.40, metalness: 0.82
+      }),
       camBody:   new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.65 })
     };
 
@@ -633,10 +688,10 @@
         const body = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.42, 0.85), MAT.camBody.clone());
         const lens = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
         lens.position.set(0, -0.04, 0.44);
-        // Translucent 3D Scanning Vision Cone!
+        // Volumetric Soft-Feathered GLSL Security Scanner Vision Cone!
         const cone = new THREE.Mesh(
-          new THREE.ConeGeometry(5.5, 19.0, 14, 1, true),
-          new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })
+          new THREE.ConeGeometry(5.5, 19.0, 20, 1, true),
+          window.ApexFX.createVolumetricConeMaterial(0xfacc15, 0.22)
         );
         cone.rotation.x = -Math.PI * 0.5 + 0.25;
         cone.position.set(0, -2.5, 9.6);
@@ -722,14 +777,22 @@
         const rw = x1 - x0, rd = z1 - z0;
         const cx = (x0 + x1) * 0.5, cz = (z0 + z1) * 0.5;
 
-        // Floor Slab
-        const fTex = FLOOR_TEXS[floorKey].clone();
-        fTex.needsUpdate = true;
-        fTex.repeat.set(Math.max(4, Math.round(rw / 10)), Math.max(4, Math.round(rd / 10)));
-        const flMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(rw - 0.1, 0.2, rd - 0.1),
-          new THREE.MeshStandardMaterial({ map: fTex, roughness: 0.76, metalness: 0.12 })
-        );
+        // Full-PBR Poured-Concrete Architectural Floor Slab + World-Space Ceiling Light Pools!
+        const fSuite = FLOOR_SUITES[floorKey] || FLOOR_SUITES.concrete;
+        const flMat = new THREE.MeshStandardMaterial({
+          map: fSuite.map,
+          normalMap: fSuite.normalMap,
+          normalScale: new THREE.Vector2(0.88, 0.88),
+          roughnessMap: fSuite.roughnessMap,
+          roughness: 0.94,
+          metalness: 0.14
+        });
+        window.ApexFX.enhanceArchitecturalPBR(flMat, {
+          worldUvScale: 0.14, baseboardAO: 0.0, weathering: 0.22,
+          ceilingPools: id < 7, poolColor: (id === 2 || id === 6) ? 0xffe4b8 : 0xbae6fd,
+          cacheTag: `s8_fl_${floorKey}_${id < 7 ? 1 : 0}`
+        });
+        const flMesh = new THREE.Mesh(new THREE.BoxGeometry(rw - 0.1, 0.2, rd - 0.1), flMat);
         flMesh.position.set(cx, -0.1, cz); flMesh.receiveShadow = true; flMesh.userData.surfaceMat = 'concrete';
         arenaGroup.add(flMesh); coverMeshes.push(flMesh);
 

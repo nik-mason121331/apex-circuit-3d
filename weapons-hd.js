@@ -82,11 +82,16 @@
       }
 
       actx.globalAlpha = 1; bctx.globalAlpha = 1;
+      if (window.ApexFX && window.ApexFX.createFullPBRFromCanvases) {
+        return window.ApexFX.createFullPBRFromCanvases(ac, bc, {
+          maxAniso: 16, normalStrength: 2.2, roughBase: 0.42, roughRange: 0.34, invertRough: true, wrap: true
+        });
+      }
       const map = new THREE.CanvasTexture(ac);
-      map.wrapS = map.wrapT = THREE.RepeatWrapping; map.encoding = THREE.sRGBEncoding;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping; map.encoding = THREE.sRGBEncoding; map.anisotropy = 16;
       const bumpMap = new THREE.CanvasTexture(bc);
-      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
-      return { map, bumpMap };
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping; bumpMap.anisotropy = 16;
+      return { map, normalMap: bumpMap, roughnessMap: bumpMap };
     }
 
     function makeKnurledGripSuite() {
@@ -118,11 +123,11 @@
           bctx.closePath(); bctx.fill();
         }
       }
-      const map = new THREE.CanvasTexture(ac);
-      map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(2, 2); map.encoding = THREE.sRGBEncoding;
-      const bumpMap = new THREE.CanvasTexture(bc);
-      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping; bumpMap.repeat.set(2, 2);
-      return { map, bumpMap };
+      const pbr = (window.ApexFX && window.ApexFX.createFullPBRFromCanvases)
+        ? window.ApexFX.createFullPBRFromCanvases(ac, bc, { maxAniso: 16, normalStrength: 3.4, roughBase: 0.88, roughRange: 0.14, wrap: true })
+        : { map: new THREE.CanvasTexture(ac), normalMap: new THREE.CanvasTexture(bc), roughnessMap: new THREE.CanvasTexture(bc) };
+      pbr.map.repeat.set(2, 2); pbr.normalMap.repeat.set(2, 2); pbr.roughnessMap.repeat.set(2, 2);
+      return pbr;
     }
 
     function makeCarbonSuite() {
@@ -144,11 +149,11 @@
           bctx.fillRect(x + 1, y + 1, 6, 6);
         }
       }
-      const map = new THREE.CanvasTexture(ac);
-      map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(3, 3); map.encoding = THREE.sRGBEncoding;
-      const bumpMap = new THREE.CanvasTexture(bc);
-      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping; bumpMap.repeat.set(3, 3);
-      return { map, bumpMap };
+      const pbr = (window.ApexFX && window.ApexFX.createFullPBRFromCanvases)
+        ? window.ApexFX.createFullPBRFromCanvases(ac, bc, { maxAniso: 16, normalStrength: 2.8, roughBase: 0.30, roughRange: 0.22, invertRough: true, wrap: true })
+        : { map: new THREE.CanvasTexture(ac), normalMap: new THREE.CanvasTexture(bc), roughnessMap: new THREE.CanvasTexture(bc) };
+      pbr.map.repeat.set(3, 3); pbr.normalMap.repeat.set(3, 3); pbr.roughnessMap.repeat.set(3, 3);
+      return pbr;
     }
 
     function makeWalnutSuite() {
@@ -173,11 +178,16 @@
         bctx.fillRect(0, y, W, 1);
       }
       actx.globalAlpha = 1; bctx.globalAlpha = 1;
+      if (window.ApexFX && window.ApexFX.createFullPBRFromCanvases) {
+        return window.ApexFX.createFullPBRFromCanvases(ac, bc, {
+          maxAniso: 16, normalStrength: 2.5, roughBase: 0.48, roughRange: 0.24, invertRough: true, wrap: true
+        });
+      }
       const map = new THREE.CanvasTexture(ac);
-      map.wrapS = map.wrapT = THREE.RepeatWrapping; map.encoding = THREE.sRGBEncoding;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping; map.encoding = THREE.sRGBEncoding; map.anisotropy = 16;
       const bumpMap = new THREE.CanvasTexture(bc);
-      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
-      return { map, bumpMap };
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping; bumpMap.anisotropy = 16;
+      return { map, normalMap: bumpMap, roughnessMap: bumpMap };
     }
 
     const gunmetalSuite = makeReceiverSuite('#2b313b', '#7b8798', 'MIL-SPEC 5.56 / 9MM', 101);
@@ -191,29 +201,38 @@
     const carbonSuite    = makeCarbonSuite();
     const walnutSuite    = makeWalnutSuite();
 
+    // True Full-PBR Weapon Materials (Sobel normalMap + edge-wear roughnessMap + 16x Anisotropy + calibrated indoor/outdoor IBL!)
     const MAT = {
-      gunmetal:  new THREE.MeshStandardMaterial({ map: gunmetalSuite.map, bumpMap: gunmetalSuite.bumpMap, bumpScale: 0.004, metalness: 0.84, roughness: 0.32, envMapIntensity: 1.55 }),
-      steelDark: new THREE.MeshStandardMaterial({ map: darkSteelSuite.map, bumpMap: darkSteelSuite.bumpMap, bumpScale: 0.004, metalness: 0.88, roughness: 0.26, envMapIntensity: 1.65 }),
-      steelBrsh: new THREE.MeshStandardMaterial({ map: brshSteelSuite.map, bumpMap: brshSteelSuite.bumpMap, bumpScale: 0.003, metalness: 0.90, roughness: 0.24, envMapIntensity: 1.80 }),
-      chrome:    new THREE.MeshPhysicalMaterial({ map: brshSteelSuite.map, metalness: 0.96, roughness: 0.10, clearcoat: 0.85, envMapIntensity: 2.0 }),
-      gold:      new THREE.MeshPhysicalMaterial({ map: goldSuite.map, bumpMap: goldSuite.bumpMap, bumpScale: 0.003, metalness: 0.94, roughness: 0.16, clearcoat: 0.9, envMapIntensity: 2.0 }),
-      carbon:    new THREE.MeshPhysicalMaterial({ map: carbonSuite.map, bumpMap: carbonSuite.bumpMap, bumpScale: 0.005, metalness: 0.34, roughness: 0.28, clearcoat: 0.85, clearcoatRoughness: 0.18 }),
-      polymer:   new THREE.MeshStandardMaterial({ map: darkSteelSuite.map, bumpMap: darkSteelSuite.bumpMap, bumpScale: 0.003, metalness: 0.10, roughness: 0.72 }),
-      gripRub:   new THREE.MeshStandardMaterial({ map: gripSuite.map, bumpMap: gripSuite.bumpMap, bumpScale: 0.008, metalness: 0.06, roughness: 0.88 }),
-      tan:       new THREE.MeshStandardMaterial({ map: tanSuite.map, bumpMap: tanSuite.bumpMap, bumpScale: 0.004, metalness: 0.18, roughness: 0.56 }),
-      olive:     new THREE.MeshStandardMaterial({ map: oliveSuite.map, bumpMap: oliveSuite.bumpMap, bumpScale: 0.004, metalness: 0.22, roughness: 0.54 }),
-      arctic:    new THREE.MeshStandardMaterial({ map: arcticSuite.map, bumpMap: arcticSuite.bumpMap, bumpScale: 0.003, metalness: 0.22, roughness: 0.36 }),
-      walnut:    new THREE.MeshStandardMaterial({ map: walnutSuite.map, bumpMap: walnutSuite.bumpMap, bumpScale: 0.006, metalness: 0.06, roughness: 0.46 }),
-      brass:     new THREE.MeshStandardMaterial({ color: 0xdca83c, metalness: 0.90, roughness: 0.24 }),
+      gunmetal:  new THREE.MeshStandardMaterial({ map: gunmetalSuite.map, normalMap: gunmetalSuite.normalMap, normalScale: new THREE.Vector2(0.75, 0.75), roughnessMap: gunmetalSuite.roughnessMap, metalness: 0.84, roughness: 0.82, envMapIntensity: 1.05 }),
+      steelDark: new THREE.MeshStandardMaterial({ map: darkSteelSuite.map, normalMap: darkSteelSuite.normalMap, normalScale: new THREE.Vector2(0.75, 0.75), roughnessMap: darkSteelSuite.roughnessMap, metalness: 0.88, roughness: 0.76, envMapIntensity: 1.12 }),
+      steelBrsh: new THREE.MeshStandardMaterial({ map: brshSteelSuite.map, normalMap: brshSteelSuite.normalMap, normalScale: new THREE.Vector2(0.65, 0.65), roughnessMap: brshSteelSuite.roughnessMap, metalness: 0.90, roughness: 0.72, envMapIntensity: 1.22 }),
+      chrome:    new THREE.MeshPhysicalMaterial({ map: brshSteelSuite.map, normalMap: brshSteelSuite.normalMap, normalScale: new THREE.Vector2(0.45, 0.45), metalness: 0.96, roughness: 0.14, clearcoat: 0.85, envMapIntensity: 1.32 }),
+      gold:      new THREE.MeshPhysicalMaterial({ map: goldSuite.map, normalMap: goldSuite.normalMap, normalScale: new THREE.Vector2(0.55, 0.55), roughnessMap: goldSuite.roughnessMap, metalness: 0.94, roughness: 0.46, clearcoat: 0.9, envMapIntensity: 1.32 }),
+      carbon:    new THREE.MeshPhysicalMaterial({ map: carbonSuite.map, normalMap: carbonSuite.normalMap, normalScale: new THREE.Vector2(0.95, 0.95), roughnessMap: carbonSuite.roughnessMap, metalness: 0.34, roughness: 0.88, clearcoat: 0.85, clearcoatRoughness: 0.18, envMapIntensity: 1.0 }),
+      polymer:   new THREE.MeshStandardMaterial({ map: darkSteelSuite.map, normalMap: darkSteelSuite.normalMap, normalScale: new THREE.Vector2(0.55, 0.55), roughnessMap: darkSteelSuite.roughnessMap, metalness: 0.10, roughness: 1.0, envMapIntensity: 0.78 }),
+      gripRub:   new THREE.MeshStandardMaterial({ map: gripSuite.map, normalMap: gripSuite.normalMap, normalScale: new THREE.Vector2(1.15, 1.15), roughnessMap: gripSuite.roughnessMap, metalness: 0.05, roughness: 1.0, envMapIntensity: 0.65 }),
+      tan:       new THREE.MeshStandardMaterial({ map: tanSuite.map, normalMap: tanSuite.normalMap, normalScale: new THREE.Vector2(0.65, 0.65), roughnessMap: tanSuite.roughnessMap, metalness: 0.18, roughness: 0.95, envMapIntensity: 0.85 }),
+      olive:     new THREE.MeshStandardMaterial({ map: oliveSuite.map, normalMap: oliveSuite.normalMap, normalScale: new THREE.Vector2(0.65, 0.65), roughnessMap: oliveSuite.roughnessMap, metalness: 0.22, roughness: 0.95, envMapIntensity: 0.85 }),
+      arctic:    new THREE.MeshStandardMaterial({ map: arcticSuite.map, normalMap: arcticSuite.normalMap, normalScale: new THREE.Vector2(0.55, 0.55), roughnessMap: arcticSuite.roughnessMap, metalness: 0.22, roughness: 0.84, envMapIntensity: 0.90 }),
+      walnut:    new THREE.MeshStandardMaterial({ map: walnutSuite.map, normalMap: walnutSuite.normalMap, normalScale: new THREE.Vector2(0.85, 0.85), roughnessMap: walnutSuite.roughnessMap, metalness: 0.06, roughness: 0.95, envMapIntensity: 0.80 }),
+      brass:     new THREE.MeshStandardMaterial({ color: 0xdca83c, metalness: 0.90, roughness: 0.24, envMapIntensity: 1.15 }),
       shellRed:  new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.15, roughness: 0.42 }),
-      lensBlue:  new THREE.MeshPhysicalMaterial({ color: 0xdbeafe, metalness: 0.05, roughness: 0.04, transparent: true, opacity: 0.10, depthWrite: false, emissive: 0x000000, emissiveIntensity: 0.0 }),
-      opticGlass:new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.0, roughness: 0.03, transparent: true, opacity: 0.045, depthWrite: false, emissive: 0x000000, emissiveIntensity: 0.0 }),
-      glove:     new THREE.MeshStandardMaterial({ map: gripSuite.map, bumpMap: gripSuite.bumpMap, bumpScale: 0.004, color: 0x2a2f38, metalness: 0.06, roughness: 0.82 }),
-      gloveTrim: new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.28, roughness: 0.52 }),
+      lensBlue:  new THREE.MeshPhysicalMaterial({ color: 0xdbeafe, metalness: 0.05, roughness: 0.04, transparent: true, opacity: 0.08, depthWrite: false, emissive: 0x000000, emissiveIntensity: 0.0 }),
+      opticGlass:new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.0, roughness: 0.03, transparent: true, opacity: 0.04, depthWrite: false, emissive: 0x000000, emissiveIntensity: 0.0 }),
+      glove:     new THREE.MeshStandardMaterial({ map: gripSuite.map, normalMap: gripSuite.normalMap, normalScale: new THREE.Vector2(0.85, 0.85), roughnessMap: gripSuite.roughnessMap, color: 0x2c313b, metalness: 0.06, roughness: 0.96, envMapIntensity: 0.62 }),
+      gloveTrim: new THREE.MeshStandardMaterial({ map: carbonSuite.map, normalMap: carbonSuite.normalMap, normalScale: new THREE.Vector2(0.7, 0.7), color: 0x334155, metalness: 0.30, roughness: 0.54, envMapIntensity: 0.85 }),
       tritium:   new THREE.MeshBasicMaterial({ color: 0x4ade80 }),
       redDot:    new THREE.MeshBasicMaterial({ color: 0xff2b2b }),
-      laserGrn:  new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 3.6 })
+      laserGrn:  new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 2.2 })
     };
+    const _baseEnvIntensities = new Map();
+    Object.keys(MAT).forEach(k => {
+      if (MAT[k] && typeof MAT[k].envMapIntensity === 'number') _baseEnvIntensities.set(MAT[k], MAT[k].envMapIntensity);
+    });
+    function setEnvironmentScale(scale = 1.0) {
+      const s = Math.max(0.35, Math.min(1.4, scale));
+      _baseEnvIntensities.forEach((base, m) => { m.envMapIntensity = base * s; });
+    }
 
     /* -----------------------------------------------------------------------
        2. 5 SIGNATURE WEAPONS, 18 SHARED GUNSMITH PARTS & 3 AMMO TYPES
@@ -967,19 +986,21 @@
       });
       const flashGrp = new THREE.Group();
       flashGrp.position.copy(muzzlePos);
-      const core = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), flashCoreMat);
-      core.scale.set(1.2, 1.2, 2.8); core.position.z = -0.06;
-      flashGrp.add(core);
-      for (let p = 0; p < 6; p++) {
-        const petal = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.28, 5), flashPetalMat);
-        petal.rotation.z = (p / 6) * Math.PI * 2 + Math.PI / 6;
-        petal.rotation.x = -Math.PI / 2 + (p % 2 === 0 ? 0.55 : -0.55);
-        petal.position.z = -0.10;
-        flashGrp.add(petal);
-      }
-      const sideJet = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.045, 0.34, 6), flashPetalMat);
-      sideJet.rotation.z = Math.PI / 2; sideJet.position.z = -0.04;
-      flashGrp.add(sideJet);
+      // Volumetric Procedural Multi-Plane Muzzle Flash Sprite (replaces geometric cones/spheres!)
+      const vfxSpr = (window.ApexFX && window.ApexFX.createTacticalVFXSprites) ? window.ApexFX.createTacticalVFXSprites() : null;
+      const mfMat = new THREE.MeshBasicMaterial({
+        map: vfxSpr ? vfxSpr.muzzleFlashTex : null,
+        color: meta.muzzleColor || 0xffcc70,
+        transparent: true, opacity: 0.96,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+      });
+      const mfFront = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), mfMat);
+      mfFront.position.z = -0.06;
+      const mfCrossA = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.24), mfMat);
+      mfCrossA.rotation.y = Math.PI * 0.5; mfCrossA.position.z = -0.14;
+      const mfCrossB = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.24), mfMat);
+      mfCrossB.rotation.y = Math.PI * 0.5; mfCrossB.rotation.x = Math.PI * 0.5; mfCrossB.position.z = -0.14;
+      flashGrp.add(mfFront, mfCrossA, mfCrossB);
       flashGrp.visible = false;
       root.add(flashGrp);
 
@@ -1301,6 +1322,7 @@
       getOpticAdsConfig,
       createPickupMesh,
       renderWeaponPreviews,
+      setEnvironmentScale,
       getWeaponPreview: (id) => previewCache[id] || '',
       getShopPreview: (key) => shopPreviewCache[key] || ''
     };

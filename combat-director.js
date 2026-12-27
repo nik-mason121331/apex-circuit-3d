@@ -123,18 +123,41 @@
     const pursuitCars = [];     // { root, hitMesh, pos, heading, speed, hp, maxHp, alive, respawnTimer, redLight, blueLight }
     const pursuitHitMeshes = [];
 
+    const archPBR = (window.ApexFX && window.ApexFX.createArchitecturalPBRSuites) ? window.ApexFX.createArchitecturalPBRSuites(16) : null;
+    const vfxSprites = (window.ApexFX && window.ApexFX.createTacticalVFXSprites) ? window.ApexFX.createTacticalVFXSprites() : null;
+
     const DMAT = {
       policeBody: new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.78, roughness: 0.24 }),
       policeHood: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.45, roughness: 0.35 }),
       glass:      new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.9, roughness: 0.12 }),
-      strobeRed:  new THREE.MeshStandardMaterial({ color: 0xff2233, emissive: 0xff1122, emissiveIntensity: 4.0 }),
-      strobeBlue: new THREE.MeshStandardMaterial({ color: 0x2288ff, emissive: 0x1166ff, emissiveIntensity: 4.0 }),
-      bossHull:   new THREE.MeshStandardMaterial({ color: 0x1e242d, metalness: 0.72, roughness: 0.32 }),
-      bossTrim:   new THREE.MeshStandardMaterial({ color: 0x3b4454, metalness: 0.80, roughness: 0.28 }),
-      bossGlass:  new THREE.MeshPhysicalMaterial({ color: 0xef4444, emissive: 0x991b1b, emissiveIntensity: 1.4, metalness: 0.4, roughness: 0.1 }),
-      bossWeak:   new THREE.MeshStandardMaterial({ color: 0xff9f1c, emissive: 0xff6b00, emissiveIntensity: 3.8 }),
-      rotorMat:   new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.6, roughness: 0.4 }),
-      searchCone: new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }),
+      strobeRed:  new THREE.MeshStandardMaterial({ color: 0xff2233, emissive: 0xff1122, emissiveIntensity: 3.2 }),
+      strobeBlue: new THREE.MeshStandardMaterial({ color: 0x2288ff, emissive: 0x1166ff, emissiveIntensity: 3.2 }),
+      // Riveted Stealth Composite Aircraft Armor PBR Suite for ★5 VALKYRIE GUNSHIP BOSS!
+      bossHull:   new THREE.MeshStandardMaterial({
+        map: archPBR ? archPBR.stealthArmor.map : null,
+        normalMap: archPBR ? archPBR.stealthArmor.normalMap : null,
+        normalScale: new THREE.Vector2(1.2, 1.2),
+        roughnessMap: archPBR ? archPBR.stealthArmor.roughnessMap : null,
+        color: 0x2a313e, metalness: 0.74, roughness: 0.85
+      }),
+      bossTrim:   new THREE.MeshStandardMaterial({
+        map: archPBR ? archPBR.brushedSteel.map : null,
+        normalMap: archPBR ? archPBR.brushedSteel.normalMap : null,
+        normalScale: new THREE.Vector2(0.95, 0.95),
+        roughnessMap: archPBR ? archPBR.brushedSteel.roughnessMap : null,
+        color: 0x4b5669, metalness: 0.82, roughness: 0.74
+      }),
+      bossGlass:  new THREE.MeshPhysicalMaterial({ color: 0xef4444, emissive: 0x7f1d1d, emissiveIntensity: 0.90, metalness: 0.35, roughness: 0.08, clearcoat: 1.0 }),
+      bossWeak:   new THREE.MeshStandardMaterial({ color: 0xff9f1c, emissive: 0xff6b00, emissiveIntensity: 2.8, roughness: 0.25 }),
+      rotorMat:   new THREE.MeshStandardMaterial({
+        map: archPBR ? archPBR.brushedSteel.map : null,
+        normalMap: archPBR ? archPBR.brushedSteel.normalMap : null,
+        color: 0x161d29, metalness: 0.68, roughness: 0.42
+      }),
+      // Feathered Volumetric Fresnel GLSL Searchlight Cone (zero harsh geometric edges!)
+      searchCone: (window.ApexFX && window.ApexFX.createVolumetricConeMaterial)
+        ? window.ApexFX.createVolumetricConeMaterial(0xff3b30, 0.24)
+        : new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }),
       warnRing:   new THREE.MeshBasicMaterial({ color: 0xff2233, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false })
     };
 
@@ -585,21 +608,33 @@
           boss.root.position.copy(boss.pos);
           boss.root.lookAt(targetPos.x, 1.5, targetPos.z);
 
-          // Live Hull Damage Smoke (<55% HP) & Burning Turbine Fire Plumes (<28% HP)!
+          // Live Hull Damage Volumetric Sprite Smoke (<55% HP) & Burning Turbine Fire Plumes (<28% HP)!
           if (hpFrac < 0.55) {
             boss.smokeAcc += dt;
             const rate = hpFrac < 0.28 ? 0.055 : 0.11;
             if (boss.smokeAcc >= rate) {
               boss.smokeAcc = 0;
               const isFire = hpFrac < 0.28 && Math.random() < 0.52;
-              const fm = new THREE.Mesh(dmgPuffGeo, new THREE.MeshBasicMaterial({
-                color: isFire ? (Math.random() < 0.5 ? 0xff771a : 0xffcc33) : 0x1e222b,
-                transparent: true, opacity: isFire ? 0.92 : 0.62, depthWrite: false,
-                blending: isFire ? THREE.AdditiveBlending : THREE.NormalBlending
-              }));
+              let fm;
+              if (vfxSprites && typeof THREE.Sprite === 'function') {
+                const sMat = new THREE.SpriteMaterial({
+                  map: isFire ? vfxSprites.fireTex : vfxSprites.smokeTex,
+                  color: isFire ? 0xffffff : 0x252a34,
+                  transparent: true, opacity: isFire ? 0.94 : 0.68, depthWrite: false,
+                  blending: isFire ? THREE.AdditiveBlending : THREE.NormalBlending
+                });
+                fm = new THREE.Sprite(sMat);
+                fm.scale.setScalar(isFire ? 2.4 : 3.2);
+              } else {
+                fm = new THREE.Mesh(dmgPuffGeo, new THREE.MeshBasicMaterial({
+                  color: isFire ? (Math.random() < 0.5 ? 0xff771a : 0xffcc33) : 0x1e222b,
+                  transparent: true, opacity: isFire ? 0.92 : 0.62, depthWrite: false,
+                  blending: isFire ? THREE.AdditiveBlending : THREE.NormalBlending
+                }));
+                fm.scale.setScalar(isFire ? 0.75 : 1.05);
+              }
               const side = Math.random() < 0.5 ? -2.4 : 2.4;
               fm.position.set(boss.pos.x + side + (Math.random() - 0.5) * 1.2, boss.pos.y + 1.0, boss.pos.z + (Math.random() - 0.5) * 1.5);
-              fm.scale.setScalar(isFire ? 0.75 : 1.05);
               directorGroup.add(fm);
               bossDamageFx.push({ mesh: fm, vy: isFire ? 3.5 : 5.2, life: isFire ? 0.45 : 1.05, maxLife: isFire ? 0.45 : 1.05 });
             }
