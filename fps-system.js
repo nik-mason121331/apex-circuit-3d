@@ -638,11 +638,227 @@
     const enemies = [];       // Active 22-slot 3D articulated rig pool streamed around the player!
     const worldBots = [];     // Full 200 (2x) / 400 (4x) real Battle Royale combatants tracked across entire map!
     const MAX_ACTIVE_3D_BOTS = 24;
-    let totalSector8Bots = 250;
+    let totalSector8Bots = 180;
     let streamBotAcc = 0;
     let zoneBotAcc = 0;
     const enemyHitMeshes = [];
     const enemyBullets = [];
+
+    // =========================================================================
+    // SECTOR-8 VALORANT LABYRINTH — 8 HARD RANDOM MISSIONS + 7 TACTICAL GIMMICKS
+    // =========================================================================
+    const SECTOR8_MISSION_POOL = [
+      { type: 'no_hit_hold',    title: '무피격 거점 사수',   short: '거점 15초 유지 (피격 시 0초 리셋)' },
+      { type: 'spike_defuse',   title: '스파이크 3중 해체',  short: '45초 내 코어 3개 해체 (피격 시 중단)' },
+      { type: 'headshot_purge', title: '헤드샷 정밀 섬멸',   short: '방 전멸 + 헤드샷 5회 이상' },
+      { type: 'heaven_kills',   title: '헤븐 고지대 제압',   short: '2층 헤븐에서 적 6명 처치' },
+      { type: 'relay_sync',     title: '터미널 연쇄 동기화', short: '첫 타격 후 20초 내 단말기 3대 연쇄 가동' },
+      { type: 'hvt_hunt',       title: 'VIP 암살 작전',      short: '황금 방패 지휘관(HVT) + 호위 전멸' },
+      { type: 'no_stop',        title: '논스톱 블리츠',      short: '2.5초 정지 시 전기 피해 · 방 전멸' },
+      { type: 'kill_chain',     title: '연속 킬 체인',       short: '4.5초 내 3연속 킬 2회 + 잔여 소탕' }
+    ];
+
+    const sector8State = {
+      activeRoomId: 0,
+      highestUnlockedRoom: 0,
+      roomMissions: [],
+      nextRoomWeaken: false,
+      extractionActive: false,
+      extractionTimer: 30.0,
+      extractionDone: false,
+      teleporterCd: 0,
+      laserZapCd: 0,
+      ziplineTarget: null,
+      standStillTimer: 0,
+      noStopZapCd: 0,
+      breachHintCd: 0,
+      lastPosX: 0,
+      lastPosZ: 0
+    };
+
+    function getRoomAliveCount(roomId) {
+      let c = 0;
+      for (let i = 0; i < worldBots.length; i++) {
+        if (worldBots[i].alive && worldBots[i].roomId === roomId) c++;
+      }
+      return c;
+    }
+
+    function spawnRoomReinforcements(roomId, count, reason = '', isHvt = false) {
+      if (!arenaSystem || !arenaSystem.isSector8 || !arenaSystem.getRooms) return;
+      const rooms = arenaSystem.getRooms();
+      const rm = rooms[roomId];
+      if (!rm) return;
+      const roles = ['rusher', 'assault', 'heavy', 'assault'];
+      for (let i = 0; i < count; i++) {
+        const role = isHvt ? 'heavy' : roles[i % roles.length];
+        const st = ROLE_STATS[role] || ROLE_STATS.assault;
+        let rx, rz;
+        if (isHvt && rm.hvtSpot) {
+          rx = rm.hvtSpot.x; rz = rm.hvtSpot.z;
+        } else {
+          rx = rm.x0 + 5 + Math.random() * Math.max(4, (rm.x1 - rm.x0) - 10);
+          rz = rm.z0 + 5 + Math.random() * Math.max(4, (rm.z1 - rm.z0) - 10);
+          if (Math.hypot(rx - fps.pos.x, rz - fps.pos.z) < 10) {
+            rx = (fps.pos.x < rm.cx) ? (rm.x1 - 7) : (rm.x0 + 7);
+            rz = (fps.pos.z < rm.cz) ? (rm.z1 - 7) : (rm.z0 + 7);
+          }
+        }
+        const p = new THREE.Vector3(rx, 1.72, rz);
+        arenaSystem.resolveCircleCollision(p, 0.7, false);
+        const cx = Math.max(rm.x0 + 1.5, Math.min(rm.x1 - 1.5, p.x));
+        const cz = Math.max(rm.z0 + 1.5, Math.min(rm.z1 - 1.5, p.z));
+        const hpVal = isHvt ? 420 : st.hp;
+        worldBots.push({
+          id: worldBots.length, x: cx, y: 0, z: cz, role, roomId,
+          isHvt: !!isHvt,
+          hp: hpVal, maxHp: hpVal, alive: true, stunTimer: 0, garrisonIdx: -1, boundSlot: null
+        });
+      }
+      totalSector8Bots += count;
+      if (reason) pushKillFeed(reason, isHvt ? 'head' : 'obj');
+    }
+
+    function activateRoomMission(roomId) {
+      if (!arenaSystem || !arenaSystem.isSector8 || !arenaSystem.getRooms) return;
+      const rooms = arenaSystem.getRooms();
+      const rm = rooms[roomId];
+      const m = sector8State.roomMissions[roomId];
+      if (!rm || !m) return;
+      sector8State.activeRoomId = roomId;
+      if (m.activated) return;
+      m.activated = true;
+
+      // Apply previous room Gold Vault debuff (-25% enemy HP in this room!)
+      if (sector8State.nextRoomWeaken) {
+        sector8State.nextRoomWeaken = false;
+        for (let i = 0; i < worldBots.length; i++) {
+          const vb = worldBots[i];
+          if (vb.alive && vb.roomId === roomId) {
+            vb.hp = Math.max(25, Math.round(vb.hp * 0.75));
+            vb.maxHp = vb.hp;
+            if (vb.boundSlot) { vb.boundSlot.hp = vb.hp; vb.boundSlot.maxHp = vb.hp; }
+          }
+        }
+        pushKillFeed(`⚡ 전술 금고 해킹 효과 발동! [${rm.code}] 적 방어력 -25% 약화!`, 'obj');
+      }
+
+      if (rm.capturePad && rm.capturePad.group) {
+        rm.capturePad.group.visible = (m.type === 'no_hit_hold');
+      }
+      if (rm.cores) {
+        const showCores = (m.type === 'spike_defuse' || m.type === 'relay_sync');
+        const colHex = m.type === 'spike_defuse' ? 0xf97316 : 0x38bdf8;
+        rm.cores.forEach(c => {
+          c.group.visible = showCores;
+          c.state = 'idle';
+          c.progress = 0;
+          if (c.crystalMesh && c.crystalMesh.material) {
+            c.crystalMesh.material.color.setHex(colHex);
+            c.crystalMesh.material.emissive.setHex(colHex);
+          }
+          if (c.ringMesh && c.ringMesh.material) c.ringMesh.material.color.setHex(colHex);
+        });
+      }
+      if (m.type === 'hvt_hunt' && !m.hvtSpawned) {
+        m.hvtSpawned = true;
+        spawnRoomReinforcements(roomId, 1, `★ [${rm.code}] VIP 황금 방패 지휘관 출현!`, true);
+      }
+      pushKillFeed(`[${rm.code}] ${rm.name} — 미션: ${m.title}`, 'obj');
+    }
+
+    function initSector8Missions() {
+      sector8State.activeRoomId = 0;
+      sector8State.highestUnlockedRoom = 0;
+      sector8State.roomMissions = [];
+      sector8State.nextRoomWeaken = false;
+      sector8State.extractionActive = false;
+      sector8State.extractionTimer = 30.0;
+      sector8State.extractionDone = false;
+      sector8State.teleporterCd = 0;
+      sector8State.laserZapCd = 0;
+      sector8State.ziplineTarget = null;
+      sector8State.standStillTimer = 0;
+      sector8State.noStopZapCd = 0;
+      sector8State.breachHintCd = 0;
+      if (!arenaSystem || !arenaSystem.isSector8) return;
+
+      // Fisher-Yates shuffle so all 8 hard missions appear randomly across the 8 rooms without repeats!
+      const pool = SECTOR8_MISSION_POOL.slice();
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+      }
+      for (let r = 0; r < 8; r++) {
+        const spec = pool[r % pool.length];
+        sector8State.roomMissions.push({
+          roomId: r, type: spec.type, title: spec.title, short: spec.short,
+          activated: false, completed: false,
+          holdTimer: 0,
+          spikeTimer: 45.0,
+          relayTimer: 0, relayStarted: false,
+          headshots: 0,
+          heavenKills: 0,
+          hvtSpawned: false, hvtKilled: false,
+          recentKills: [], chainsDone: 0
+        });
+      }
+      activateRoomMission(0);
+    }
+
+    function completeRoomMission(roomId) {
+      if (!arenaSystem || !arenaSystem.isSector8 || !arenaSystem.getRooms) return;
+      const rooms = arenaSystem.getRooms();
+      const rm = rooms[roomId];
+      const m = sector8State.roomMissions[roomId];
+      if (!rm || !m || m.completed) return;
+      m.completed = true;
+      if (rm.capturePad && rm.capturePad.group) rm.capturePad.group.visible = false;
+      if (rm.cores) rm.cores.forEach(c => { c.group.visible = false; });
+
+      if (sfx) sfx.playObjectiveClear();
+      if (onAwardPoints) onAwardPoints(100);
+      fps.sessionScore += 100;
+
+      if (roomId < 7) {
+        sector8State.highestUnlockedRoom = Math.max(sector8State.highestUnlockedRoom, roomId + 1);
+        if (arenaSystem.unlockRoomExit) arenaSystem.unlockRoomExit(roomId);
+        const nextRm = rooms[roomId + 1];
+        pushKillFeed(`★ [${rm.code}] 미션 클리어! +100P · 출구 개방 → [${nextRm.code}] ${nextRm.name}`, 'head');
+      } else if (!sector8State.extractionActive) {
+        // Room 08 Cleared -> Trigger FINAL 30-SECOND EXTRACTION COUNTDOWN!
+        sector8State.extractionActive = true;
+        sector8State.extractionTimer = 30.0;
+        const pod = arenaSystem.getExtractionPod ? arenaSystem.getExtractionPod() : null;
+        if (pod) { pod.active = true; pod.group.visible = true; }
+        if (sfx) sfx.playZoneHorn();
+        spawnRoomReinforcements(7, 6, '★ 최종 코어 기폭! 30초 내 헬기장 탈출 포드로 도달하라!', false);
+      }
+      updateFPSHud();
+    }
+
+    function triggerRelayCore(core) {
+      if (!core || !arenaSystem || !arenaSystem.isSector8) return false;
+      const m = sector8State.roomMissions[core.roomId];
+      if (!m || m.completed || m.type !== 'relay_sync' || core.state === 'done') return false;
+      core.state = 'done';
+      if (core.crystalMesh && core.crystalMesh.material) {
+        core.crystalMesh.material.color.setHex(0x22c55e);
+        core.crystalMesh.material.emissive.setHex(0x22c55e);
+      }
+      if (core.ringMesh && core.ringMesh.material) core.ringMesh.material.color.setHex(0x22c55e);
+      if (!m.relayStarted) {
+        m.relayStarted = true;
+        m.relayTimer = 20.0;
+        pushKillFeed('⚡ 단말기 연쇄 시작! 20초 안에 나머지 단말기 2대 타격!', 'obj');
+      }
+      const rm = arenaSystem.getRooms()[core.roomId];
+      const doneCnt = rm ? rm.cores.filter(c => c.state === 'done').length : 0;
+      if (sfx) sfx.playEquipSfx();
+      pushKillFeed(`단말기 동기화 (${doneCnt}/3)`, 'obj');
+      if (doneCnt >= 3) completeRoomMission(core.roomId);
+      return true;
+    }
 
     const dropGroup = new THREE.Group();
     scene.add(dropGroup);
@@ -864,11 +1080,13 @@
       slot.vBot = vb;
       vb.boundSlot = slot;
       slot.role = vb.role;
-      slot.roleLabel = st.label;
-      slot.baseSpd = st.spd;
+      slot.roomId = vb.roomId ?? -1;
+      slot.isHvt = !!vb.isHvt;
+      slot.roleLabel = vb.isHvt ? '★ VIP 지휘관' : st.label;
+      slot.baseSpd = vb.isHvt ? 3.2 : st.spd;
       slot.attackRange = st.range;
-      slot.bulletDmg = st.dmg;
-      slot.bounty = st.pts;
+      slot.bulletDmg = vb.isHvt ? 11 : st.dmg;
+      slot.bounty = vb.isHvt ? 120 : st.pts;
       slot.hp = vb.hp;
       slot.maxHp = vb.maxHp;
       slot.stunTimer = vb.stunTimer || 0;
@@ -884,8 +1102,12 @@
       slot.spawnPos.set(vb.x, vb.y, vb.z);
       slot.root.position.copy(slot.pos);
       slot.root.rotation.set(0, Math.random() * Math.PI * 2, 0);
+      slot.root.scale.setScalar(vb.isHvt ? 1.22 : 1.0);
       slot.root.visible = true;
-      if (slot.torsoMat) { slot.torsoMat.emissive.setHex(0x000000); slot.torsoMat.emissiveIntensity = 0; }
+      if (slot.torsoMat) {
+        slot.torsoMat.emissive.setHex(vb.isHvt ? 0xd97706 : 0x000000);
+        slot.torsoMat.emissiveIntensity = vb.isHvt ? 0.85 : 0;
+      }
       if (slot.laserBeam) slot.laserBeam.visible = false;
     }
 
@@ -912,44 +1134,51 @@
       let seed = 1337;
       const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
-      // SECTOR-8 FACILITY MODE: Distribute 100 ~ 500 Real Enemies evenly across all 8 themed rooms!
+      // SECTOR-8 VALORANT LABYRINTH: Strictly isolate exact enemy quotas per room + shuffle 8 hard missions!
       if (arenaSystem && arenaSystem.isSector8) {
-        const totalBots = arenaSystem.getEnemyTargetCount ? arenaSystem.getEnemyTargetCount() : 250;
-        totalSector8Bots = totalBots;
         const spots = arenaSystem.getSpawnSpots ? arenaSystem.getSpawnSpots() : [];
         const rooms = arenaSystem.getRooms ? arenaSystem.getRooms() : [];
-        const pSpawn = arenaSystem.getPlayerSpawn ? arenaSystem.getPlayerSpawn() : { x: -125, z: 180 };
+        const pSpawn = arenaSystem.getPlayerSpawn ? arenaSystem.getPlayerSpawn() : { x: -130, z: 110 };
 
-        // 1) Seed every curated tactical spot (catwalks, train interiors, cubicles, towers, container decks!)
-        for (let i = 0; i < spots.length && worldBots.length < totalBots; i++) {
-          const sp = spots[i];
-          if (Math.hypot(sp.x - pSpawn.x, sp.z - pSpawn.z) < 22) continue;
-          const st = ROLE_STATS[sp.role] || ROLE_STATS.assault;
-          worldBots.push({
-            id: worldBots.length, x: sp.x, y: sp.y, z: sp.z, role: sp.role, roomId: sp.roomId ?? 0,
-            hp: st.hp, maxHp: st.hp, alive: true, stunTimer: 0, garrisonIdx: sp.y > 0.5 ? 1 : -1,
-            boundSlot: null
-          });
-        }
-        // 2) Fill remaining up to 100/250/380/500 evenly across all 8 rooms!
-        while (worldBots.length < totalBots && rooms.length > 0) {
-          const idx = worldBots.length;
-          const rm = rooms[idx % rooms.length];
-          const role = roles[idx % roles.length];
-          const st = ROLE_STATS[role];
-          let x = rm.x0 + 8 + rand() * Math.max(10, (rm.x1 - rm.x0) - 16);
-          let z = rm.z0 + 8 + rand() * Math.max(10, (rm.z1 - rm.z0) - 16);
-          if (Math.hypot(x - pSpawn.x, z - pSpawn.z) < 22) {
-            x = rm.cx + 24; z = rm.cz;
+        rooms.forEach(rm => {
+          const targetInRoom = rm.botCount || 20;
+          let placed = 0;
+          // 1) Seed curated spots for this specific room first
+          for (let i = 0; i < spots.length && placed < targetInRoom; i++) {
+            const sp = spots[i];
+            if (sp.roomId !== rm.id) continue;
+            if (rm.id === 0 && Math.hypot(sp.x - pSpawn.x, sp.z - pSpawn.z) < 16) continue;
+            const st = ROLE_STATS[sp.role] || ROLE_STATS.assault;
+            worldBots.push({
+              id: worldBots.length, x: sp.x, y: sp.y, z: sp.z, role: sp.role, roomId: rm.id,
+              hp: st.hp, maxHp: st.hp, alive: true, stunTimer: 0, garrisonIdx: sp.y > 0.5 ? 1 : -1,
+              boundSlot: null
+            });
+            placed++;
           }
-          const p = new THREE.Vector3(x, 1.72, z);
-          arenaSystem.resolveCircleCollision(p, 0.75, false);
-          worldBots.push({
-            id: idx, x: p.x, y: 0, z: p.z, role, roomId: rm.id,
-            hp: st.hp, maxHp: st.hp, alive: true, stunTimer: 0, garrisonIdx: -1,
-            boundSlot: null
-          });
-        }
+          // 2) Fill remaining quota strictly inside this room's inner bounds!
+          while (placed < targetInRoom) {
+            const role = roles[(worldBots.length + placed) % roles.length];
+            const st = ROLE_STATS[role];
+            let x = rm.x0 + 5 + rand() * Math.max(6, (rm.x1 - rm.x0) - 10);
+            let z = rm.z0 + 5 + rand() * Math.max(6, (rm.z1 - rm.z0) - 10);
+            if (rm.id === 0 && Math.hypot(x - pSpawn.x, z - pSpawn.z) < 16) {
+              x = rm.cx + 12; z = rm.cz - 8;
+            }
+            const p = new THREE.Vector3(x, 1.72, z);
+            arenaSystem.resolveCircleCollision(p, 0.72, false);
+            const cx = Math.max(rm.x0 + 1.5, Math.min(rm.x1 - 1.5, p.x));
+            const cz = Math.max(rm.z0 + 1.5, Math.min(rm.z1 - 1.5, p.z));
+            worldBots.push({
+              id: worldBots.length, x: cx, y: 0, z: cz, role, roomId: rm.id,
+              hp: st.hp, maxHp: st.hp, alive: true, stunTimer: 0, garrisonIdx: -1,
+              boundSlot: null
+            });
+            placed++;
+          }
+        });
+        totalSector8Bots = worldBots.length;
+        initSector8Missions();
         return;
       }
 
@@ -1000,71 +1229,86 @@
 
     function streamActiveBots(playerPos, bzRadius, bzDps, dt) {
       if (fps.pvpDuelMode) return;
-      // A) Blue Zone Storm Attrition on ALL 200 / 400 Virtual World Combatants!
-      zoneBotAcc += dt;
-      if (zoneBotAcc >= 0.5) {
-        const stepDt = zoneBotAcc;
-        zoneBotAcc = 0;
-        let changed = false;
-        for (let i = 0; i < worldBots.length; i++) {
-          const vb = worldBots[i];
-          if (!vb.alive) continue;
-          if (vb.boundSlot && vb.boundSlot.alive) {
-            vb.x = vb.boundSlot.pos.x; vb.y = vb.boundSlot.pos.y; vb.z = vb.boundSlot.pos.z;
-            vb.hp = vb.boundSlot.hp;
-          }
-          const distC = Math.hypot(vb.x, vb.z);
-          if (distC > bzRadius) {
-            // Bots outside the Blue Zone try to run inward, while taking storm damage!
-            if (!vb.boundSlot && (vb.id % 3 === 0)) {
-              const inv = 1 / (distC || 1);
-              vb.x -= vb.x * inv * 5.2 * stepDt;
-              vb.z -= vb.z * inv * 5.2 * stepDt;
+      const isS8 = !!(arenaSystem && arenaSystem.isSector8);
+
+      // A) Blue Zone Storm Attrition on ALL 200 / 400 Virtual World Combatants (Urban Warzone only!)
+      if (!isS8) {
+        zoneBotAcc += dt;
+        if (zoneBotAcc >= 0.5) {
+          const stepDt = zoneBotAcc;
+          zoneBotAcc = 0;
+          let changed = false;
+          for (let i = 0; i < worldBots.length; i++) {
+            const vb = worldBots[i];
+            if (!vb.alive) continue;
+            if (vb.boundSlot && vb.boundSlot.alive) {
+              vb.x = vb.boundSlot.pos.x; vb.y = vb.boundSlot.pos.y; vb.z = vb.boundSlot.pos.z;
+              vb.hp = vb.boundSlot.hp;
             }
-            const stormDmg = (bzDps || 4) * 2.4 * stepDt;
-            vb.hp -= stormDmg;
-            if (vb.boundSlot && vb.boundSlot.alive) vb.boundSlot.hp = vb.hp;
-            if (vb.hp <= 0) {
-              vb.alive = false; vb.hp = 0; changed = true;
-              if (vb.boundSlot) {
-                const sl = vb.boundSlot;
-                sl.vBot = null; vb.boundSlot = null;
-                sl.alive = false; sl.dying = false; sl.root.visible = false;
+            const distC = Math.hypot(vb.x, vb.z);
+            if (distC > bzRadius) {
+              if (!vb.boundSlot && (vb.id % 3 === 0)) {
+                const inv = 1 / (distC || 1);
+                vb.x -= vb.x * inv * 5.2 * stepDt;
+                vb.z -= vb.z * inv * 5.2 * stepDt;
+              }
+              const stormDmg = (bzDps || 4) * 2.4 * stepDt;
+              vb.hp -= stormDmg;
+              if (vb.boundSlot && vb.boundSlot.alive) vb.boundSlot.hp = vb.hp;
+              if (vb.hp <= 0) {
+                vb.alive = false; vb.hp = 0; changed = true;
+                if (vb.boundSlot) {
+                  const sl = vb.boundSlot;
+                  sl.vBot = null; vb.boundSlot = null;
+                  sl.alive = false; sl.dying = false; sl.root.visible = false;
+                }
               }
             }
           }
+          if (changed) updateFPSHud();
         }
-        if (changed) updateFPSHud();
       }
 
-      // B) Stream Nearest 22 Alive World Combatants into Active 3D Rig Pool!
+      // B) Stream Nearest 24 Alive World Combatants into Active 3D Rig Pool!
       streamBotAcc += dt;
-      if (streamBotAcc < 0.30) return;
+      if (streamBotAcc < 0.25) return;
       streamBotAcc = 0;
 
-      // Unbind any 3D rig that drifted > 175m away from the player
+      const curRoomId = (isS8 && arenaSystem.getRoomAt) ? arenaSystem.getRoomAt(playerPos.x, playerPos.z).id : -1;
+
+      // Unbind distant rigs (or rigs in non-active rooms on Sector-8 so active room ALWAYS gets full 3D slots!)
       for (let i = 0; i < enemies.length; i++) {
         const sl = enemies[i];
         if (sl.alive && sl.vBot) {
-          const d = Math.hypot(sl.pos.x - playerPos.x, sl.pos.z - playerPos.z);
-          if (d > 175) unbindSlot(sl);
+          if (isS8) {
+            if (sl.roomId !== curRoomId && Math.abs(sl.roomId - curRoomId) > 1) unbindSlot(sl);
+          } else {
+            const d = Math.hypot(sl.pos.x - playerPos.x, sl.pos.z - playerPos.z);
+            if (d > 175) unbindSlot(sl);
+          }
         }
       }
 
-      // Find free 3D slots (!alive && !dying)
       const freeSlots = [];
       for (let i = 0; i < enemies.length; i++) {
         if (!enemies[i].alive && !enemies[i].dying) freeSlots.push(enemies[i]);
       }
       if (!freeSlots.length) return;
 
-      // Pick closest unbound alive worldBots within 165m of player!
       const candidates = [];
       for (let i = 0; i < worldBots.length; i++) {
         const vb = worldBots[i];
         if (!vb.alive || vb.boundSlot) continue;
-        const dSq = (vb.x - playerPos.x) * (vb.x - playerPos.x) + (vb.z - playerPos.z) * (vb.z - playerPos.z);
-        if (dSq <= 165 * 165) candidates.push({ vb, dSq });
+        if (isS8) {
+          // Only stream bots in current room (priority 0) or next unlocked room (priority 1)!
+          if (vb.roomId !== curRoomId && vb.roomId > sector8State.highestUnlockedRoom) continue;
+          const dSq = (vb.x - playerPos.x) * (vb.x - playerPos.x) + (vb.z - playerPos.z) * (vb.z - playerPos.z);
+          const prio = (vb.roomId === curRoomId ? 0 : 100000) + (vb.isHvt ? -50000 : 0);
+          candidates.push({ vb, dSq: dSq + prio });
+        } else {
+          const dSq = (vb.x - playerPos.x) * (vb.x - playerPos.x) + (vb.z - playerPos.z) * (vb.z - playerPos.z);
+          if (dSq <= 165 * 165) candidates.push({ vb, dSq });
+        }
       }
       candidates.sort((a, b) => a.dSq - b.dSq);
       const bindN = Math.min(freeSlots.length, candidates.length);
@@ -1320,7 +1564,11 @@
 
       // 3) Weapons & Ammo are 100% purchased via [B] Armory Points Shop (No free map weapon drops!)
       // 4) 6 Tactical Medkit / Armor Crates around Cover (HP & Armor ONLY — Ammo must be bought with Points!)
-      [[18, -18], [-18, 18], [58, 0], [-58, 0], [0, 62], [0, -76]].forEach(([x, z]) => spawnSupplyCrate(x, z, false));
+      if (!arenaSystem || !arenaSystem.isSector8) {
+        [[18, -18], [-18, 18], [58, 0], [-58, 0], [0, 62], [0, -76]].forEach(([x, z]) => spawnSupplyCrate(x, z, false));
+      } else if (arenaSystem.getRooms) {
+        arenaSystem.getRooms().forEach(rm => spawnSupplyCrate(rm.cx + 3.5, rm.cz + 3.5, false));
+      }
     }
 
     function pickupNearestWeapon() {
@@ -1671,6 +1919,12 @@
       if (physicsWorld && physicsWorld.applyExplosionImpulse) {
         physicsWorld.applyExplosionImpulse(pos, radius * 1.2, 290, 195);
       }
+      if (arenaSystem && arenaSystem.breachWallsInRadius) {
+        const breached = arenaSystem.breachWallsInRadius(pos, Math.max(6.5, radius * 0.65));
+        if (breached && breached.length) {
+          pushKillFeed('★ 비밀 우회로 균열 벽 폭파 개통!', 'head');
+        }
+      }
 
       if (triggerChain) {
         targets.forEach(t => { if (t.knocked) return; const wp = new THREE.Vector3(); t.hitMesh.getWorldPosition(wp); if (wp.distanceTo(pos) <= radius) damageTarget(t, 190, wp, false); });
@@ -1784,6 +2038,23 @@
       } else {
         fps.hp -= amount;
       }
+      // Sector-8 Hard Mission Damage Penalties (No-Hit Hold 0s Reset + Spike Defuse Interrupt!)
+      if (arenaSystem && arenaSystem.isSector8 && amount > 0) {
+        const m = sector8State.roomMissions[sector8State.activeRoomId];
+        if (m && !m.completed) {
+          if (m.type === 'no_hit_hold' && m.holdTimer > 0) {
+            m.holdTimer = 0;
+            pushKillFeed('피격! 무피격 거점 타이머 0초 리셋!', 'head');
+          } else if (m.type === 'spike_defuse' && arenaSystem.getRooms) {
+            const rm = arenaSystem.getRooms()[sector8State.activeRoomId];
+            if (rm && rm.cores) {
+              let broke = false;
+              rm.cores.forEach(c => { if (c.state !== 'done' && c.progress > 0) { c.progress = 0; broke = true; } });
+              if (broke) pushKillFeed('피격! 스파이크 해체 중단!', 'head');
+            }
+          }
+        }
+      }
       if (fps.hp <= 0) {
         fps.hp = 0;
         if (fps.mpActive && onPlayerDeath) {
@@ -1862,11 +2133,31 @@
 
         if (combatDirector) combatDirector.registerKill({ isHead, isRoadkill });
 
-        // Sector-8 Facility Victory: All 100~500 enemies eliminated -> MISSION CLEARED!
-        if (arenaSystem && arenaSystem.isSector8 && !fps.pvpDuelMode && getAliveWorldBotCount() === 0) {
-          if (sfx) sfx.playObjectiveClear();
-          pushKillFeed('★ 8섹터 전 구역 섬멸 완료!', 'head');
-          if (combatDirector && combatDirector.endMatch) setTimeout(() => combatDirector.endMatch('victory'), 1100);
+        // Sector-8 Per-Room Hard Mission Kill Progress Tracker!
+        if (arenaSystem && arenaSystem.isSector8 && !fps.pvpDuelMode && bot.roomId >= 0) {
+          const m = sector8State.roomMissions[bot.roomId];
+          const rm = arenaSystem.getRooms ? arenaSystem.getRooms()[bot.roomId] : null;
+          if (m && !m.completed) {
+            if (isHead) m.headshots++;
+            const footNow = Math.max(0, fps.pos.y - fps.eyeHeight);
+            if (rm && rm.heavenZone && footNow >= rm.heavenZone.floorY - 0.85) {
+              m.heavenKills++;
+            }
+            if (bot.isHvt) {
+              m.hvtKilled = true;
+              pushKillFeed('★ VIP 황금 방패 지휘관 암살 성공!', 'head');
+            }
+            if (m.type === 'kill_chain') {
+              const nowS = performance.now ? performance.now() * 0.001 : 0;
+              m.recentKills.push(nowS);
+              m.recentKills = m.recentKills.filter(ts => (nowS - ts) <= 4.5);
+              if (m.recentKills.length >= 3) {
+                m.chainsDone++;
+                m.recentKills.length = 0;
+                pushKillFeed(`★ 연속 킬 체인 달성! (${Math.min(2, m.chainsDone)}/2)`, 'head');
+              }
+            }
+          }
         }
       } else {
         spawnDamageNumber(popPt, finalDmg, isHead, false);
@@ -2856,7 +3147,10 @@
         if (e.flashTimer > 0) { e.flashTimer -= dt; if (e.flashTimer <= 0) e.flashMesh.visible = false; }
         if (e.hitFlash > 0) {
           e.hitFlash -= dt;
-          if (e.hitFlash <= 0 && e.torsoMat) { e.torsoMat.emissive.setHex(0x000000); e.torsoMat.emissiveIntensity = 0; }
+          if (e.hitFlash <= 0 && e.torsoMat) {
+            e.torsoMat.emissive.setHex(e.isHvt ? 0xd97706 : 0x000000);
+            e.torsoMat.emissiveIntensity = e.isHvt ? 0.85 : 0;
+          }
         }
         if (e.knockVel.lengthSq() > 0.04) {
           e.pos.x += e.knockVel.x * dt;
@@ -2879,8 +3173,9 @@
         }
 
         const dToPlayer = e.pos.distanceTo(activeTargetPos);
+        const s8LockedRoom = !!(arenaSystem && arenaSystem.isSector8 && e.roomId >= 0 && e.roomId > sector8State.highestUnlockedRoom);
         let hasLOS = false;
-        if (fps.active && dToPlayer < (e.role === 'sniper' ? 96 : 75)) {
+        if (fps.active && !s8LockedRoom && dToPlayer < (e.role === 'sniper' ? 96 : 75)) {
           const eyeOrigin = new THREE.Vector3(e.pos.x, e.pos.y + 1.55, e.pos.z);
           if (!isLineBlockedBySmoke(eyeOrigin, fps.pos)) {
             const toP = fps.pos.clone().sub(eyeOrigin);
@@ -2966,7 +3261,7 @@
           if (e.laserBeam) e.laserBeam.visible = false;
           e.aimCharge = 0;
           // Garrison defenders hold their building / 2F positions; Street bots actively flank player!
-          if (e.garrisonIdx < 0) {
+          if (e.garrisonIdx < 0 && !s8LockedRoom) {
             const dx = activeTargetPos.x - e.pos.x, dz = activeTargetPos.z - e.pos.z;
             const dist = Math.hypot(dx, dz) || 1;
             const minDist = e.role === 'rusher' ? 5 : (e.role === 'sniper' ? 32 : 14);
@@ -2977,8 +3272,20 @@
               if (arenaSystem) arenaSystem.resolveCircleCollision(e.pos, 0.55, false);
             }
           } else {
-            // Garrison guards keep scanning toward player direction!
+            // Garrison / Locked-room guards keep scanning toward player direction inside their own room!
             e.root.rotation.y = Math.atan2(activeTargetPos.x - e.pos.x, activeTargetPos.z - e.pos.z);
+          }
+        }
+        // STRICT PER-ROOM ISOLATION CLAMP ON SECTOR-8 (Enemies can NEVER cross into another room!)
+        if (arenaSystem && arenaSystem.isSector8 && e.roomId >= 0 && arenaSystem.getRooms) {
+          const rmClamp = arenaSystem.getRooms()[e.roomId];
+          if (rmClamp) {
+            const clampedX = Math.max(rmClamp.x0 + 1.2, Math.min(rmClamp.x1 - 1.2, e.pos.x));
+            const clampedZ = Math.max(rmClamp.z0 + 1.2, Math.min(rmClamp.z1 - 1.2, e.pos.z));
+            if (clampedX !== e.pos.x || clampedZ !== e.pos.z) {
+              e.pos.x = clampedX; e.pos.z = clampedZ;
+              e.strafeDir *= -1;
+            }
           }
         }
         e.stridePhase += dt * (curSpd > 0.2 ? curSpd * 1.9 : 1.1);
@@ -3083,17 +3390,340 @@
         if (rd.life <= 0) { scene.remove(rd.mesh); rd.mesh.material.dispose(); reconDomes.splice(i, 1); }
       }
 
-      // 1B-3) Objective Bar: Sector-8 Extermination Progress OR Urban Building Breach Progress!
+      // 1B-3) Objective Bar: Sector-8 Valorant 8-Room Missions & Tactical Gimmicks OR Urban Building Breach!
       const objBarEl = document.getElementById('fps-objective-bar');
       if (objBarEl) objBarEl.style.display = (fps.active && !fps.pvpDuelMode) ? 'flex' : 'none';
       if (fps.active && !fps.pvpDuelMode && arenaSystem && arenaSystem.isSector8) {
-        const aliveNow = getAliveWorldBotCount();
-        const curRm = arenaSystem.getRoomAt ? arenaSystem.getRoomAt(fps.pos.x, fps.pos.z) : { code: '01', name: '컨테이너 야드' };
-        const pct = totalSector8Bots > 0 ? Math.min(100, ((totalSector8Bots - aliveNow) / totalSector8Bots) * 100) : 0;
+        const rooms = arenaSystem.getRooms ? arenaSystem.getRooms() : [];
+        const curRm = arenaSystem.getRoomAt ? arenaSystem.getRoomAt(fps.pos.x, fps.pos.z) : rooms[0];
+        if (curRm && curRm.id !== sector8State.activeRoomId) {
+          activateRoomMission(curRm.id);
+        }
+        const m = curRm ? sector8State.roomMissions[curRm.id] : null;
+        const footNow = Math.max(0, fps.pos.y - fps.eyeHeight);
+        const headNow = footNow + Math.max(0.95, fps.eyeHeight + 0.06);
+
+        if (sector8State.teleporterCd > 0) sector8State.teleporterCd = Math.max(0, sector8State.teleporterCd - rawDt);
+        if (sector8State.laserZapCd > 0) sector8State.laserZapCd = Math.max(0, sector8State.laserZapCd - rawDt);
+        if (sector8State.breachHintCd > 0) sector8State.breachHintCd = Math.max(0, sector8State.breachHintCd - rawDt);
+
+        // GIMMICK 1: Security Laser Tripwires (Slide/Crouch under high, Jump over low, OR shoot Fuse Box!)
+        if (arenaSystem.getLasers) {
+          const lList = arenaSystem.getLasers();
+          for (let i = 0; i < lList.length; i++) {
+            const l = lList[i];
+            if (!l.active || (curRm && l.roomId !== curRm.id)) continue;
+            if (footNow >= l.y + 0.14 || headNow <= l.y - 0.14) continue; // Cleared via Jump or Slide/Crouch!
+            const abX = l.x2 - l.x1, abZ = l.z2 - l.z1;
+            const lenSq = abX * abX + abZ * abZ || 1;
+            const t = Math.max(0, Math.min(1, ((fps.pos.x - l.x1) * abX + (fps.pos.z - l.z1) * abZ) / lenSq));
+            const px = l.x1 + abX * t, pz = l.z1 + abZ * t;
+            if (Math.hypot(fps.pos.x - px, fps.pos.z - pz) < 0.56 && sector8State.laserZapCd <= 0) {
+              sector8State.laserZapCd = 0.65;
+              if (sfx) sfx.playZoneZap();
+              damagePlayer(14, tSec, new THREE.Vector3(px, l.y, pz));
+              pushKillFeed('⚡ 보안 레이저 피격! 배전반 사격 또는 슬라이드[C]/점프 회피!', 'head');
+            }
+          }
+        }
+
+        // GIMMICK 2: Ceiling Auto-Turrets (Track player in room, telegraph red laser, fire bursts; shoot turret or Fuse Box!)
+        if (arenaSystem.getTurrets) {
+          const tList = arenaSystem.getTurrets();
+          for (let i = 0; i < tList.length; i++) {
+            const tur = tList[i];
+            if (!tur.alive || tur.disabled || (curRm && tur.roomId !== curRm.id)) {
+              if (tur.laserMesh) tur.laserMesh.visible = false;
+              continue;
+            }
+            const distT = tur.pos.distanceTo(fps.pos);
+            let tLOS = false;
+            if (distT < 38) {
+              const toP = fps.pos.clone().sub(tur.pos).normalize();
+              _segRay.set(tur.pos, toP); _segRay.far = distT - 0.4;
+              const hits = envTargets.length ? _segRay.intersectObjects(envTargets, false) : [];
+              tLOS = hits.length === 0 || (hits[0].object.userData && hits[0].object.userData.turret === tur);
+            }
+            if (tLOS) {
+              tur.head.lookAt(fps.pos);
+              tur.laserMesh.visible = true;
+              tur.lockTimer += dt;
+              if (tur.lockTimer >= 0.72) {
+                tur.fireCd -= dt;
+                if (tur.fireCd <= 0) {
+                  tur.fireCd = 0.36;
+                  const dir = fps.pos.clone().sub(tur.pos).normalize();
+                  dir.x += (Math.random() - 0.5) * 0.06; dir.y += (Math.random() - 0.5) * 0.04; dir.z += (Math.random() - 0.5) * 0.06; dir.normalize();
+                  const bGrp = new THREE.Group();
+                  bGrp.add(new THREE.Mesh(bulletGeo, enemyBulletMat));
+                  const tl = new THREE.Mesh(trailGeo, enemyTrailMat); tl.position.z = -0.78; bGrp.add(tl);
+                  bGrp.position.copy(tur.pos); bGrp.lookAt(tur.pos.clone().add(dir)); scene.add(bGrp);
+                  enemyBullets.push({ mesh: bGrp, pos: tur.pos.clone(), vel: dir.multiplyScalar(140), dmg: 9, life: 1.0, shooterPos: tur.pos.clone() });
+                  playWeaponSfx('ar', 0.42);
+                }
+              }
+            } else {
+              tur.lockTimer = Math.max(0, tur.lockTimer - dt * 1.5);
+              tur.laserMesh.visible = false;
+              tur.head.rotation.y += dt * 0.8;
+            }
+          }
+        }
+
+        // GIMMICK 3: Rotating Security Cameras & Stealth Alarm (Shoot to stay stealth; get spotted -> 3 elite guards!)
+        if (arenaSystem.getCameras) {
+          const cList = arenaSystem.getCameras();
+          for (let i = 0; i < cList.length; i++) {
+            const cam = cList[i];
+            if (!cam.alive) continue;
+            cam.curYaw = cam.baseYaw + Math.sin(tSec * 0.85 + cam.id * 1.7) * cam.sweepArc;
+            cam.head.rotation.y = cam.curYaw;
+            if (!curRm || cam.roomId !== curRm.id || cam.alarmTriggered) continue;
+            const dx = fps.pos.x - cam.x, dz = fps.pos.z - cam.z;
+            const distC = Math.hypot(dx, dz);
+            const fwdX = Math.sin(cam.curYaw), fwdZ = Math.cos(cam.curYaw);
+            const dot = distC > 0.1 ? ((dx / distC) * fwdX + (dz / distC) * fwdZ) : 1;
+            let spotted = false;
+            if (distC < 22 && dot > 0.86) {
+              const toP = fps.pos.clone().sub(cam.pos).normalize();
+              _segRay.set(cam.pos, toP); _segRay.far = distC - 0.5;
+              const hits = envTargets.length ? _segRay.intersectObjects(envTargets, false) : [];
+              spotted = hits.length === 0 || (hits[0].object.userData && hits[0].object.userData.secCamera === cam);
+            }
+            if (spotted) {
+              cam.alertGauge = Math.min(1.15, cam.alertGauge + dt);
+              if (cam.coneMesh && cam.coneMesh.material) cam.coneMesh.material.color.setHex(0xef4444);
+              if (cam.alertGauge >= 1.1) {
+                cam.alarmTriggered = true;
+                if (sfx) sfx.playZoneHorn();
+                spawnRoomReinforcements(cam.roomId, 3, '⚠ 감시 카메라 경보 발동! 정예 증원 3명 투입!', false);
+              }
+            } else {
+              cam.alertGauge = Math.max(0, cam.alertGauge - dt * 0.8);
+              if (cam.coneMesh && cam.coneMesh.material) cam.coneMesh.material.color.setHex(0xfacc15);
+            }
+          }
+        }
+
+        // GIMMICK 4: Bind One-Way Teleporters!
+        if (arenaSystem.getTeleporters && sector8State.teleporterCd <= 0) {
+          const tpList = arenaSystem.getTeleporters();
+          for (let i = 0; i < tpList.length; i++) {
+            const tp = tpList[i];
+            if (Math.hypot(fps.pos.x - tp.x1, fps.pos.z - tp.z1) < 1.55 && Math.abs(footNow - tp.y1) < 1.4) {
+              fps.pos.set(tp.x2, tp.y2 + fps.eyeHeight, tp.z2);
+              fps.velY = 0;
+              fps.yaw = tp.outYaw;
+              fps.fovKick = Math.min(14, fps.fovKick + 12);
+              sector8State.teleporterCd = 3.0;
+              playDashSfx(true);
+              pushKillFeed('⚡ 단방향 텔레포터 우회 이동!', 'obj');
+              break;
+            }
+          }
+        }
+
+        // GIMMICK 5: Vertical Ziplines up to 2F Heaven!
+        if (arenaSystem.getZiplines) {
+          if (sector8State.ziplineTarget) {
+            const zl = sector8State.ziplineTarget;
+            fps.velY = 0;
+            fps.pos.x += (zl.x - fps.pos.x) * Math.min(1, rawDt * 12);
+            fps.pos.z += (zl.z - fps.pos.z) * Math.min(1, rawDt * 12);
+            fps.pos.y += 16.5 * rawDt;
+            if (fps.pos.y >= zl.yHigh + fps.eyeHeight) {
+              fps.pos.set(zl.exitX, zl.yHigh + fps.eyeHeight, zl.exitZ);
+              fps.velY = 0; fps.onGround = true;
+              sector8State.ziplineTarget = null;
+            }
+          } else {
+            const zlList = arenaSystem.getZiplines();
+            for (let i = 0; i < zlList.length; i++) {
+              const zl = zlList[i];
+              if (Math.hypot(fps.pos.x - zl.x, fps.pos.z - zl.z) < 1.25 && footNow < zl.yHigh - 0.8) {
+                sector8State.ziplineTarget = zl;
+                playDashSfx(true);
+                pushKillFeed('▲ 수직 짚라인 상승 — 2층 헤븐 진입!', 'obj');
+                break;
+              }
+            }
+          }
+        }
+
+        // GIMMICK 6: Diegetic Room-Clear Tactical Reward Vault (Green Supply Pad vs Gold Hack Pad!)
+        if (arenaSystem.getVaults) {
+          const vList = arenaSystem.getVaults();
+          for (let i = 0; i < vList.length; i++) {
+            const v = vList[i];
+            if (!v.active || v.claimed) continue;
+            if (Math.hypot(fps.pos.x - v.supplyPad.x, fps.pos.z - v.supplyPad.z) < 1.85) {
+              v.claimed = true; v.active = false; v.group.visible = false;
+              fps.hp = Math.min(fps.maxHp, fps.hp + 65);
+              fps.armor = fps.maxArmor;
+              fps.ammoPools.light = Math.min(240, (fps.ammoPools.light || 0) + 40);
+              fps.ammoPools.shell = Math.min(64,  (fps.ammoPools.shell || 0) + 10);
+              fps.ammoPools.heavy = Math.min(40,  (fps.ammoPools.heavy || 0) + 5);
+              fps.utilities.frag = Math.min(5, (fps.utilities.frag || 0) + 1);
+              if (sfx) sfx.playHeal();
+              pushKillFeed('✚ 보급 금고 획득! HP/방탄/전 탄약/수류탄 보충!', 'obj');
+              updateFPSHud();
+            } else if (Math.hypot(fps.pos.x - v.hackPad.x, fps.pos.z - v.hackPad.z) < 1.85) {
+              v.claimed = true; v.active = false; v.group.visible = false;
+              sector8State.nextRoomWeaken = true;
+              if (onAwardPoints) onAwardPoints(120);
+              fps.sessionScore += 120;
+              if (sfx) sfx.playPurchase();
+              pushKillFeed('⚡ 전술 금고 획득! +120P · 다음 방 적 체력 -25% 약화!', 'head');
+              updateFPSHud();
+            }
+          }
+        }
+
+        // ACTIVE ROOM HARD RANDOM MISSION SIMULATION (ALL 8 MISSIONS — ZERO SOFTLOCKS!)
         const objTitleEl = document.getElementById('fps-obj-title');
         const objFillEl = document.getElementById('fps-obj-fill');
-        if (objTitleEl) objTitleEl.textContent = `[${curRm.code}] ${curRm.name} · 전멸 목표 ${totalSector8Bots - aliveNow} / ${totalSector8Bots} (잔여 ${aliveNow}명)`;
-        if (objFillEl) objFillEl.style.width = `${pct.toFixed(1)}%`;
+        let titleText = '';
+        let pct = 0;
+
+        if (sector8State.extractionActive && !sector8State.extractionDone) {
+          // GIMMICK 7: ROOM 08 FINAL 30-SECOND EXTRACTION COUNTDOWN!
+          sector8State.extractionTimer = Math.max(0, sector8State.extractionTimer - rawDt);
+          const pod = arenaSystem.getExtractionPod ? arenaSystem.getExtractionPod() : null;
+          const distPod = pod ? Math.hypot(fps.pos.x - pod.x, fps.pos.z - pod.z) : 99;
+          titleText = `★ 최종 탈출! 헬기장 포드로 이동 (${Math.round(distPod)}m) · 남은 시간 ${sector8State.extractionTimer.toFixed(1)}초`;
+          pct = (sector8State.extractionTimer / 30.0) * 100;
+          if (pod && distPod <= pod.r) {
+            sector8State.extractionDone = true;
+            if (sfx) sfx.playObjectiveClear();
+            pushKillFeed('★ 8섹터 컴플렉스 최종 탈출 성공! MISSION CLEARED!', 'head');
+            if (combatDirector && combatDirector.endMatch) setTimeout(() => combatDirector.endMatch('victory'), 650);
+          } else if (sector8State.extractionTimer <= 0) {
+            sector8State.extractionDone = true;
+            pushKillFeed('✕ 시설 자폭 완료! 탈출 실패!', 'head');
+            if (combatDirector && combatDirector.endMatch) combatDirector.endMatch('wasted');
+          }
+        } else if (curRm && m) {
+          const rmAlive = getRoomAliveCount(curRm.id);
+          if (m.completed) {
+            const nextRm = rooms[curRm.id + 1];
+            titleText = nextRm
+              ? `✓ [${curRm.code}] 클리어! ▸ 개방된 출구로 [${nextRm.code}] ${nextRm.name} 진입`
+              : `✓ [${curRm.code}] 클리어!`;
+            pct = 100;
+          } else if (m.type === 'no_hit_hold') {
+            const dCap = Math.hypot(fps.pos.x - curRm.capturePad.x, fps.pos.z - curRm.capturePad.z);
+            const inCap = dCap <= curRm.capturePad.r && footNow < 1.8;
+            if (inCap) {
+              m.holdTimer = Math.min(15.0, m.holdTimer + rawDt);
+              if (m.holdTimer >= 15.0) completeRoomMission(curRm.id);
+            }
+            pct = (m.holdTimer / 15.0) * 100;
+            titleText = `[${curRm.code}] 무피격 거점 사수 · ${m.holdTimer.toFixed(1)} / 15.0초 ${inCap ? '(유지 중!)' : `(${Math.round(dCap)}m)`} · 적 ${rmAlive}`;
+          } else if (m.type === 'spike_defuse') {
+            m.spikeTimer = Math.max(0, m.spikeTimer - rawDt);
+            let doneCnt = 0;
+            curRm.cores.forEach(c => {
+              if (c.state === 'done') { doneCnt++; return; }
+              const dc = Math.hypot(fps.pos.x - c.x, fps.pos.z - c.z);
+              if (dc <= 3.3 && Math.abs(footNow - c.y) < 1.8) {
+                c.progress = Math.min(2.0, c.progress + rawDt);
+                if (c.progress >= 2.0) {
+                  c.state = 'done';
+                  doneCnt++;
+                  if (c.crystalMesh && c.crystalMesh.material) { c.crystalMesh.material.color.setHex(0x22c55e); c.crystalMesh.material.emissive.setHex(0x22c55e); }
+                  if (c.ringMesh && c.ringMesh.material) c.ringMesh.material.color.setHex(0x22c55e);
+                  if (sfx) sfx.playEquipSfx();
+                  pushKillFeed(`스파이크 해체 완료! (${doneCnt}/3)`, 'obj');
+                }
+              } else {
+                c.progress = Math.max(0, c.progress - rawDt * 0.6);
+              }
+            });
+            if (doneCnt >= 3) completeRoomMission(curRm.id);
+            else if (m.spikeTimer <= 0) {
+              m.spikeTimer = 45.0;
+              damagePlayer(18, tSec);
+              curRm.cores.forEach(c => { if (c.state !== 'done') c.progress = 0; });
+              spawnRoomReinforcements(curRm.id, 2, '⚠ 스파이크 시간 초과! 충격파 피해 + 증원 2명 — 재시도!', false);
+            }
+            pct = (doneCnt / 3) * 100;
+            titleText = `[${curRm.code}] 스파이크 3중 해체 (${doneCnt}/3) · 제한시간 ${m.spikeTimer.toFixed(1)}초 · 적 ${rmAlive}`;
+          } else if (m.type === 'headshot_purge') {
+            if (rmAlive === 0 && m.headshots < 5) {
+              spawnRoomReinforcements(curRm.id, Math.max(2, 5 - m.headshots), '⚠ 헤드샷 할당 미달! 보충 분대 투입!', false);
+            } else if (rmAlive === 0 && m.headshots >= 5) {
+              completeRoomMission(curRm.id);
+            }
+            pct = Math.min(100, (m.headshots / 5) * 50 + (rmAlive === 0 ? 50 : Math.max(0, 1 - rmAlive / (curRm.botCount || 15)) * 50));
+            titleText = `[${curRm.code}] 헤드샷 정밀 섬멸 · 헤드샷 ${m.headshots}/5 · 잔여 적 ${rmAlive}`;
+          } else if (m.type === 'heaven_kills') {
+            const need = Math.max(0, 6 - m.heavenKills);
+            if (need === 0) completeRoomMission(curRm.id);
+            else if (rmAlive < need) {
+              spawnRoomReinforcements(curRm.id, Math.max(3, need - rmAlive + 1), '▲ 헤븐 표적 보충 투입! 2층 고지대에서 사격!', false);
+            }
+            const onHeaven = curRm.heavenZone && footNow >= curRm.heavenZone.floorY - 0.85;
+            pct = (Math.min(6, m.heavenKills) / 6) * 100;
+            titleText = `[${curRm.code}] 헤븐 고지대 제압 (${m.heavenKills}/6킬) ${onHeaven ? '★ 2F 고지대 활성!' : '· 계단/짚라인으로 2층 이동!'}`;
+          } else if (m.type === 'relay_sync') {
+            const doneCnt = curRm.cores.filter(c => c.state === 'done').length;
+            // Also allow walking right up to a terminal (dist < 2.2m) in addition to shooting it!
+            curRm.cores.forEach(c => {
+              if (c.state !== 'done' && Math.hypot(fps.pos.x - c.x, fps.pos.z - c.z) < 2.3) triggerRelayCore(c);
+            });
+            if (m.relayStarted && doneCnt < 3) {
+              m.relayTimer = Math.max(0, m.relayTimer - rawDt);
+              if (m.relayTimer <= 0) {
+                m.relayStarted = false;
+                curRm.cores.forEach(c => {
+                  c.state = 'idle';
+                  if (c.crystalMesh && c.crystalMesh.material) { c.crystalMesh.material.color.setHex(0x38bdf8); c.crystalMesh.material.emissive.setHex(0x38bdf8); }
+                  if (c.ringMesh && c.ringMesh.material) c.ringMesh.material.color.setHex(0x38bdf8);
+                });
+                pushKillFeed('⚠ 단말기 연쇄 시간 초과 — 3대 초기화! 다시 사격!', 'head');
+              }
+            }
+            pct = (doneCnt / 3) * 100;
+            titleText = `[${curRm.code}] 터미널 연쇄 동기화 (${doneCnt}/3) ${m.relayStarted ? `· 남은 ${m.relayTimer.toFixed(1)}초!` : '· 단말기 3대 연속 사격!'}`;
+          } else if (m.type === 'hvt_hunt') {
+            if (m.hvtKilled && rmAlive === 0) completeRoomMission(curRm.id);
+            pct = (m.hvtKilled ? 50 : 0) + Math.max(0, 1 - rmAlive / ((curRm.botCount || 15) + 1)) * 50;
+            titleText = `[${curRm.code}] VIP 암살 작전 · ${m.hvtKilled ? 'VIP 처치 완료!' : '★ 황금 지휘관 생존'} · 잔여 적 ${rmAlive}`;
+          } else if (m.type === 'no_stop') {
+            const movedDist = Math.hypot(fps.pos.x - sector8State.lastPosX, fps.pos.z - sector8State.lastPosZ);
+            const hSpd = movedDist / Math.max(0.004, rawDt);
+            if (hSpd < 0.55) {
+              sector8State.standStillTimer += rawDt;
+              if (sector8State.standStillTimer >= 2.5) {
+                sector8State.noStopZapCd -= rawDt;
+                if (sector8State.noStopZapCd <= 0) {
+                  sector8State.noStopZapCd = 0.65;
+                  if (sfx) sfx.playZoneZap();
+                  damagePlayer(8, tSec);
+                }
+              }
+            } else {
+              sector8State.standStillTimer = 0;
+              sector8State.noStopZapCd = 0;
+            }
+            if (rmAlive === 0) completeRoomMission(curRm.id);
+            pct = Math.max(0, 1 - rmAlive / (curRm.botCount || 15)) * 100;
+            const warn = sector8State.standStillTimer > 1.2 ? ` ⚠ 정지 위험 (${Math.max(0, 2.5 - sector8State.standStillTimer).toFixed(1)}s)` : '';
+            titleText = `[${curRm.code}] 논스톱 블리츠 · 잔여 적 ${rmAlive}${warn}`;
+          } else if (m.type === 'kill_chain') {
+            if (m.chainsDone < 2 && rmAlive < 3) {
+              spawnRoomReinforcements(curRm.id, 4, '⚡ 연속 킬 체인용 4인 분대 증원!', false);
+            } else if (m.chainsDone >= 2 && rmAlive === 0) {
+              completeRoomMission(curRm.id);
+            }
+            pct = (Math.min(2, m.chainsDone) / 2) * 60 + (rmAlive === 0 ? 40 : Math.max(0, 1 - rmAlive / (curRm.botCount || 15)) * 40);
+            titleText = `[${curRm.code}] 연속 킬 체인 (4.5초 3킬: ${Math.min(2, m.chainsDone)}/2) · 잔여 적 ${rmAlive}`;
+          }
+        }
+        sector8State.lastPosX = fps.pos.x;
+        sector8State.lastPosZ = fps.pos.z;
+        if (objTitleEl && titleText) objTitleEl.textContent = titleText;
+        if (objFillEl) objFillEl.style.width = `${Math.max(0, Math.min(100, pct)).toFixed(1)}%`;
       } else if (fps.active && !fps.pvpDuelMode) {
         const site = BREACH_SITES[breachOp.siteIdx % BREACH_SITES.length];
         if (breachOp.ringMesh) breachOp.ringMesh.rotation.z = tSec * 1.4;
@@ -3296,41 +3926,86 @@
             spawnSurfaceImpact(h.point, 'metal', worldNormal);
             if (carObj) { carObj.position.y += 0.06; setTimeout(() => { if (carObj) carObj.position.y = Math.max(0, carObj.position.y - 0.06); }, 60); }
           } else {
-            const wInfo = isWaterImpactAt(h.point, h.object);
-            if (wInfo.isWater) {
-              if (b.isFirstPellet || Math.random() < 0.4) spawnWaterSplash(h.point, b.sfxType === 'barrett' ? 1.85 : (b.sfxType === 'shotgun' ? 0.95 : 1.15));
+            // SECTOR-8 INTERACTIVE GIMMICK SHOOTING (Fuse Boxes, Ascent Switches, Turrets, Cameras, Relay Terminals!)
+            const ud = h.object.userData || {};
+            if (arenaSystem && arenaSystem.isSector8 && ud.fuseBox && !ud.fuseBox.broken) {
+              arenaSystem.disableFuseBox(ud.fuseBox);
+              spawnSurfaceImpact(h.point, 'metal', worldNormal);
+              if (sfx) sfx.playGlassShatter();
+              if (onAwardPoints) onAwardPoints(30);
+              flashHitMarker(true);
+              pushKillFeed('⚡ 전력 배전반 파괴! 해당 구역 레이저·포탑 정지 +30P', 'obj');
+            } else if (arenaSystem && arenaSystem.isSector8 && ud.tacSwitch) {
+              const on = arenaSystem.toggleTacticalSwitch(ud.tacSwitch);
+              spawnSurfaceImpact(h.point, 'metal', worldNormal);
+              if (sfx) sfx.playEquipSfx();
+              flashHitMarker(false);
+              pushKillFeed(ud.tacSwitch.kind === 'shutter'
+                ? (on ? '🛡 어센트 방탄 셔터 전개! 적 사선 차단!' : '🛡 방탄 셔터 개방!')
+                : (on ? '🌉 2층 헤븐 전술 다리 전개 완료!' : '🌉 2층 헤븐 다리 접힘!'), 'obj');
+            } else if (arenaSystem && arenaSystem.isSector8 && ud.turret && ud.turret.alive) {
+              const tur = ud.turret;
+              tur.hp -= b.damage;
+              spawnSurfaceImpact(h.point, 'metal', worldNormal);
+              flashHitMarker(tur.hp <= 0);
+              if (tur.hp <= 0) {
+                tur.alive = false; tur.group.visible = false; tur.head.visible = false; tur.laserMesh.visible = false;
+                spawnVolumetricExplosion(tur.pos, 6.5, false);
+                if (onAwardPoints) onAwardPoints(35);
+                pushKillFeed('★ 천장 자동 포탑 파괴! +35P', 'head');
+              }
+            } else if (arenaSystem && arenaSystem.isSector8 && ud.secCamera && ud.secCamera.alive) {
+              const cam = ud.secCamera;
+              cam.alive = false; cam.group.visible = false; cam.head.visible = false;
+              spawnSurfaceImpact(h.point, 'metal', worldNormal);
+              if (sfx) sfx.playGlassShatter();
+              if (onAwardPoints) onAwardPoints(25);
+              flashHitMarker(true);
+              pushKillFeed('★ 감시 카메라 무력화! 은신 확보 +25P', 'obj');
+            } else if (arenaSystem && arenaSystem.isSector8 && ud.missionCore) {
+              spawnSurfaceImpact(h.point, 'metal', worldNormal);
+              if (triggerRelayCore(ud.missionCore)) flashHitMarker(true);
             } else {
-              const surf = (h.object.userData && h.object.userData.surfaceMat) || 'concrete';
-              const dmgRes = arenaSystem ? arenaSystem.damageCoverMesh(h.object, b.damage, h.point, dir) : { destroyed: false, isGlass: false };
-              if (dmgRes.isGlass && dmgRes.destroyed) {
-                if (sfx) sfx.playGlassShatter();
-                // Bullet shatters glass and punches cleanly through!
-                hit = false;
-                b.pos.copy(h.point).addScaledVector(dir, 0.32);
-                b.mesh.position.copy(b.pos);
-              } else if (b.penetration > 0 && surf === 'wood' && dmgRes.destroyed) {
-                spawnSurfaceImpact(h.point, 'wood', worldNormal);
-                b.penetration--;
-                b.damage *= 0.72;
-                hit = false;
-                b.pos.copy(h.point).addScaledVector(dir, 0.55);
-                b.mesh.position.copy(b.pos);
+              const wInfo = isWaterImpactAt(h.point, h.object);
+              if (wInfo.isWater) {
+                if (b.isFirstPellet || Math.random() < 0.4) spawnWaterSplash(h.point, b.sfxType === 'barrett' ? 1.85 : (b.sfxType === 'shotgun' ? 0.95 : 1.15));
               } else {
-                spawnSurfaceImpact(h.point, surf, worldNormal);
-                if (dmgRes.destroyed) playSurfaceImpactSfx('wood');
-                // TRUE BALLISTIC RICOCHET off grazing Metal or Concrete angles!
-                const grazing = Math.abs(dir.dot(worldNormal));
-                if (b.ricochetsLeft > 0 && (surf === 'metal' || surf === 'concrete') && grazing < 0.36) {
-                  b.ricochetsLeft--;
-                  const dot2 = 2 * dir.dot(worldNormal);
-                  const refl = dir.clone().sub(worldNormal.clone().multiplyScalar(dot2)).normalize();
-                  const newSpd = b.vel.length() * 0.72;
-                  b.vel.copy(refl.multiplyScalar(newSpd));
-                  b.damage *= 0.65;
-                  b.pos.copy(h.point).addScaledVector(worldNormal, 0.08);
-                  b.mesh.position.copy(b.pos);
-                  b.mesh.lookAt(b.pos.clone().add(b.vel));
+                const surf = (h.object.userData && h.object.userData.surfaceMat) || 'concrete';
+                const dmgRes = arenaSystem ? arenaSystem.damageCoverMesh(h.object, b.damage, h.point, dir) : { destroyed: false, isGlass: false };
+                if (dmgRes.isBreachWall) {
+                  spawnSurfaceImpact(h.point, 'concrete', worldNormal);
+                  if (sector8State.breachHintCd <= 0) {
+                    sector8State.breachHintCd = 2.5;
+                    pushKillFeed('균열 우회로 벽 — 세열 수류탄 [G] 또는 RPG로 폭파 가능!', 'obj');
+                  }
+                } else if (dmgRes.isGlass && dmgRes.destroyed) {
+                  if (sfx) sfx.playGlassShatter();
                   hit = false;
+                  b.pos.copy(h.point).addScaledVector(dir, 0.32);
+                  b.mesh.position.copy(b.pos);
+                } else if (b.penetration > 0 && surf === 'wood' && dmgRes.destroyed) {
+                  spawnSurfaceImpact(h.point, 'wood', worldNormal);
+                  b.penetration--;
+                  b.damage *= 0.72;
+                  hit = false;
+                  b.pos.copy(h.point).addScaledVector(dir, 0.55);
+                  b.mesh.position.copy(b.pos);
+                } else {
+                  spawnSurfaceImpact(h.point, surf, worldNormal);
+                  if (dmgRes.destroyed) playSurfaceImpactSfx('wood');
+                  const grazing = Math.abs(dir.dot(worldNormal));
+                  if (b.ricochetsLeft > 0 && (surf === 'metal' || surf === 'concrete') && grazing < 0.36) {
+                    b.ricochetsLeft--;
+                    const dot2 = 2 * dir.dot(worldNormal);
+                    const refl = dir.clone().sub(worldNormal.clone().multiplyScalar(dot2)).normalize();
+                    const newSpd = b.vel.length() * 0.72;
+                    b.vel.copy(refl.multiplyScalar(newSpd));
+                    b.damage *= 0.65;
+                    b.pos.copy(h.point).addScaledVector(worldNormal, 0.08);
+                    b.mesh.position.copy(b.pos);
+                    b.mesh.lookAt(b.pos.clone().add(b.vel));
+                    hit = false;
+                  }
                 }
               }
             }
@@ -3561,8 +4236,11 @@
         const zHud = document.getElementById('fps-zone-status');
         if (zHud) {
           if (bz.disabled) {
-            zHud.textContent = `8섹터 섬멸전 (${arenaSystem.MAP_WIDTH}×${arenaSystem.MAP_LENGTH}m)`;
-            zHud.style.color = '#00f5d4';
+            const cleared = sector8State.roomMissions.filter(x => x.completed).length;
+            zHud.textContent = sector8State.extractionActive
+              ? `★ 최종 탈출 ${sector8State.extractionTimer.toFixed(1)}s`
+              : `8섹터 미로 · 클리어 ${cleared}/8방`;
+            zHud.style.color = sector8State.extractionActive ? '#facc15' : '#00f5d4';
           } else {
             const sec = Math.ceil(bz.timer);
             zHud.textContent = bz.outside
@@ -3741,26 +4419,58 @@
           html += `<div class="recon-tag" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px;">${lbl ? `<span class="recon-lbl${en.stunTimer > 0 ? ' stun' : ''}">${lbl}</span>` : ''}<div class="recon-hp-track"><div class="recon-hp-fill" style="width:${pct.toFixed(0)}%;"></div></div></div>`;
           trackedOnScreen++;
         }
-        // On Sector-8, also show crisp room waypoint beacon for nearest room with remaining enemies if few are nearby!
-        if (alwaysTrack && trackedOnScreen < 3 && arenaSystem.getRooms) {
+        // Sector-8 3D Tactical Waypoints: Unlocked Exit Blast Door, Active Mission Cores/Capture Pad, Vault Pads & Extraction Pod!
+        if (alwaysTrack && arenaSystem.getRooms) {
           const rooms = arenaSystem.getRooms();
-          const counts = new Array(rooms.length).fill(0);
-          for (let i = 0; i < worldBots.length; i++) {
-            const vb = worldBots[i];
-            if (vb.alive && vb.roomId >= 0 && vb.roomId < counts.length) counts[vb.roomId]++;
+          const curRm = arenaSystem.getRoomAt ? arenaSystem.getRoomAt(fps.pos.x, fps.pos.z) : rooms[0];
+          const addBeacon = (wx, wy, wz, text, cls = 'stun') => {
+            _projV.set(wx, wy, wz).project(camera);
+            if (_projV.z > 1) return;
+            const sx = Math.max(78, Math.min(w - 78, (_projV.x * 0.5 + 0.5) * w));
+            const sy = Math.max(92, Math.min(h - 90, (-_projV.y * 0.5 + 0.5) * h));
+            html += `<div class="recon-tag" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px;"><span class="recon-lbl ${cls}">${text}</span></div>`;
+          };
+          if (curRm) {
+            const m = sector8State.roomMissions[curRm.id];
+            if (m && !m.completed) {
+              if (m.type === 'no_hit_hold') {
+                const d = Math.round(Math.hypot(curRm.capturePad.x - fps.pos.x, curRm.capturePad.z - fps.pos.z));
+                addBeacon(curRm.capturePad.x, 2.2, curRm.capturePad.z, `◆ 무피격 거점 (${d}m)`);
+              } else if (m.type === 'spike_defuse' || m.type === 'relay_sync') {
+                curRm.cores.forEach((c, ci) => {
+                  if (c.state === 'done') return;
+                  const d = Math.round(Math.hypot(c.x - fps.pos.x, c.z - fps.pos.z));
+                  addBeacon(c.x, 2.4, c.z, m.type === 'spike_defuse' ? `💣 스파이크 #${ci + 1} (${d}m)` : `⚡ 단말기 #${ci + 1} 사격 (${d}m)`);
+                });
+              }
+            }
+            // Unlocked Blast Door Exit Waypoint + Reward Vault Pads!
+            if (curRm.blastDoor && curRm.blastDoor.unlocked) {
+              const bd = curRm.blastDoor;
+              const nextRm = rooms[bd.nextRoomId];
+              const d = Math.round(Math.hypot(bd.x - fps.pos.x, bd.z - fps.pos.z));
+              if (nextRm) addBeacon(bd.x, 3.2, bd.z, `▸ 출구 개방: [${nextRm.code}] ${nextRm.name} (${d}m)`);
+              if (bd.vault && bd.vault.active && !bd.vault.claimed) {
+                addBeacon(bd.vault.supplyPad.x, 1.9, bd.vault.supplyPad.z, '✚ 보급 금고 (HP/탄약)');
+                addBeacon(bd.vault.hackPad.x, 1.9, bd.vault.hackPad.z, '⚡ 전술 금고 (+120P/약화)');
+              }
+            }
+            // Active Fuse Box indicator inside current room!
+            if (arenaSystem.getFuseBoxes) {
+              arenaSystem.getFuseBoxes().forEach(fb => {
+                if (!fb.broken && fb.roomId === curRm.id) {
+                  const d = Math.round(Math.hypot(fb.x - fps.pos.x, fb.z - fps.pos.z));
+                  if (d < 42) addBeacon(fb.x, fb.y + 1.1, fb.z, `⚡ 배전반 사격 (${d}m)`);
+                }
+              });
+            }
           }
-          let bestRm = null, bestD = Infinity;
-          rooms.forEach((rm, idx) => {
-            if (counts[idx] <= 0) return;
-            const d = Math.hypot(rm.cx - fps.pos.x, rm.cz - fps.pos.z);
-            if (d < bestD) { bestD = d; bestRm = { rm, cnt: counts[idx], d }; }
-          });
-          if (bestRm) {
-            _projV.set(bestRm.rm.cx, 3.2, bestRm.rm.cz).project(camera);
-            if (_projV.z <= 1) {
-              const sx = Math.max(70, Math.min(w - 70, (_projV.x * 0.5 + 0.5) * w));
-              const sy = Math.max(95, Math.min(h - 90, (-_projV.y * 0.5 + 0.5) * h));
-              html += `<div class="recon-tag" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px;"><span class="recon-lbl stun">▸ [${bestRm.rm.code}] ${bestRm.rm.name} (적 ${bestRm.cnt} · ${Math.round(bestRm.d)}m)</span></div>`;
+          // Room-8 Final Extraction Pod Waypoint!
+          if (sector8State.extractionActive && arenaSystem.getExtractionPod) {
+            const pod = arenaSystem.getExtractionPod();
+            if (pod && pod.active) {
+              const d = Math.round(Math.hypot(pod.x - fps.pos.x, pod.z - fps.pos.z));
+              addBeacon(pod.x, 4.2, pod.z, `★ 최종 탈출 포드 ${sector8State.extractionTimer.toFixed(1)}s (${d}m)`, 'grenade');
             }
           }
         }
@@ -3902,6 +4612,9 @@
       setTouchFire: (down) => { fps.mouseDown = down; if (down) triggerFire(true); },
       toggleAds: () => { fps.ads = !fps.ads; },
       getRadarData: () => ({ active: fps.active, pos: fps.pos, yaw: fps.yaw, enemies, worldBots, drops: groundDrops, supplies: supplyDrops }),
+      getSector8State: () => sector8State,
+      completeRoomMission,
+      triggerRelayCore,
       getTargetCount: () => targets.length,
       getEnemyCount: () => getAliveWorldBotCount(),
       getDropCount: () => groundDrops.length

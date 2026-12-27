@@ -3348,7 +3348,7 @@
         mmMetrics.dirty = false;
 
         if (arenaSystem && arenaSystem.isSector8 && arenaSystem.getBounds) {
-          // Rectangular 8-Room Facility Tactical Floorplan Minimap (300m x 200/400/600/800m!)
+          // Winding Valorant 8-Room Labyrinth Tactical Floorplan Minimap!
           const bnd = arenaSystem.getBounds();
           const scale = Math.min((W - pad * 2) / bnd.width, (H - pad * 2) / bnd.length);
           const drawW = bnd.width * scale, drawH = bnd.length * scale;
@@ -3356,14 +3356,8 @@
           mmMetrics.minX = bnd.minX; mmMetrics.minZ = bnd.minZ;
           mmMetrics.scale = scale; mmMetrics.ox = ox; mmMetrics.oz = oz;
 
-          // Facility Outer Perimeter & 8 Room Grid Lines + Room Codes (01..08)
-          mmBgCtx.strokeStyle = 'rgba(0, 245, 212, 0.85)';
-          mmBgCtx.lineWidth = 2.0;
-          mmBgCtx.strokeRect(ox, oz, drawW, drawH);
-
+          // Draw each uniquely shaped room in the winding S/L/U labyrinth!
           if (arenaSystem.getRooms) {
-            mmBgCtx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
-            mmBgCtx.lineWidth = 1.2;
             mmBgCtx.font = 'bold 10px Orbitron, sans-serif';
             mmBgCtx.textAlign = 'center';
             mmBgCtx.textBaseline = 'middle';
@@ -3372,23 +3366,35 @@
               const rz = oz + (rm.z0 - bnd.minZ) * scale;
               const rw = (rm.x1 - rm.x0) * scale;
               const rh = (rm.z1 - rm.z0) * scale;
+              mmBgCtx.strokeStyle = 'rgba(0, 245, 212, 0.85)';
+              mmBgCtx.lineWidth = 1.6;
               mmBgCtx.strokeRect(rx, rz, rw, rh);
-              mmBgCtx.fillStyle = 'rgba(226, 232, 240, 0.45)';
+              mmBgCtx.fillStyle = 'rgba(226, 232, 240, 0.52)';
               mmBgCtx.fillText(rm.code, rx + rw * 0.5, rz + rh * 0.5);
             });
           }
 
           arenaSystem.getCoverBoxes().forEach(b => {
-            if (b.broken) return;
+            if (b.broken || b.isBlastDoor) return;
             const bx = ox + (b.cx - bnd.minX) * scale;
             const bz = oz + (b.cz - bnd.minZ) * scale;
             mmBgCtx.save();
             mmBgCtx.translate(bx, bz);
             mmBgCtx.rotate(-b.yaw);
-            mmBgCtx.fillStyle = b.isGlass ? 'rgba(56, 189, 248, 0.55)' : (b.destructible ? 'rgba(250, 204, 21, 0.50)' : 'rgba(226, 232, 240, 0.40)');
-            mmBgCtx.fillRect(-b.hx * scale, -b.hz * scale, Math.max(1.5, b.hx * 2 * scale), Math.max(1.5, b.hz * 2 * scale));
+            mmBgCtx.fillStyle = b.isBreachWall ? 'rgba(245, 158, 11, 0.85)'
+              : (b.isGlass ? 'rgba(56, 189, 248, 0.55)'
+              : (b.destructible ? 'rgba(250, 204, 21, 0.50)' : 'rgba(226, 232, 240, 0.36)'));
+            mmBgCtx.fillRect(-b.hx * scale, -b.hz * scale, Math.max(1.4, b.hx * 2 * scale), Math.max(1.4, b.hz * 2 * scale));
             mmBgCtx.restore();
           });
+
+          if (arenaSystem.getTeleporters) {
+            mmBgCtx.strokeStyle = '#00f5d4';
+            mmBgCtx.lineWidth = 1.6;
+            arenaSystem.getTeleporters().forEach(tp => {
+              mmBgCtx.beginPath(); mmBgCtx.arc(ox + (tp.x1 - bnd.minX) * scale, oz + (tp.z1 - bnd.minZ) * scale, 3.2, 0, Math.PI * 2); mmBgCtx.stroke();
+            });
+          }
           return;
         }
 
@@ -3440,6 +3446,25 @@
           mmCtx.arc(toX(0), toZ(0), bz.radius * mmMetrics.scale, 0, Math.PI * 2);
           mmCtx.stroke();
         }
+        // Sector-8 Live Hydraulic Blast Doors (Red = Locked, Bright Cyan/Green = Unlocked Exit!) & Extraction Pod!
+        if (arenaSystem && arenaSystem.isSector8 && arenaSystem.getBlastDoors) {
+          arenaSystem.getBlastDoors().forEach(bd => {
+            const bx = toX(bd.x), bz = toZ(bd.z);
+            const horiz = bd.exitSide === 'N' || bd.exitSide === 'S';
+            mmCtx.strokeStyle = bd.unlocked ? '#22c55e' : '#ef4444';
+            mmCtx.lineWidth = bd.unlocked ? 3.2 : 2.8;
+            mmCtx.beginPath();
+            if (horiz) { mmCtx.moveTo(bx - 5.5, bz); mmCtx.lineTo(bx + 5.5, bz); }
+            else { mmCtx.moveTo(bx, bz - 5.5); mmCtx.lineTo(bx, bz + 5.5); }
+            mmCtx.stroke();
+          });
+          const ep = arenaSystem.getExtractionPod ? arenaSystem.getExtractionPod() : null;
+          if (ep && ep.active) {
+            mmCtx.strokeStyle = '#facc15';
+            mmCtx.lineWidth = 2.6;
+            mmCtx.beginPath(); mmCtx.arc(toX(ep.x), toZ(ep.z), 6.5, 0, Math.PI * 2); mmCtx.stroke();
+          }
+        }
         // Live Tactical Radar: Jump Pads, Ammo Supplies, Red Enemy Bots & Player View Cone!
         if (arenaSystem && arenaSystem.getJumpPads) {
           mmCtx.strokeStyle = '#00f5d4';
@@ -3470,14 +3495,16 @@
             mmCtx.arc(ox, oz, Math.max(7, objSite.r * mmMetrics.scale), 0, Math.PI * 2);
             mmCtx.stroke();
           }
-          // All 200 (2x) / 400 (4x) Alive Enemy Combatants on Tactical Radar!
-          mmCtx.fillStyle = '#ef4444';
+          // All Alive Enemy Combatants on Tactical Radar (Sector-8 highlights active/unlocked room brightest!)
           const radarBots = (rd.worldBots && rd.worldBots.length) ? rd.worldBots : rd.enemies;
+          const s8High = (arenaSystem && arenaSystem.isSector8 && fpsSystem.getSector8State) ? fpsSystem.getSector8State().highestUnlockedRoom : 99;
           radarBots.forEach(e => {
             if (!e.alive) return;
             const ex = e.pos ? e.pos.x : e.x;
             const ez = e.pos ? e.pos.z : e.z;
-            mmCtx.beginPath(); mmCtx.arc(toX(ex), toZ(ez), 2.3, 0, Math.PI * 2); mmCtx.fill();
+            const lockedRm = arenaSystem && arenaSystem.isSector8 && (e.roomId ?? 0) > s8High;
+            mmCtx.fillStyle = e.isHvt ? '#facc15' : (lockedRm ? 'rgba(239, 68, 68, 0.38)' : '#ef4444');
+            mmCtx.beginPath(); mmCtx.arc(toX(ex), toZ(ez), e.isHvt ? 3.8 : 2.2, 0, Math.PI * 2); mmCtx.fill();
           });
           // ★3+ Pursuit Cars (Flashing Magenta Squares) & ★5 Boss Gunship (Giant Pulsing Skull/Star Ring!)
           if (combatDirector) {
@@ -4256,7 +4283,7 @@
             activeArenaImpl = (state.mapKind === 'sector8' && sector8Arena) ? sector8Arena : urbanArena;
             if (arenaSystem) {
               if (activeArenaImpl === sector8Arena) {
-                sector8Arena.buildArena({ arenaGroup, length: state.sector8Len || 400, physicsWorld });
+                sector8Arena.buildArena({ arenaGroup, physicsWorld });
               } else {
                 urbanArena.buildArena({ arenaGroup, scale: state.mapScale || 2, physicsWorld });
               }
@@ -6679,10 +6706,9 @@
         showToast('로그아웃했습니다.');
       });
 
-      // Map Kind & Size Selector: Urban Warzone (2x/4x) vs Sector-8 Complex (300m x 200/400/600/800m, 100~500 enemies!)
+      // Map Kind & Size Selector: Urban Warzone (2x/4x) vs Sector-8 Single Winding Valorant 8-Room Campaign!
       state.mapKind = 'urban';
       state.mapScale = 2;
-      state.sector8Len = 400;
       const urbanSizeBar = document.getElementById('size-bar-urban');
       const sector8SizeBar = document.getElementById('size-bar-sector8');
       document.querySelectorAll('.map-kind-btn').forEach(btn => {
@@ -6691,7 +6717,7 @@
           state.mapKind = kind;
           document.querySelectorAll('.map-kind-btn').forEach(b => b.classList.toggle('active', b.dataset.kind === kind));
           if (urbanSizeBar) urbanSizeBar.style.display = kind === 'urban' ? 'grid' : 'none';
-          if (sector8SizeBar) sector8SizeBar.style.display = kind === 'sector8' ? 'grid' : 'none';
+          if (sector8SizeBar) sector8SizeBar.style.display = kind === 'sector8' ? 'block' : 'none';
         });
       });
       document.querySelectorAll('.map-size-btn').forEach(btn => {
@@ -6700,14 +6726,6 @@
           state.mapScale = sc;
           document.querySelectorAll('.map-size-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.scale) === sc));
           if (urbanArena && urbanArena.setMapScale) urbanArena.setMapScale(sc);
-        });
-      });
-      document.querySelectorAll('.map-len-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const len = Number(btn.dataset.len) || 400;
-          state.sector8Len = len;
-          document.querySelectorAll('.map-len-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.len) === len));
-          if (sector8Arena && sector8Arena.setLength) sector8Arena.setLength(len);
         });
       });
 

@@ -4129,8 +4129,11 @@
       display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
       padding: 0; border-radius: 0; background: transparent; border: none; margin-bottom: 0;
     }
-    .map-size-bar.sector8-sizes {
-      grid-template-columns: 1fr 1fr;
+    .sector8-info-pill {
+      padding: 9px 11px; border-radius: 10px; text-align: center;
+      background: linear-gradient(135deg, rgba(0, 245, 212, 0.14), rgba(250, 204, 21, 0.12));
+      border: 1px solid rgba(0, 245, 212, 0.45);
+      color: #e2e8f0; font-size: 11px; font-weight: 800; line-height: 1.45;
     }
     .map-size-btn {
       padding: 9px 10px; border-radius: 10px; border: 1px solid transparent;
