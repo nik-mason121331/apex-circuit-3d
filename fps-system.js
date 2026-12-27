@@ -16,6 +16,7 @@
       camera,
       weaponsHD,
       arenaSystem,
+      physicsWorld,
       getCarObject,
       getWorldRaycastTargets,
       getAudioCtx,
@@ -215,23 +216,13 @@
       if (active) {
         if (!mpRival.rig && window.ApexHumanRig) {
           mpRival.rig = window.ApexHumanRig.createHumanRig({ role: 'rival' });
-          // Generous Invisible Full-Body + Head PvP Hitbox Colliders so every leg/torso/arm/head shot registers crisply!
-          const pvpBodyBox = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.42, 0.42, 1.48, 10),
-            new THREE.MeshBasicMaterial({ visible: false })
-          );
-          pvpBodyBox.position.set(0, 0.78, 0);
-          pvpBodyBox.userData.rivalRef = mpRival; pvpBodyBox.userData.isHead = false;
-          const pvpHeadBox = new THREE.Mesh(
-            new THREE.SphereGeometry(0.24, 10, 8),
-            new THREE.MeshBasicMaterial({ visible: false })
-          );
-          pvpHeadBox.position.set(0, 1.66, 0);
-          pvpHeadBox.userData.rivalRef = mpRival; pvpHeadBox.userData.isHead = true;
-          mpRival.rig.root.add(pvpBodyBox, pvpHeadBox);
-          mpRival.rig.bodyMesh.userData.rivalRef = mpRival; mpRival.rig.bodyMesh.userData.isHead = false;
-          mpRival.rig.headMesh.userData.rivalRef = mpRival; mpRival.rig.headMesh.userData.isHead = true;
-          mpRival.hitMeshes = [pvpHeadBox, pvpBodyBox, mpRival.rig.headMesh, mpRival.rig.bodyMesh];
+          // Exact Per-Bone Anatomical PvP Hitboxes (Head/Helmet/Chest/Abdomen/Arms/Legs!)
+          mpRival.hitMeshes = [];
+          const parts = mpRival.rig.hitParts || [mpRival.rig.headMesh, mpRival.rig.bodyMesh];
+          parts.forEach(m => {
+            m.userData.rivalRef = mpRival;
+            mpRival.hitMeshes.push(m);
+          });
           scene.add(mpRival.rig.root);
         }
         mpRival.active = true;
@@ -851,14 +842,19 @@
         hitFlash: 0, stunTimer: 0, crouchTimer: 0, fragCd: 7 + Math.random() * 8, garrisonIdx: -1,
         vBot: null,
         knockVel: new THREE.Vector3(),
+        ragVel: new THREE.Vector3(),
+        ragAngX: 0, ragAngZ: 0,
         pos: new THREE.Vector3(0, 0, 0),
         spawnPos: new THREE.Vector3(0, 0, 0),
         patrolPts: [], patrolIdx: 0, fireCd: 0.9 + Math.random() * 1.1, flashTimer: 0, strafeDir: Math.random() < 0.5 ? 1 : -1
       };
-      rig.bodyMesh.userData.enemyRef = bot; rig.bodyMesh.userData.isHead = false;
-      rig.headMesh.userData.enemyRef = bot; rig.headMesh.userData.isHead = true;
+      // Register ALL 23 exact per-bone anatomical hitboxes (head, helmet, jaw, chest, pelvis, arms, hands, thighs, shins, boots!)
+      const parts = rig.hitParts || [rig.bodyMesh, rig.headMesh];
+      parts.forEach(m => {
+        m.userData.enemyRef = bot;
+        enemyHitMeshes.push(m);
+      });
       enemies.push(bot);
-      enemyHitMeshes.push(rig.bodyMesh, rig.headMesh);
       return bot;
     }
 
@@ -1499,13 +1495,18 @@
       fps.fovKick = Math.min(10, fps.fovKick + 4.5);
       if (sfx) sfx.playKnifeSlash();
 
-      // Shatter any glass window right in front of the player!
+      // Shatter glass OR physically knock flying any rigid-body prop in front of Knife Slash!
       raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
       const envT = getWorldRaycastTargets ? getWorldRaycastTargets() : [];
-      const gHits = envT.length ? raycaster.intersectObjects(envT, false) : [];
-      if (gHits.length && gHits[0].distance <= 3.1) {
+      const physT = (physicsWorld && physicsWorld.getRaycastMeshes) ? physicsWorld.getRaycastMeshes() : [];
+      const meleeTargets = envT.concat(physT);
+      const gHits = meleeTargets.length ? raycaster.intersectObjects(meleeTargets, false) : [];
+      if (gHits.length && gHits[0].distance <= 3.3) {
         const h = gHits[0];
-        if (arenaSystem && arenaSystem.damageCoverMesh) {
+        if (h.object.userData && h.object.userData.physicsBody && physicsWorld) {
+          physicsWorld.hitBodyWithBullet(h.object.userData.physicsBody, h.point, raycaster.ray.direction, 135, 45);
+          spawnSurfaceImpact(h.point, h.object.userData.surfaceMat || 'wood', new THREE.Vector3(0, 1, 0));
+        } else if (arenaSystem && arenaSystem.damageCoverMesh) {
           const r = arenaSystem.damageCoverMesh(h.object, 999, h.point, raycaster.ray.direction);
           if (r.isGlass && r.destroyed && sfx) sfx.playGlassShatter();
         }
@@ -1623,6 +1624,10 @@
       if (pos.y < 1.5) {
         const cr = new THREE.Mesh(craterGeo, craterMat); cr.position.set(pos.x, 0.032, pos.z);
         scene.add(cr); bulletHoles.push(cr); if (bulletHoles.length > 84) scene.remove(bulletHoles.shift());
+      }
+
+      if (physicsWorld && physicsWorld.applyExplosionImpulse) {
+        physicsWorld.applyExplosionImpulse(pos, radius * 1.2, 290, 195);
       }
 
       if (triggerChain) {
@@ -1751,10 +1756,11 @@
       updateFPSHud();
     }
 
-    function damageEnemy(bot, dmg, isHead, hitPoint, isRoadkill = false, hitDir = null, knockForce = 6.5, sourceName = '') {
+    function damageEnemy(bot, dmg, isHead, hitPoint, isRoadkill = false, hitDir = null, knockForce = 6.5, sourceName = '', hitZone = 'chest') {
       if (!bot.alive) return;
       const reconBonus = fps.reconTimer > 0 ? 1.15 : 1.0;
-      const finalDmg = Math.round((isHead ? dmg * 2.5 : dmg) * reconBonus);
+      const zoneMult = isHead ? 2.5 : (hitZone === 'arm' ? 0.85 : (hitZone === 'leg' ? 0.80 : 1.0));
+      const finalDmg = Math.round(dmg * zoneMult * reconBonus);
       bot.hp -= finalDmg;
 
       // Punchy Hit-Flash + Physical Knockback + Floating 3D-Projected Damage Number!
@@ -1769,7 +1775,16 @@
       if (bot.hp <= 0) {
         bot.alive = false;
         bot.dying = true;
-        bot.fallTimer = 2.2;      // Realistic death collapse on floor; slot frees up afterward to stream next nearby bot!
+        bot.fallTimer = 2.6;
+        // True Physics Ragdoll Launch Velocity & Spin from Killing Ballistic Momentum!
+        const launch = Math.min(20, Math.max(4.5, knockForce * 1.15));
+        if (hitDir) {
+          bot.ragVel.set(hitDir.x * launch, Math.min(8.5, 2.4 + launch * 0.32), hitDir.z * launch);
+        } else {
+          bot.ragVel.set((Math.random() - 0.5) * 4, 3.2, (Math.random() - 0.5) * 4);
+        }
+        bot.ragAngX = -(4.8 + launch * 0.25);
+        bot.ragAngZ = (Math.random() - 0.5) * 3.5;
         if (bot.vBot) {
           bot.vBot.alive = false;
           bot.vBot.hp = 0;
@@ -2256,6 +2271,10 @@
       for (let i = 0; i < hitMeshes.length; i++) aimTargets.push(hitMeshes[i]);
       const envT = getWorldRaycastTargets ? getWorldRaycastTargets() : [];
       for (let i = 0; i < envT.length; i++) aimTargets.push(envT[i]);
+      if (physicsWorld && physicsWorld.getRaycastMeshes) {
+        const physT = physicsWorld.getRaycastMeshes();
+        for (let i = 0; i < physT.length; i++) aimTargets.push(physT[i]);
+      }
       const centerHits = aimTargets.length ? raycaster.intersectObjects(aimTargets, false) : [];
       const convergePoint = (centerHits.length && centerHits[0].distance > 1.2)
         ? centerHits[0].point.clone()
@@ -2270,8 +2289,12 @@
         const spread = (fps.ads ? meta.adsSpread : meta.spread) * mods.spreadMult;
         const pellets = meta.pellets || 1;
         const speedMap = { barrett: 980, ar: 760, pistol: 540, shotgun: 460 };
+        const impulseMap = { barrett: 245, ar: 82, pistol: 52, shotgun: 46 };
+        const penMap = { barrett: 2, ar: 1, pistol: 0, shotgun: 0 };
         const speed = speedMap[meta.sfxType] || 650;
-        const knockForce = meta.sfxType === 'shotgun' ? 14.5 : (meta.sfxType === 'barrett' ? 16.0 : 6.5);
+        const bulletImpulse = impulseMap[meta.sfxType] || 65;
+        const penetration = penMap[meta.sfxType] || 0;
+        const knockForce = meta.sfxType === 'shotgun' ? 14.5 : (meta.sfxType === 'barrett' ? 18.0 : 6.5);
         const spawnOrigin = fps.ads ? aimOrigin.clone().addScaledVector(aimFwd, 0.55) : muzzleWorld.clone();
         const baseDir = convergePoint.clone().sub(spawnOrigin).normalize();
         const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
@@ -2288,8 +2311,9 @@
           scene.add(bGrp);
           activeBullets.push({
             mesh: bGrp, pos: spawnOrigin.clone(), vel: dir.multiplyScalar(speed),
-            damage: meta.damage, sfxType: meta.sfxType, life: 0.85,
+            damage: meta.damage, sfxType: meta.sfxType, life: 1.4,
             isFirstPellet: p === 0, pierceLeft: 0, knockForce,
+            impulse: bulletImpulse, penetration, ricochetsLeft: 1,
             gravity: meta.sfxType === 'barrett' ? 0.0 : 2.0
           });
         }
@@ -2756,12 +2780,26 @@
         const e = enemies[i];
         if (!e.alive) {
           if (e.laserBeam) e.laserBeam.visible = false;
-          // Realistic 2.2s Backward Death Collapse Animation on Ground, then slot becomes free for streaming!
+          // True Physics Ragdoll Flight, Gravity, Floor Bounce & Wall Collision!
           if (e.dying) {
             e.fallTimer -= dt;
-            const collapse = Math.min(1, (2.2 - Math.max(0, e.fallTimer)) / 0.36);
-            e.root.rotation.x = -collapse * (Math.PI * 0.48);
-            e.root.position.y = e.pos.y + (1 - collapse) * 0.05 + collapse * 0.18;
+            e.ragVel.y -= 21.0 * dt;
+            e.pos.addScaledVector(e.ragVel, dt);
+            const fY = arenaSystem ? arenaSystem.getFloorHeightAt(e.pos.x, e.pos.z, Math.max(0, e.pos.y)).y : 0;
+            if (e.pos.y <= fY) {
+              e.pos.y = fY;
+              e.ragVel.y = Math.abs(e.ragVel.y) > 2.2 ? -e.ragVel.y * 0.28 : 0;
+              e.ragVel.x *= Math.max(0, 1 - 9.0 * dt);
+              e.ragVel.z *= Math.max(0, 1 - 9.0 * dt);
+              e.ragAngX *= Math.max(0, 1 - 8.0 * dt);
+              e.ragAngZ *= Math.max(0, 1 - 8.0 * dt);
+            }
+            if (arenaSystem && arenaSystem.resolveCircleCollision(e.pos, 0.5, false).hitWall) {
+              e.ragVel.x *= -0.35; e.ragVel.z *= -0.35;
+            }
+            e.root.rotation.x = Math.max(-Math.PI * 0.5, e.root.rotation.x + e.ragAngX * dt);
+            e.root.rotation.z = Math.max(-0.55, Math.min(0.55, e.root.rotation.z + e.ragAngZ * dt));
+            e.root.position.set(e.pos.x, e.pos.y + 0.16, e.pos.z);
             if (e.fallTimer <= 0) { e.dying = false; e.root.visible = false; }
           }
           continue;
@@ -3101,10 +3139,11 @@
         } else pPrompt.classList.remove('show');
       }
 
-      // 2) Step Player & Car Autocannon Bullets (Full-speed even during Bullet-Time so player shots rip through slow-mo enemies!)
+      // 2) Step Player Bullets (Exact Anatomical Hitboxes + Rigid-Body Physics + Ricochet + Penetration!)
       const carObj = getCarObject ? getCarObject() : null;
       const pursuitMeshes = combatDirector ? combatDirector.getPursuitHitMeshes() : [];
       const bossMeshes = combatDirector ? combatDirector.getBossHitMeshes() : [];
+      const physMeshes = (physicsWorld && physicsWorld.getRaycastMeshes) ? physicsWorld.getRaycastMeshes() : [];
       const bulletDt = fps.bulletTimeActive ? rawDt * 0.85 : dt;
       for (let i = activeBullets.length - 1; i >= 0; i--) {
         const b = activeBullets[i]; b.life -= bulletDt; b.vel.y -= (b.gravity !== undefined ? b.gravity : 2.0) * bulletDt;
@@ -3117,6 +3156,7 @@
         const pHits = pursuitMeshes.length ? _segRay.intersectObjects(pursuitMeshes, false) : [];
         const gHits = bossMeshes.length ? _segRay.intersectObjects(bossMeshes, false) : [];
         const tHits = _segRay.intersectObjects(hitMeshes, false);
+        const phHits = physMeshes.length ? _segRay.intersectObjects(physMeshes, false) : [];
         const eHits = envTargets.length ? _segRay.intersectObjects(envTargets, false) : [];
         const cHits = (carObj && fps.active && !b.fromCar) ? _segRay.intersectObject(carObj, true) : [];
 
@@ -3126,6 +3166,7 @@
         if (pHits.length && pHits[0].object.userData.pursuitRef && pHits[0].object.userData.pursuitRef.alive) candidates.push({ kind: 'pursuit', hit: pHits[0] });
         if (gHits.length) candidates.push({ kind: 'boss', hit: gHits[0] });
         if (tHits.length) candidates.push({ kind: 'target', hit: tHits[0] });
+        if (phHits.length) candidates.push({ kind: 'physics', hit: phHits[0] });
         if (eHits.length) candidates.push({ kind: 'env', hit: eHits[0] });
         if (cHits.length) candidates.push({ kind: 'car', hit: cHits[0] });
         candidates.sort((a, z) => a.hit.distance - z.hit.distance);
@@ -3138,7 +3179,9 @@
 
           if (top.kind === 'rival') {
             const isHead = !!h.object.userData.isHead;
-            const pvpDmg = Math.round(isHead ? b.damage * 2.2 : b.damage);
+            const zone = h.object.userData.hitZone || 'chest';
+            const zoneM = isHead ? 2.2 : (zone === 'arm' ? 0.85 : (zone === 'leg' ? 0.80 : 1.0));
+            const pvpDmg = Math.round(b.damage * zoneM);
             mpRival.hitFlash = 0.12;
             if (mpRival.rig && mpRival.rig.torsoMat) { mpRival.rig.torsoMat.emissive.setHex(isHead ? 0xfacc15 : 0xffffff); mpRival.rig.torsoMat.emissiveIntensity = 2.6; }
             if (sfx) sfx.playHit(isHead ? 'headshot' : 'hit');
@@ -3146,15 +3189,35 @@
             spawnSmokePuff(h.point, new THREE.Vector3(0, 1.0, 0), 0.14, 0.45, 0.26, 0x991b1b, 0.65);
             if (onHitRival) onHitRival(pvpDmg, isHead);
           } else if (top.kind === 'enemy') {
-            damageEnemy(h.object.userData.enemyRef, b.damage, !!h.object.userData.isHead, h.point, false, dir, b.knockForce || 6.5);
+            const zone = h.object.userData.hitZone || 'chest';
+            damageEnemy(h.object.userData.enemyRef, b.damage, !!h.object.userData.isHead, h.point, false, dir, b.knockForce || 6.5, '', zone);
             spawnSmokePuff(h.point, new THREE.Vector3(0, 1.0, 0), 0.14, 0.45, 0.26, 0x991b1b, 0.65);
             if (b.explosiveCar) spawnVolumetricExplosion(h.point, 7.5, false);
-            // Piercing Rounds Upgrade: bullet punches right through enemies!
             if (b.pierceLeft && b.pierceLeft > 0) {
               b.pierceLeft--;
               hit = false;
               b.pos.copy(h.point).addScaledVector(dir, 0.85);
               b.mesh.position.copy(b.pos);
+            }
+          } else if (top.kind === 'physics' && physicsWorld) {
+            const pBody = h.object.userData.physicsBody;
+            const res = physicsWorld.hitBodyWithBullet(pBody, h.point, dir, b.impulse || 70, b.damage);
+            if (res.isLight) {
+              if (sfx) sfx.playGlassShatter();
+              spawnSurfaceImpact(h.point, 'metal', worldNormal);
+            } else if (res.explosive) {
+              spawnVolumetricExplosion(pBody.pos, 13.5, true);
+            } else {
+              spawnSurfaceImpact(h.point, pBody.matType || 'wood', worldNormal);
+              // High-power Rifle / .50 BMG penetrates wooden crates & continues out the back!
+              if (b.penetration > 0 && pBody.matType === 'wood') {
+                b.penetration--;
+                b.damage *= 0.72;
+                b.vel.multiplyScalar(0.76);
+                hit = false;
+                b.pos.copy(h.point).addScaledVector(dir, 0.65);
+                b.mesh.position.copy(b.pos);
+              }
             }
           } else if (top.kind === 'pursuit' && combatDirector) {
             const killed = combatDirector.damagePursuitCar(h.object.userData.pursuitRef, b.damage, h.point);
@@ -3184,13 +3247,34 @@
               const dmgRes = arenaSystem ? arenaSystem.damageCoverMesh(h.object, b.damage, h.point, dir) : { destroyed: false, isGlass: false };
               if (dmgRes.isGlass && dmgRes.destroyed) {
                 if (sfx) sfx.playGlassShatter();
-                // Bullet shatters glass and punches cleanly through to hit enemies behind the window!
+                // Bullet shatters glass and punches cleanly through!
                 hit = false;
                 b.pos.copy(h.point).addScaledVector(dir, 0.32);
+                b.mesh.position.copy(b.pos);
+              } else if (b.penetration > 0 && surf === 'wood' && dmgRes.destroyed) {
+                spawnSurfaceImpact(h.point, 'wood', worldNormal);
+                b.penetration--;
+                b.damage *= 0.72;
+                hit = false;
+                b.pos.copy(h.point).addScaledVector(dir, 0.55);
                 b.mesh.position.copy(b.pos);
               } else {
                 spawnSurfaceImpact(h.point, surf, worldNormal);
                 if (dmgRes.destroyed) playSurfaceImpactSfx('wood');
+                // TRUE BALLISTIC RICOCHET off grazing Metal or Concrete angles!
+                const grazing = Math.abs(dir.dot(worldNormal));
+                if (b.ricochetsLeft > 0 && (surf === 'metal' || surf === 'concrete') && grazing < 0.36) {
+                  b.ricochetsLeft--;
+                  const dot2 = 2 * dir.dot(worldNormal);
+                  const refl = dir.clone().sub(worldNormal.clone().multiplyScalar(dot2)).normalize();
+                  const newSpd = b.vel.length() * 0.72;
+                  b.vel.copy(refl.multiplyScalar(newSpd));
+                  b.damage *= 0.65;
+                  b.pos.copy(h.point).addScaledVector(worldNormal, 0.08);
+                  b.mesh.position.copy(b.pos);
+                  b.mesh.lookAt(b.pos.clone().add(b.vel));
+                  hit = false;
+                }
               }
             }
           }
@@ -3216,12 +3300,14 @@
         const pHits = pursuitMeshes.length ? _segRay.intersectObjects(pursuitMeshes, false) : [];
         const gHits = bossMeshes.length ? _segRay.intersectObjects(bossMeshes, false) : [];
         const tHits = _segRay.intersectObjects(hitMeshes, false);
+        const phHits = physMeshes.length ? _segRay.intersectObjects(physMeshes, false) : [];
         const eHits = envTargets.length ? _segRay.intersectObjects(envTargets, false) : [];
         let detPos = null;
         if (gHits.length) detPos = gHits[0].point;
         else if (pHits.length && pHits[0].object.userData.pursuitRef.alive) detPos = pHits[0].point;
         else if (bHits.length && bHits[0].object.userData.enemyRef.alive) detPos = bHits[0].point;
         else if (tHits.length) detPos = tHits[0].point;
+        else if (phHits.length) detPos = phHits[0].point;
         else if (eHits.length) detPos = eHits[0].point;
         else {
           rk.pos.add(stepVec); rk.mesh.position.copy(rk.pos); rk.mesh.lookAt(rk.pos.clone().add(rk.vel));
@@ -3686,6 +3772,38 @@
       isWaterImpactAt,
       spawnWaterSplash,
       spawnVolumetricExplosion,
+      playPropImpact: (matType, intensity) => {
+        if (intensity > 0.2) playSurfaceImpactSfx(matType === 'metal' ? 'metal' : 'wood');
+      },
+      handlePropBreak: (body, hitPos, hitDir) => {
+        if (!body) return;
+        const p = hitPos || body.pos;
+        if (body.explosive) {
+          spawnVolumetricExplosion(p, 13.5, true);
+          return;
+        }
+        if (body.lightBulb) {
+          if (sfx) sfx.playGlassShatter();
+          for (let k = 0; k < 8; k++) {
+            const sm = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: 0xfff3b0 }));
+            sm.position.copy(p); scene.add(sm);
+            shrapnel.push({ mesh: sm, vel: new THREE.Vector3((Math.random() - 0.5) * 6, 1 + Math.random() * 4, (Math.random() - 0.5) * 6), life: 0.45 });
+          }
+          return;
+        }
+        playSurfaceImpactSfx(body.matType || 'wood');
+        const col = body.matType === 'metal' ? 0x64748b : 0x8b6239;
+        for (let k = 0; k < 10; k++) {
+          const deb = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: col }));
+          deb.scale.set(1.8, 1.2, 2.2);
+          deb.position.set(p.x + (Math.random() - 0.5) * 0.6, p.y + (Math.random() - 0.5) * 0.5, p.z + (Math.random() - 0.5) * 0.6);
+          const ang = Math.random() * Math.PI * 2;
+          const v = new THREE.Vector3(Math.cos(ang) * (3 + Math.random() * 6), 3 + Math.random() * 6, Math.sin(ang) * (3 + Math.random() * 6));
+          if (hitDir) v.addScaledVector(hitDir, 4.5);
+          scene.add(deb);
+          shrapnel.push({ mesh: deb, vel: v, life: 0.8 + Math.random() * 0.4 });
+        }
+      },
       setTouchMove: (x, z) => { fps.touchMoveX = x; fps.touchMoveZ = z; },
       addTouchLook: (dx, dy) => {
         if (!fps.active || fps.armoryOpen) return;

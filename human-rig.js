@@ -83,135 +83,141 @@
     const M = getMats(finalRole);
     const root = new THREE.Group();
     const isHeavy = finalRole === 'heavy';
-    const bodyScale = isHeavy ? 1.15 : 1.0;
+    // Substantial, broad-shouldered realistic tactical soldier proportions (no more skinny stick silhouettes!)
+    const bodyScale = isHeavy ? 1.44 : 1.26;
+    const hitParts = [];
+    const regHit = (mesh, zone) => {
+      mesh.userData.hitZone = zone;
+      mesh.userData.isHead = (zone === 'head');
+      hitParts.push(mesh);
+      return mesh;
+    };
 
     // 1) PELVIS / HIPS (y = 0.94m standing height)
     const hips = new THREE.Group();
     hips.position.set(0, 0.94, 0);
     root.add(hips);
-    const pelvisMesh = new THREE.Mesh(new THREE.BoxGeometry(0.32 * bodyScale, 0.16, 0.22 * bodyScale), M.uniform);
+    const pelvisMesh = regHit(new THREE.Mesh(new THREE.BoxGeometry(0.38 * bodyScale, 0.18, 0.26 * bodyScale), M.uniform), 'chest');
     hips.add(pelvisMesh);
-    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.35 * bodyScale, 0.055, 0.24 * bodyScale), M.pad);
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.41 * bodyScale, 0.06, 0.28 * bodyScale), M.pad);
     belt.position.y = 0.04; hips.add(belt);
 
     // 2) SPINE -> CHEST -> NECK -> SCULPTED REAL HUMAN HEAD WITH FACE!
     const spine = new THREE.Group();
     spine.position.set(0, 0.08, 0);
     hips.add(spine);
-    const abdomen = new THREE.Mesh(new THREE.CylinderGeometry(0.145 * bodyScale, 0.135 * bodyScale, 0.20, 12), M.uniform);
-    abdomen.position.y = 0.10; spine.add(abdomen);
+    const abdomen = regHit(new THREE.Mesh(new THREE.CylinderGeometry(0.172 * bodyScale, 0.160 * bodyScale, 0.22, 12), M.uniform), 'chest');
+    abdomen.position.y = 0.11; spine.add(abdomen);
 
     const chest = new THREE.Group();
-    chest.position.set(0, 0.20, 0);
+    chest.position.set(0, 0.21, 0);
     spine.add(chest);
-    const torsoMesh = new THREE.Mesh(new THREE.BoxGeometry(0.38 * bodyScale, 0.34, 0.24 * bodyScale), M.vest);
-    torsoMesh.position.y = 0.17;
+    const torsoMesh = regHit(new THREE.Mesh(new THREE.BoxGeometry(0.44 * bodyScale, 0.37, 0.29 * bodyScale), M.vest), 'chest');
+    torsoMesh.position.y = 0.185;
     chest.add(torsoMesh);
-    // Tactical Mag Pouches / Heavy Gold Ballistic Plates
+    // Tactical Mag Pouches / Heavy Gold Ballistic Plates + Shoulder Armor Pads
     for (let p = -1; p <= 1; p++) {
-      const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.13, 0.05), isHeavy ? M.goldArmor : M.pad);
-      pouch.position.set(p * 0.10 * bodyScale, 0.11, 0.135 * bodyScale);
+      const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.145, 0.06), isHeavy ? M.goldArmor : M.pad);
+      pouch.position.set(p * 0.115 * bodyScale, 0.12, 0.165 * bodyScale);
       chest.add(pouch);
     }
-    const backPack = new THREE.Mesh(new THREE.BoxGeometry(0.28 * bodyScale, 0.30, 0.11), M.pad);
-    backPack.position.set(0, 0.18, -0.165 * bodyScale);
+    const backPack = regHit(new THREE.Mesh(new THREE.BoxGeometry(0.32 * bodyScale, 0.34, 0.14), M.pad), 'chest');
+    backPack.position.set(0, 0.19, -0.20 * bodyScale);
     chest.add(backPack);
 
     // Neck + Sculpted Human Head with Full Facial Features (Eyes, Eyebrows, Nose, Mouth, Ears, Jaw, Hair/Helmet!)
     const neck = new THREE.Group();
-    neck.position.set(0, 0.36, 0);
+    neck.position.set(0, 0.38, 0);
     chest.add(neck);
-    const neckCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.066, 0.095, 12), M.skin);
+    const neckCyl = regHit(new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.080, 0.095, 12), M.skin), 'head');
     neckCyl.position.y = 0.045; neck.add(neckCyl);
 
     const head = new THREE.Group();
     head.position.set(0, 0.10, 0);
     neck.add(head);
+    const hSc = isHeavy ? 1.15 : 1.08;
     // Anatomical Cranium & Sculpted Lower Jaw/Chin
-    const headHit = new THREE.Mesh(new THREE.SphereGeometry(0.118, 16, 14), M.skin);
-    headHit.scale.set(0.90, 1.06, 0.98); headHit.position.y = 0.10;
+    const headHit = regHit(new THREE.Mesh(new THREE.SphereGeometry(0.132 * hSc, 16, 14), M.skin), 'head');
+    headHit.scale.set(0.92, 1.06, 0.98); headHit.position.y = 0.11;
     head.add(headHit);
-    const jaw = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.058, 0.082, 12), M.skin);
-    jaw.scale.set(0.94, 1.0, 0.92); jaw.position.set(0, 0.040, 0.020);
+    const jaw = regHit(new THREE.Mesh(new THREE.CylinderGeometry(0.098 * hSc, 0.066 * hSc, 0.088, 12), M.skin), 'head');
+    jaw.scale.set(0.95, 1.0, 0.94); jaw.position.set(0, 0.044, 0.022);
     head.add(jaw);
 
     // Sculpted Ears (Left & Right)
-    [-0.104, 0.104].forEach(ex => {
-      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), M.skinDark);
-      ear.scale.set(0.45, 1.1, 0.72); ear.position.set(ex, 0.092, -0.005);
+    [-0.118 * hSc, 0.118 * hSc].forEach(ex => {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), M.skinDark);
+      ear.scale.set(0.45, 1.1, 0.72); ear.position.set(ex, 0.10, -0.005);
       head.add(ear);
     });
 
     // Sculpted Nose (Bridge + Tip)
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.017, 0.042, 8), M.skinDark);
-    nose.rotation.x = Math.PI * 0.42; nose.position.set(0, 0.085, 0.118);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.019, 0.046, 8), M.skinDark);
+    nose.rotation.x = Math.PI * 0.42; nose.position.set(0, 0.095, 0.130 * hSc);
     head.add(nose);
 
     // Realistic Eyes (White Sclera + Dark Iris + Expressive Eyebrows!)
-    [-0.038, 0.038].forEach(ex => {
-      const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 8), M.eyeWhite);
-      sclera.scale.set(1.15, 0.72, 0.65); sclera.position.set(ex, 0.110, 0.101);
+    [-0.042 * hSc, 0.042 * hSc].forEach(ex => {
+      const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), M.eyeWhite);
+      sclera.scale.set(1.15, 0.72, 0.65); sclera.position.set(ex, 0.120, 0.112 * hSc);
       head.add(sclera);
-      const iris = new THREE.Mesh(new THREE.SphereGeometry(0.009, 8, 8), M.eyeIris);
-      iris.position.set(ex, 0.110, 0.110);
+      const iris = new THREE.Mesh(new THREE.SphereGeometry(0.010, 8, 8), M.eyeIris);
+      iris.position.set(ex, 0.120, 0.122 * hSc);
       head.add(iris);
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.007, 0.012), M.hair);
-      brow.position.set(ex, 0.130, 0.104);
-      brow.rotation.z = ex < 0 ? -0.10 : 0.10; // Focused combat brow!
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.008, 0.012), M.hair);
+      brow.position.set(ex, 0.142, 0.116 * hSc);
+      brow.rotation.z = ex < 0 ? -0.10 : 0.10;
       head.add(brow);
     });
 
     // Sculpted Mouth / Lips
-    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.009, 0.012), M.lips);
-    mouth.position.set(0, 0.050, 0.102);
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.010, 0.012), M.lips);
+    mouth.position.set(0, 0.056, 0.114 * hSc);
     head.add(mouth);
 
-    // Role-Specific Open-Face Headgear (Face Always Clearly Visible!)
+    // Role-Specific Open-Face Headgear (Included in Exact Head Hitbox!)
     if (finalRole === 'rusher') {
-      // Tactical Hair + Crimson Combat Bandana!
-      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.122, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), M.hair);
-      hair.position.set(0, 0.112, -0.006); head.add(hair);
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.114, 0.114, 0.036, 16), M.redBand);
-      band.position.set(0, 0.145, 0.002); head.add(band);
+      const hair = regHit(new THREE.Mesh(new THREE.SphereGeometry(0.136 * hSc, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), M.hair), 'head');
+      hair.position.set(0, 0.122, -0.006); head.add(hair);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.128 * hSc, 0.128 * hSc, 0.040, 16), M.redBand);
+      band.position.set(0, 0.158, 0.002); head.add(band);
     } else if (finalRole === 'heavy') {
-      // Heavy Gold-Trimmed Ballistic Helmet (Open Face!)
-      const hlm = new THREE.Mesh(new THREE.SphereGeometry(0.135, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.54), M.goldArmor);
-      hlm.position.set(0, 0.116, -0.006); head.add(hlm);
+      const hlm = regHit(new THREE.Mesh(new THREE.SphereGeometry(0.152 * hSc, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), M.goldArmor), 'head');
+      hlm.position.set(0, 0.128, -0.006); head.add(hlm);
     } else {
-      // Hair under Open-Face FAST Tactical Helmet + Forehead Goggles!
-      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.121, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.48), M.hair);
-      hair.position.set(0, 0.108, -0.005); head.add(hair);
-      const hlm = new THREE.Mesh(new THREE.SphereGeometry(0.130, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), finalRole === 'rival' ? M.redBand : M.pad);
-      hlm.position.set(0, 0.118, -0.008); head.add(hlm);
-      const gogFrame = new THREE.Mesh(new THREE.BoxGeometry(0.155, 0.044, 0.042), M.goggleRim);
-      gogFrame.position.set(0, 0.156, 0.098); head.add(gogFrame);
-      const gogLens = new THREE.Mesh(new THREE.BoxGeometry(0.138, 0.032, 0.046), M.goggleLns);
-      gogLens.position.set(0, 0.156, 0.099); head.add(gogLens);
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.135 * hSc, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.48), M.hair);
+      hair.position.set(0, 0.118, -0.005); head.add(hair);
+      const hlm = regHit(new THREE.Mesh(new THREE.SphereGeometry(0.146 * hSc, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.54), finalRole === 'rival' ? M.redBand : M.pad), 'head');
+      hlm.position.set(0, 0.128, -0.008); head.add(hlm);
+      const gogFrame = new THREE.Mesh(new THREE.BoxGeometry(0.172, 0.048, 0.046), M.goggleRim);
+      gogFrame.position.set(0, 0.168, 0.108 * hSc); head.add(gogFrame);
+      const gogLens = new THREE.Mesh(new THREE.BoxGeometry(0.154, 0.035, 0.050), M.goggleLns);
+      gogLens.position.set(0, 0.168, 0.110 * hSc); head.add(gogLens);
     }
 
-    // 3) ARTICULATED ARMS (Shoulder -> Upper Arm -> Elbow -> Forearm -> Wrist -> Hand)
+    // 3) ARTICULATED BROAD ARMS (Shoulder -> Upper Arm -> Elbow -> Forearm -> Wrist -> Hand)
     function buildArm(side) {
       const shoulder = new THREE.Group();
-      shoulder.position.set(side * 0.235 * bodyScale, 0.30, 0);
+      shoulder.position.set(side * 0.275 * bodyScale, 0.32, 0);
       chest.add(shoulder);
-      const deltoid = new THREE.Mesh(new THREE.SphereGeometry(0.072 * bodyScale, 10, 8), isHeavy ? M.goldArmor : M.uniform);
+      const deltoid = regHit(new THREE.Mesh(new THREE.SphereGeometry(0.090 * bodyScale, 10, 8), isHeavy ? M.goldArmor : M.uniform), 'arm');
       shoulder.add(deltoid);
-      const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.055 * bodyScale, 0.048 * bodyScale, 0.28, 10), M.uniform);
-      upperArm.position.y = -0.14; shoulder.add(upperArm);
+      const upperArm = regHit(new THREE.Mesh(new THREE.CylinderGeometry(0.070 * bodyScale, 0.062 * bodyScale, 0.29, 10), M.uniform), 'arm');
+      upperArm.position.y = -0.145; shoulder.add(upperArm);
 
       const elbow = new THREE.Group();
-      elbow.position.set(0, -0.28, 0);
+      elbow.position.set(0, -0.29, 0);
       shoulder.add(elbow);
-      const elbowCap = new THREE.Mesh(new THREE.SphereGeometry(0.050, 8, 8), M.pad);
+      const elbowCap = new THREE.Mesh(new THREE.SphereGeometry(0.062 * bodyScale, 8, 8), M.pad);
       elbow.add(elbowCap);
-      const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.038, 0.26, 10), M.uniform);
-      forearm.position.y = -0.13; elbow.add(forearm);
+      const forearm = regHit(new THREE.Mesh(new THREE.CylinderGeometry(0.058 * bodyScale, 0.048 * bodyScale, 0.27, 10), M.uniform), 'arm');
+      forearm.position.y = -0.135; elbow.add(forearm);
 
       const wrist = new THREE.Group();
-      wrist.position.set(0, -0.26, 0);
+      wrist.position.set(0, -0.27, 0);
       elbow.add(wrist);
-      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.085, 0.075), M.glove);
-      hand.position.y = -0.04; wrist.add(hand);
+      const hand = regHit(new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.095, 0.088), M.glove), 'arm');
+      hand.position.y = -0.045; wrist.add(hand);
       return { shoulder, elbow, wrist, hand };
     }
     const armL = buildArm(-1);
@@ -227,12 +233,12 @@
     let laserBeam = null;
     if (finalRole !== 'player' && finalRole !== 'rival') {
       const barrelLen = finalRole === 'sniper' ? 0.62 : (finalRole === 'rusher' ? 0.28 : 0.36);
-      const rBody = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.09, 0.46), M.gun);
-      const rBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.017, barrelLen, 8), M.gun);
+      const rBody = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.10, 0.48), M.gun);
+      const rBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.019, barrelLen, 8), M.gun);
       rBarrel.rotation.x = Math.PI / 2; rBarrel.position.set(0, 0.02, 0.20 + barrelLen * 0.5);
-      const rMag = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.16, 0.065), M.pad);
+      const rMag = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.17, 0.07), M.pad);
       rMag.position.set(0, -0.10, 0.06); rMag.rotation.x = 0.18;
-      flashMesh = new THREE.Mesh(new THREE.SphereGeometry(0.15, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffaa33, blending: THREE.AdditiveBlending }));
+      flashMesh = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffaa33, blending: THREE.AdditiveBlending }));
       flashMesh.position.set(0, 0.02, 0.24 + barrelLen); flashMesh.visible = false;
       weaponSocket.add(rBody, rBarrel, rMag, flashMesh);
 
@@ -247,27 +253,27 @@
       }
     }
 
-    // 4) ARTICULATED LEGS (Hip -> Thigh -> Knee -> Shin/Calf -> Ankle -> Tactical Boot)
+    // 4) ARTICULATED SOLID LEGS (Hip -> Thigh -> Knee -> Shin/Calf -> Ankle -> Tactical Boot)
     function buildLeg(side) {
       const hip = new THREE.Group();
-      hip.position.set(side * 0.105 * bodyScale, -0.06, 0);
+      hip.position.set(side * 0.125 * bodyScale, -0.06, 0);
       hips.add(hip);
-      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.082 * bodyScale, 0.066 * bodyScale, 0.44, 10), M.uniform);
-      thigh.position.y = -0.22; hip.add(thigh);
+      const thigh = regHit(new THREE.Mesh(new THREE.CylinderGeometry(0.102 * bodyScale, 0.084 * bodyScale, 0.45, 10), M.uniform), 'leg');
+      thigh.position.y = -0.225; hip.add(thigh);
 
       const knee = new THREE.Group();
-      knee.position.set(0, -0.44, 0);
+      knee.position.set(0, -0.45, 0);
       hip.add(knee);
-      const kneePad = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.10, 0.08), isHeavy ? M.goldArmor : M.pad);
-      kneePad.position.set(0, 0, 0.035); knee.add(kneePad);
-      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.048, 0.42, 10), M.uniform);
+      const kneePad = regHit(new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.115, 0.095), isHeavy ? M.goldArmor : M.pad), 'leg');
+      kneePad.position.set(0, 0, 0.042); knee.add(kneePad);
+      const shin = regHit(new THREE.Mesh(new THREE.CylinderGeometry(0.078 * bodyScale, 0.060 * bodyScale, 0.42, 10), M.uniform), 'leg');
       shin.position.y = -0.21; knee.add(shin);
 
       const ankle = new THREE.Group();
       ankle.position.set(0, -0.42, 0);
       knee.add(ankle);
-      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.09, 0.24), M.boot);
-      boot.position.set(0, -0.035, 0.055); ankle.add(boot);
+      const boot = regHit(new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.105, 0.27), M.boot), 'leg');
+      boot.position.set(0, -0.04, 0.06); ankle.add(boot);
       return { hip, knee, ankle };
     }
     const legL = buildLeg(-1);
@@ -279,6 +285,7 @@
       weaponSocket, flashMesh, laserBeam,
       bodyMesh: torsoMesh,
       headMesh: headHit,
+      hitParts,
       torsoMat: M.vest,
       role: finalRole
     };

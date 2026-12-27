@@ -1731,12 +1731,23 @@
         buildingMats: worldHD.MATS.buildings
       });
       arenaSystem = window.ApexArena.createArenaSystem();
+      const physicsWorld = window.ApexPhysics ? window.ApexPhysics.createPhysicsWorld({
+        scene,
+        arenaSystem,
+        onImpactSound: (mat, intensity) => {
+          if (fpsSystem && fpsSystem.playPropImpact) fpsSystem.playPropImpact(mat, intensity);
+        },
+        onPropBreak: (body, hitPos, hitDir) => {
+          if (fpsSystem && fpsSystem.handlePropBreak) fpsSystem.handlePropBreak(body, hitPos, hitDir);
+        }
+      }) : null;
       weaponsHD = window.ApexWeaponsHD.createWeaponSystem();
       fpsSystem = window.ApexFPS.createFPSSystem({
         scene,
         camera,
         weaponsHD,
         arenaSystem,
+        physicsWorld,
         getCarObject: () => carGroup,
         getWorldRaycastTargets: () => arenaSystem.getRaycastMeshes(),
         getAudioCtx: () => { initAudio(); return audio.ctx; },
@@ -4189,7 +4200,7 @@
             // Slower, rewarding tactical economy: start with 60P (earn M4A1/parts through combat!)
             if ((player.points || 0) < 60) { player.points = 60; saveProfile(); }
             if (arenaSystem) {
-              arenaSystem.buildArena({ arenaGroup, scale: state.mapScale || 2 });
+              arenaSystem.buildArena({ arenaGroup, scale: state.mapScale || 2, physicsWorld });
               mmMetrics.dirty = true;
             }
             fpsSystem.resetRunState();
@@ -4237,7 +4248,7 @@
         sceneryGroup.visible = false;
         decoGroup.visible = false;
         groundMesh.visible = false;
-        if (arenaSystem) arenaSystem.buildArena({ arenaGroup, scale: state.mapScale || 2 });
+        if (arenaSystem) arenaSystem.buildArena({ arenaGroup, scale: state.mapScale || 2, physicsWorld });
         if (fpsSystem) fpsSystem.buildShootingTargets();
         updateAtmosphere();
         mmMetrics.dirty = true;
@@ -6969,6 +6980,12 @@
             });
           }
           if (fpsSystem) fpsSystem.updateFPS(simDt, tSec, keys, null, rawDt);
+          if (physicsWorld && fpsSystem) {
+            const spd = keys.drift ? 14.5 : 9.4;
+            const pvx = ((keys.right ? 1 : 0) - (keys.left ? 1 : 0)) * spd;
+            const pvz = ((keys.down ? 1 : 0) - (keys.up ? 1 : 0)) * spd;
+            physicsWorld.step(simDt, fpsSystem.fps.pos, pvx, pvz, 0.52);
+          }
           // 10Hz Clean Real-Time FPS Multiplayer State Broadcast (with Guaranteed Cumulative Damage Reconciliation!)
           if (mp.inRace && mp.roomCode && fpsSystem) {
             mp.netSyncAcc = (mp.netSyncAcc || 0) + rawDt;

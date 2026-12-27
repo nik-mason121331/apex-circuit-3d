@@ -291,9 +291,10 @@
       }
     }
 
-    function buildArena({ arenaGroup, scale }) {
+    function buildArena({ arenaGroup, scale, physicsWorld = null }) {
       if (scale === 2 || scale === 4) setMapScale(scale);
       while (arenaGroup.children.length) arenaGroup.remove(arenaGroup.children[0]);
+      if (physicsWorld && physicsWorld.clearWorld) physicsWorld.clearWorld();
       arenaRootRef = arenaGroup;
       coverBoxes.length = 0;
       walkableSurfaces.length = 0;
@@ -301,6 +302,28 @@
       coverMeshes.length = 0;
       debrisPlanks.length = 0;
       jumpPads.length = 0;
+
+      // Helper to register any shootable glass lamp/bulb or dynamic rigid-body physics prop!
+      const regShootableLight = (mesh, matType = 'glass') => {
+        mesh.userData.surfaceMat = matType;
+        if (physicsWorld) {
+          physicsWorld.registerRigidBody({
+            mesh, pos: mesh.position, halfExtents: new THREE.Vector3(0.4, 0.2, 0.4),
+            mass: 0, matType, lightBulb: true, kind: 'light'
+          });
+        } else {
+          coverMeshes.push(mesh);
+        }
+      };
+      const addDynamicProp = (mesh, opts) => {
+        arenaGroup.add(mesh);
+        if (physicsWorld) {
+          physicsWorld.registerRigidBody({ mesh, pos: mesh.position, ...opts });
+        } else {
+          mesh.userData.surfaceMat = opts.matType || 'wood';
+          coverMeshes.push(mesh);
+        }
+      };
 
       // Scale asphalt texture repeat cleanly with mapScale so pavement stays razor sharp!
       const texRep = 62 * mapScale;
@@ -343,7 +366,7 @@
       const fenceGeo = new THREE.CylinderGeometry(ARENA_RADIUS - 0.15, ARENA_RADIUS - 0.15, 7.2, 72, 1, true);
       const fenceMesh = new THREE.Mesh(fenceGeo, MAT.fenceMesh);
       fenceMesh.position.y = 5.4; fenceMesh.userData.surfaceMat = 'metal';
-      arenaGroup.add(fenceMesh);
+      arenaGroup.add(fenceMesh); coverMeshes.push(fenceMesh);
 
       const postGeo = new THREE.CylinderGeometry(0.18, 0.22, 9.2, 6);
       const postInst = new THREE.InstancedMesh(postGeo, MAT.fencePost, 72);
@@ -485,14 +508,18 @@
         swMesh.position.set(sx, 0.04, sz); swMesh.receiveShadow = true; swMesh.userData.surfaceMat = 'concrete';
         arenaGroup.add(swMesh); coverMeshes.push(swMesh);
       });
-      // Realistic Streetlight Poles along Main Avenue & Cross Blvd
+      // Realistic Streetlight Poles along Main Avenue & Cross Blvd (Full Metal Pole Hitboxes + Shootable Light Bulbs!)
       [[-12.5, -24], [12.5, -24], [-12.5, 24], [12.5, 24], [-24, -12.5], [24, -12.5], [-24, 12.5], [24, 12.5]].forEach(([lx, lz]) => {
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 7.6, 8), MAT.darkSteel);
-        pole.position.set(lx, 3.8, lz); arenaGroup.add(pole);
+        pole.position.set(lx, 3.8, lz); pole.userData.surfaceMat = 'metal';
+        arenaGroup.add(pole); coverMeshes.push(pole);
+        coverBoxes.push({ cx: lx, cz: lz, hx: 0.22, hz: 0.22, cos: 1, sin: 0, yaw: 0, baseY: 0, topY: 7.6, label: 'lamp_pole', matType: 'metal', destructible: false, broken: false });
         const arm = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 0.14), MAT.darkSteel);
-        arm.position.set(lx + (lx < 0 ? 1.0 : -1.0), 7.5, lz); arenaGroup.add(arm);
+        arm.position.set(lx + (lx < 0 ? 1.0 : -1.0), 7.5, lz); arm.userData.surfaceMat = 'metal';
+        arenaGroup.add(arm); coverMeshes.push(arm);
         const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.35), MAT.warmLamp);
         bulb.position.set(lx + (lx < 0 ? 1.9 : -1.9), 7.42, lz); arenaGroup.add(bulb);
+        regShootableLight(bulb, 'glass');
       });
 
       // =======================================================================
@@ -533,19 +560,23 @@
         addCoverOBB(-18.6, z1, 5.2, H1, T, 0, MAT.bldgExt, 'concrete', 'hq_wall');
 
         // --- 1ST FLOOR MODELED INTERIOR FURNITURE & LIGHTS ---
-        // Command Desk + 3 Glowing Tactical Monitors!
+        // Command Desk + 3 Dynamic Rigid-Body Tactical Monitors (Shoot them off the desk with sparks & spin!)
         addCoverOBB(-24.5, -30.5, 4.8, 1.05, 1.3, 0, MAT.deskMat, 'wood', 'hq_desk');
         [-26.0, -24.5, -23.0].forEach(mx => {
-          const mon = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.58, 0.08), MAT.darkSteel);
-          mon.position.set(mx, 1.42, -30.6); arenaGroup.add(mon);
+          const monGrp = new THREE.Group();
+          monGrp.position.set(mx, 1.36, -30.55);
+          const mon = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.58, 0.10), MAT.darkSteel);
           const scr = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.46, 0.03), MAT.screenGlow);
-          scr.position.set(mx, 1.42, -30.54); arenaGroup.add(scr);
+          scr.position.z = 0.06;
+          monGrp.add(mon, scr);
+          addDynamicProp(monGrp, { halfExtents: new THREE.Vector3(0.48, 0.30, 0.08), mass: 6.5, restitution: 0.32, matType: 'metal', destructible: true, hp: 38, kind: 'monitor' });
         });
-        // Steel Tactical Lockers along Inner Partition & Fluorescent Ceiling Tubes
+        // Steel Tactical Lockers along Inner Partition & Shootable Fluorescent Ceiling Tubes
         addCoverOBB(-21.2, -26.5, 0.9, 2.2, 3.2, 0, MAT.darkSteel, 'metal', 'hq_locker');
         [-22, -28].forEach(lx => {
           const lamp = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.10, 0.35), MAT.lampTube);
           lamp.position.set(lx, H1 - 0.42, -26); arenaGroup.add(lamp);
+          regShootableLight(lamp, 'glass');
         });
 
         // Wide Smooth Interior Concrete Staircase (West Side: x = -32.2..-29.0, climbs from y=0 at z=-20 to y=4.2 at z=-31!)
@@ -608,16 +639,26 @@
         addCoverOBB(x1, 30.9, T, H, 6.2, 0, MAT.bldgExt, 'concrete', 'cafe_wall');
         addCoverOBB(25.0, z1, 18.0, H, T, 0, MAT.bldgExt, 'concrete', 'cafe_wall');
 
-        // Modeled Cafe Interior: Service Bar Counter, Espresso Machine, 4 Dining Tables, Warm Ceiling Lights & Roof!
+        // Modeled Cafe Interior: Service Bar Counter, Dynamic Espresso Machine, Tables, Dynamic Chairs & Shootable Lights!
         addCoverOBB(28.5, 29.8, 6.2, 1.12, 1.35, 0, MAT.cafeWood, 'wood', 'cafe_bar');
         const espresso = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.65, 0.7), MAT.darkSteel);
-        espresso.position.set(29.8, 1.44, 29.9); arenaGroup.add(espresso);
+        espresso.position.set(29.8, 1.46, 29.9);
+        addDynamicProp(espresso, { halfExtents: new THREE.Vector3(0.55, 0.33, 0.35), mass: 14, restitution: 0.25, matType: 'metal', destructible: true, hp: 55, kind: 'espresso' });
         [[20.5, 22.0], [20.5, 29.5], [26.5, 23.0], [30.5, 22.0]].forEach(([tx, tz]) => {
           addCoverOBB(tx, tz, 1.35, 0.88, 1.35, 0, MAT.deskMat, 'wood', 'cafe_table');
+          // Dynamic Physics Cafe Chair beside each table!
+          const chGrp = new THREE.Group();
+          chGrp.position.set(tx - 1.15, 0.50, tz);
+          const seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.55), MAT.cafeWood);
+          const back = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, 0.55), MAT.cafeWood); back.position.set(-0.24, 0.26, 0);
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.48, 8), MAT.darkSteel); leg.position.y = -0.24;
+          chGrp.add(seat, back, leg);
+          addDynamicProp(chGrp, { halfExtents: new THREE.Vector3(0.32, 0.48, 0.32), mass: 7.5, restitution: 0.32, matType: 'wood', destructible: true, hp: 32, kind: 'chair' });
         });
         [21, 29].forEach(lx => {
           const wL = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.12, 0.35), MAT.warmLamp);
           wL.position.set(lx, H - 0.42, 26); arenaGroup.add(wL);
+          regShootableLight(wL, 'glass');
         });
         addFloorSlab(25.0, 26.0, 18.4, 16.4, H, 0.38, MAT.concrete, true);
       })();
@@ -665,10 +706,11 @@
         // Interior Catwalk along East Wall (y = 3.2m) + Smooth Stairs!
         addFloorSlab(37.6, -29.0, 3.8, 12.0, 3.2, 0.28, MAT.steelDeck, true);
         addStairRamp(37.6, -20.5, 3.2, 5.2, 0.0, 3.2, '-z');
-        // High-Bay Industrial Lights & Roof
+        // High-Bay Industrial Shootable Lights & Roof
         [24, 32].forEach(lx => {
           const hb = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.18, 0.6), MAT.lampTube);
           hb.position.set(lx, H - 0.45, -28); arenaGroup.add(hb);
+          regShootableLight(hb, 'glass');
         });
         addFloorSlab(28.0, -28.0, 24.4, 20.4, H, 0.38, MAT.darkSteel, true);
       })();
@@ -705,15 +747,19 @@
         addCoverOBB(x0, 33.0, T, H1, 18.0, 0, MAT.bldgExt, 'concrete', 'pc_wall');
         addCoverOBB(-35.0, z1, 22.0, H1, T, 0, MAT.bldgExt, 'concrete', 'pc_wall');
 
-        // Modeled Interior: Booking Counter, Steel Holding Cell Bars, Ceiling Lights & Smooth Stairs to 2F!
+        // Modeled Interior: Booking Counter, Exact Steel Holding Cell Bar Hitboxes, Shootable Lights & Smooth Stairs to 2F!
         addCoverOBB(-33.5, 36.5, 6.2, 1.10, 1.35, 0, MAT.deskMat, 'wood', 'pc_desk');
         for (let b = 0; b < 6; b++) {
-          const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, H1, 6), MAT.darkSteel);
-          bar.position.set(-40.5, H1 * 0.5, 34.0 + b * 1.1); arenaGroup.add(bar);
+          const bz = 34.0 + b * 1.1;
+          const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, H1, 6), MAT.darkSteel);
+          bar.position.set(-40.5, H1 * 0.5, bz); bar.userData.surfaceMat = 'metal';
+          arenaGroup.add(bar); coverMeshes.push(bar);
+          coverBoxes.push({ cx: -40.5, cz: bz, hx: 0.10, hz: 0.10, cos: 1, sin: 0, yaw: 0, baseY: 0, topY: H1, label: 'cell_bar', matType: 'metal', destructible: false, broken: false });
         }
         [-31, -39].forEach(lx => {
           const l = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 0.35), MAT.lampTube);
           l.position.set(lx, H1 - 0.42, 33); arenaGroup.add(l);
+          regShootableLight(l, 'glass');
         });
         addStairRamp(-43.6, 33.0, 3.2, 10.6, 0.0, H1, '+z');
         // 2F Slab (with stairwell opening on West side) + 2F Overlook Parapet & Breakable Sniper Windows!
@@ -763,6 +809,7 @@
         [36, 48].forEach(lx => {
           const hb = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.18, 0.6), MAT.warmLamp);
           hb.position.set(lx, H - 0.45, 65); arenaGroup.add(hb);
+          regShootableLight(hb, 'glass');
         });
         addFloorSlab(42.0, 65.0, 28.4, 22.4, H, 0.38, MAT.darkSteel, true);
       })();
@@ -986,13 +1033,13 @@
         [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
           addCoverOBB(tx + sx * (w * 0.5 - 1.2), tz + sz * (d * 0.5 - 1.2), 2.2, 5.4, 2.2, 0, MAT.concrete, 'concrete', 'sky_pillar');
         });
-        // Stepped penthouse crown + twin antennas + red aviation warning beacon on top!
+        // Stepped penthouse crown + twin antennas + shootable red aviation warning beacon on top!
         const crown = new THREE.Mesh(new THREE.BoxGeometry(w * 0.68, 4.2, d * 0.68), MAT.darkSteel);
-        crown.position.set(tx, h + 2.1, tz); arenaGroup.add(crown);
+        crown.position.set(tx, h + 2.1, tz); crown.userData.surfaceMat = 'metal'; arenaGroup.add(crown); coverMeshes.push(crown);
         const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.36, 12.0, 6), MAT.steelDeck);
-        spire.position.set(tx, h + 10.2, tz); arenaGroup.add(spire);
+        spire.position.set(tx, h + 10.2, tz); spire.userData.surfaceMat = 'metal'; arenaGroup.add(spire); coverMeshes.push(spire);
         const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), beaconRedMat);
-        beacon.position.set(tx, h + 16.4, tz); arenaGroup.add(beacon);
+        beacon.position.set(tx, h + 16.4, tz); arenaGroup.add(beacon); regShootableLight(beacon, 'glass');
       }
 
       function buildClimbableHighRise(hx, hz) {
@@ -1026,15 +1073,15 @@
         const grp = new THREE.Group();
         grp.position.set(cx, 0, cz); grp.rotation.y = yaw;
         const mast = new THREE.Mesh(new THREE.BoxGeometry(2.4, h, 2.4), craneYellowMat);
-        mast.position.y = h * 0.5; mast.castShadow = true; grp.add(mast);
+        mast.position.y = h * 0.5; mast.castShadow = true; mast.userData.surfaceMat = 'metal'; grp.add(mast); coverMeshes.push(mast);
         const cab = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.2, 3.6), MAT.darkSteel);
-        cab.position.set(0, h - 1.6, 0); grp.add(cab);
+        cab.position.set(0, h - 1.6, 0); cab.userData.surfaceMat = 'metal'; grp.add(cab); coverMeshes.push(cab);
         const jib = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.2, 46), craneYellowMat);
-        jib.position.set(0, h + 0.8, 12); jib.castShadow = true; grp.add(jib);
+        jib.position.set(0, h + 0.8, 12); jib.castShadow = true; jib.userData.surfaceMat = 'metal'; grp.add(jib); coverMeshes.push(jib);
         const counter = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.8, 6.5), MAT.concrete);
-        counter.position.set(0, h + 0.6, -13); grp.add(counter);
+        counter.position.set(0, h + 0.6, -13); counter.userData.surfaceMat = 'concrete'; grp.add(counter); coverMeshes.push(counter);
         const tip = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), beaconRedMat);
-        tip.position.set(0, h + 3.2, 34); grp.add(tip);
+        tip.position.set(0, h + 3.2, 34); tip.userData.surfaceMat = 'glass'; grp.add(tip); coverMeshes.push(tip);
         arenaGroup.add(grp);
         addCoverOBB(cx, cz, 3.2, 6.0, 3.2, yaw, MAT.concrete, 'concrete', 'crane_base');
       }
@@ -1138,9 +1185,9 @@
         deck.castShadow = true; deck.receiveShadow = true;
         deck.userData.surfaceMat = 'metal';
         const backWall = new THREE.Mesh(new THREE.BoxGeometry(rW, rH, 0.5), MAT.concrete);
-        backWall.position.set(0, rH * 0.5, -rLen * 0.5);
+        backWall.position.set(0, rH * 0.5, -rLen * 0.5); backWall.userData.surfaceMat = 'concrete';
         rGrp.add(deck, backWall); arenaGroup.add(rGrp);
-        coverMeshes.push(deck);
+        coverMeshes.push(deck, backWall);
         walkableSurfaces.push({
           cx: rx, cz: rz, hx: rW * 0.5 + 0.5, hz: rLen * 0.5 + 0.5,
           cos: Math.cos(-yaw), sin: Math.sin(-yaw),
@@ -1177,7 +1224,7 @@
         addCoverOBB(ox, oz, 1.9, 1.5, 1.9, c.yaw + 0.18, MAT.crate, 'wood', 'crate', { destructible: true, hp: 38 });
       });
 
-      // Sandbag Bunkers in Wide Outer District (R = 165m!)
+      // Sandbag Bunkers + REAL DYNAMIC PHYSICS TIRE STACKS (Bouncing/Rolling Rubber Tires!)
       const tireGeo = new THREE.TorusGeometry(0.55, 0.24, 8, 14); tireGeo.rotateX(Math.PI / 2);
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2 + 0.35;
@@ -1187,9 +1234,92 @@
         for (let ty = 0; ty < 3; ty++) {
           const tm = new THREE.Mesh(tireGeo, MAT.tire);
           tm.position.set(tx + (ty === 2 ? 0.15 : 0), 0.24 + ty * 0.44, tz);
-          arenaGroup.add(tm);
+          addDynamicProp(tm, { halfExtents: new THREE.Vector3(0.68, 0.24, 0.68), radius: 0.68, mass: 12, restitution: 0.58, friction: 0.65, matType: 'wood', kind: 'tire' });
         }
       }
+
+      // =======================================================================
+      // 6B) INTERACTIVE RIGID-BODY PHYSICS PLAYGROUND PROPS ACROSS STREETS,
+      //     OUTER SPAWN ROAD, BUNKERS & INDOOR COMPOUNDS!
+      //     (Explosive Fuel Barrels, Steel Oil Drums, Crate Stacks, Traffic Cones & Tires!)
+      // =======================================================================
+      const coneMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.52, metalness: 0.08 });
+      const drumBlueMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.42, metalness: 0.62 });
+      const barrelRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.40, metalness: 0.52 });
+      const barrelStripeMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 });
+      const coneGeo = new THREE.ConeGeometry(0.28, 0.78, 10);
+      const drumGeo = new THREE.CylinderGeometry(0.46, 0.46, 1.28, 14);
+      const crateDynGeo = new THREE.BoxGeometry(1.05, 1.05, 1.05);
+
+      const spawnDynamicBarrel = (x, y, z, explosive = false) => {
+        const g = new THREE.Group();
+        g.position.set(x, y + 0.64, z);
+        const cyl = new THREE.Mesh(drumGeo, explosive ? barrelRedMat : drumBlueMat);
+        g.add(cyl);
+        if (explosive) {
+          const band = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.22, 14), barrelStripeMat);
+          g.add(band);
+        }
+        addDynamicProp(g, {
+          halfExtents: new THREE.Vector3(0.46, 0.64, 0.46), radius: 0.48,
+          mass: explosive ? 22 : 26, restitution: 0.36, friction: 0.60,
+          matType: 'metal', destructible: explosive, explosive, hp: explosive ? 34 : 999,
+          kind: explosive ? 'fuel_barrel' : 'oil_drum'
+        });
+      };
+      const spawnDynamicCrate = (x, y, z) => {
+        const m = new THREE.Mesh(crateDynGeo, MAT.crate);
+        m.position.set(x, y + 0.525, z);
+        addDynamicProp(m, {
+          halfExtents: new THREE.Vector3(0.525, 0.525, 0.525), radius: 0.62,
+          mass: 16, restitution: 0.26, friction: 0.78,
+          matType: 'wood', destructible: true, hp: 48, kind: 'wood_crate'
+        });
+      };
+      const spawnDynamicCone = (x, y, z) => {
+        const m = new THREE.Mesh(coneGeo, coneMat);
+        m.position.set(x, y + 0.39, z);
+        addDynamicProp(m, {
+          halfExtents: new THREE.Vector3(0.28, 0.39, 0.28), radius: 0.30,
+          mass: 3.2, restitution: 0.45, friction: 0.65,
+          matType: 'wood', destructible: false, kind: 'traffic_cone'
+        });
+      };
+
+      // 1) Outer Spawn Approach Highway Props (Immediate physics interaction right where you spawn!)
+      const spZ = ARENA_RADIUS - 56;
+      [spZ - 16, spZ - 26, spZ - 42, spZ - 64].forEach((cz, idx) => {
+        spawnDynamicCone(-6.5, 0, cz);
+        spawnDynamicCone( 6.5, 0, cz);
+        if (idx % 2 === 0) {
+          spawnDynamicCrate(-9.5, 0, cz - 3);
+          spawnDynamicCrate(-9.5, 1.06, cz - 3); // 2-high stack! Shoot bottom to topple top!
+          spawnDynamicBarrel(9.2, 0, cz - 2, idx === 0);
+        }
+      });
+
+      // 2) Central Plaza, Intersections & Building Entrance Physics Clusters!
+      [
+        [ 10, 12, true], [-10, -12, true], [ 14, -14, false], [-14, 14, false],
+        [ 22, 16, true], [-20, -16, true], [ 24, -16, true], [-28, 22, true],
+        [ 38, 52, true], [  0,  38, false], [  0, -40, false],
+        [ 12, 200, true], [-12, 380, true], [ 12, 560, true]
+      ].forEach(([bx, bz, isExp]) => {
+        spawnDynamicBarrel(bx, 0, bz, isExp);
+        spawnDynamicCrate(bx + 1.4, 0, bz + 0.6);
+        spawnDynamicCrate(bx + 1.4, 1.06, bz + 0.6);
+      });
+
+      // 3) Traffic Cones along Central Crosswalks & Highway Overpasses!
+      [-15, 15].forEach(z => {
+        [-8, -4, 4, 8].forEach(x => spawnDynamicCone(x, 0, z));
+      });
+      // 4) Warehouse & Hangar Indoor Physics Crate Pyramids + Steel Oil Drums!
+      [[27.0, 0.12, -26.0], [28.2, 0.12, -26.0], [27.6, 1.18, -26.0]].forEach(([x, y, z]) => spawnDynamicCrate(x, y, z));
+      spawnDynamicBarrel(30.5, 0.12, -29.5, true);
+      spawnDynamicBarrel(31.8, 0.12, -29.5, false);
+      [[41.0, 0.12, 62.0], [42.2, 0.12, 62.0], [41.6, 1.18, 62.0]].forEach(([x, y, z]) => spawnDynamicCrate(x, y, z));
+      spawnDynamicBarrel(44.2, 0.12, 64.5, true);
 
       // 4 Glowing Cyan Aerial Launch Jump Pads along the Wide Streets (Clear of buildings!)
       const jpBaseMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.25 });
