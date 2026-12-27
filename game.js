@@ -2177,8 +2177,7 @@
 
       function initAudio() {
         if (audio.ready) {
-          if (audio.ctx.state === 'suspended') audio.ctx.resume();
-          if (fpsSystem && fpsSystem.preloadAudio) fpsSystem.preloadAudio();
+          if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
           return;
         }
         const AC = window.AudioContext || window.webkitAudioContext;
@@ -2197,7 +2196,7 @@
         audio.boostGain = { gain: noopParam };
 
         audio.ready = true;
-        if (fpsSystem && fpsSystem.preloadAudio) fpsSystem.preloadAudio();
+        if (fpsSystem && fpsSystem.preloadAudio) fpsSystem.preloadAudio(audio.ctx);
       }
 
       function playSFX(type) {
@@ -6231,9 +6230,11 @@
         if (typeof data.sound_on === 'boolean') {
           state.soundOn = data.sound_on;
           document.getElementById('btn-sound-toggle').textContent = state.soundOn ? 'SFX ON' : 'SFX OFF';
-          if (audio.ready) audio.master.gain.value = state.soundOn ? 0.35 : 0;
-          const _s = fpsSystem && fpsSystem.getSoundEngine ? fpsSystem.getSoundEngine() : null;
-          if (_s && _s.updateListener) _s.updateListener();
+          if (audio.ready) {
+            audio.master.gain.value = state.soundOn ? 0.35 : 0;
+            const _s = fpsSystem && fpsSystem.getSoundEngine ? fpsSystem.getSoundEngine() : null;
+            if (_s && _s.updateListener) _s.updateListener();
+          }
         }
         const mapKey = 'city';
         if (mapKey !== state.presetKey) loadPreset(mapKey, true);
@@ -7318,8 +7319,10 @@
         if (fireflyPoints) {
           fireflyPoints.position.y = Math.sin(now * 0.0018) * 1.4;
         }
-        const _sfxOut = (fpsSystem && fpsSystem.getSoundEngine) ? fpsSystem.getSoundEngine() : null;
-        if (_sfxOut && _sfxOut.updateAudioMix) _sfxOut.updateAudioMix({ inMatch: false });
+        if (audio.ready) {
+          const _sfxOut = (fpsSystem && fpsSystem.getSoundEngine) ? fpsSystem.getSoundEngine() : null;
+          if (_sfxOut && _sfxOut.updateAudioMix) _sfxOut.updateAudioMix({ inMatch: false });
+        }
         postFX.speedFactor = 0.0;
         postFX.boostFactor = 0.0;
 

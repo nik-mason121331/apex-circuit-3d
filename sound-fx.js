@@ -850,7 +850,11 @@
     }
 
     return {
-      preload: () => { const c = getAudioCtx ? getAudioCtx() : null; if (c) startPreload(c); },
+      preload: (explicitCtx) => {
+        if (preloadStarted) return;
+        const c = explicitCtx || (getAudioCtx ? getAudioCtx() : null);
+        if (c) startPreload(c);
+      },
       updateListener,
       setEnvironment,
       updateAudioMix,

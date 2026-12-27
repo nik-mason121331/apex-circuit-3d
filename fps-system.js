@@ -5397,7 +5397,7 @@
       playDeployCue: () => { if (sfx && sfx.playDeployCue) sfx.playDeployCue(); },
       playRoundBanner: (won) => { if (sfx && sfx.playRoundBanner) sfx.playRoundBanner(won); },
       getSoundEngine: () => sfx,
-      preloadAudio: () => { if (sfx && sfx.preload) sfx.preload(); },
+      preloadAudio: (ctx) => { if (sfx && sfx.preload) sfx.preload(ctx); },
       getMatchMetrics: () => ({
         shotsFired: fps.shotsFired,
         shotsHit: fps.shotsHit,
