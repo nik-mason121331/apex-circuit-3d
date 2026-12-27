@@ -3466,7 +3466,7 @@
 
       const getImg = (k) => (weaponsHD.getShopPreview ? weaponsHD.getShopPreview(k) : '');
 
-      function makeTile({ imgKey, name, subMeta, statBars, badge, priceTag, active, locked, dim, onClick }) {
+      function makeTile({ imgKey, serial, name, subMeta, statBars, badge, priceTag, active, locked, dim, onClick }) {
         const card = document.createElement('button');
         card.type = 'button';
         card.className = 'shop-tile' + (active ? ' equipped' : '') + (locked ? ' locked' : '') + (dim ? ' dim' : '') + (highlightKey && highlightKey === imgKey ? ' just-bought' : '');
@@ -3475,6 +3475,7 @@
         card.innerHTML = `
           <div class="shop-tile-media">
             ${imgUrl ? `<img src="${imgUrl}" alt="${name}">` : `<div class="shop-tile-fallback">${name}</div>`}
+            ${serial ? `<span class="shop-tile-serial">${serial}</span>` : ''}
             ${badge ? `<span class="shop-tile-badge">${badge}</span>` : ''}
             ${priceTag ? `<span class="shop-tile-price">${priceTag}</span>` : ''}
           </div>
@@ -3497,15 +3498,16 @@
           const st = w.stats || { dmg: 70, rof: 60, acc: 80 };
           grid.appendChild(makeTile({
             imgKey: `w${w.id}`,
+            serial: `ORD-0${w.id + 1}`,
             name: w.name,
-            subMeta: `${w.desc} · 탄창 ${mods.magSize}발 / ∞`,
+            subMeta: `탄창 ${mods.magSize}발 / ∞`,
             statBars: [
               { lbl: '화력', val: st.dmg },
               { lbl: '연사', val: st.rof },
               { lbl: '명중', val: Math.min(100, Math.round(st.acc / Math.max(0.5, mods.spreadMult))) }
             ],
-            badge: equipped ? '장착 중' : (owned ? '보유 · 클릭 장착' : `${w.catLabel}`),
-            priceTag: owned ? '장착' : `${w.price} P`,
+            badge: equipped ? '장착됨' : (owned ? '보유 · 장착' : '잠김'),
+            priceTag: owned ? (equipped ? '사용 중' : '장착') : `${w.price} P`,
             active: equipped,
             locked: !owned,
             dim: !owned && !canBuy,
@@ -3521,8 +3523,9 @@
       if (fps.shopTab === 'gear') {
         grid.appendChild(makeTile({
           imgKey: 'g_medkit',
+          serial: 'MED-01',
           name: '구급상자 [H]',
-          subMeta: '즉시 체력 +65 회복',
+          subMeta: '체력 +65 즉시 회복',
           badge: `보유 ${fps.medkits}`,
           priceTag: '45 P',
           active: false, locked: false, dim: curPts < 45,
@@ -3530,20 +3533,22 @@
         }));
         grid.appendChild(makeTile({
           imgKey: 'g_armor',
+          serial: 'ARM-02',
           name: '전술 방탄판',
-          subMeta: '방탄 AP 최대(50) 복구 · 피해 65% 흡수',
+          subMeta: 'AP 최대(50) 복구 · 65% 방호',
           badge: `AP ${Math.ceil(fps.armor)}/${fps.maxArmor}`,
           priceTag: fps.armor >= fps.maxArmor ? '최대' : '55 P',
           active: fps.armor >= fps.maxArmor, locked: false, dim: curPts < 55 || fps.armor >= fps.maxArmor,
           onClick: () => buyArmor()
         }));
-        UTIL_CATALOG.forEach(u => {
+        UTIL_CATALOG.forEach((u, idx) => {
           const cnt = fps.utilities[u.id] || 0;
           const full = cnt >= u.max;
           grid.appendChild(makeTile({
             imgKey: u.imgKey,
+            serial: `TAC-0${idx + 3}`,
             name: `${u.name} [${u.key}]`,
-            subMeta: u.id === 'frag' ? '광역 폭발 · 균열 벽 폭파' : '9초간 벽 투시 · 피해 +15%',
+            subMeta: u.id === 'frag' ? '광역 폭발 · 균열 벽 폭파' : '9초 벽 투시 · 피해 +15%',
             badge: `${cnt} / ${u.max}`,
             priceTag: full ? '최대' : `${u.price} P`,
             active: cnt > 0, locked: false, dim: full || curPts < u.price,
@@ -3598,14 +3603,15 @@
         });
       }
 
-      (weaponsHD.ATTACHMENT_CATALOG || []).forEach(part => {
+      (weaponsHD.ATTACHMENT_CATALOG || []).forEach((part, idx) => {
         const isOwned = fps.ownedParts.has(part.id);
         const isEq = eq[part.slot] === part.id;
         grid.appendChild(makeTile({
           imgKey: `p_${part.id}`,
+          serial: `MOD-${String(idx + 1).padStart(2, '0')}`,
           name: part.name,
           subMeta: part.summary || slotLabels[part.slot],
-          badge: isEq ? `장착 중 · ${slotLabels[part.slot]}` : (isOwned ? `보유 · ${slotLabels[part.slot]}` : slotLabels[part.slot]),
+          badge: isEq ? `장착됨 · ${slotLabels[part.slot]}` : (isOwned ? `보유 · ${slotLabels[part.slot]}` : slotLabels[part.slot]),
           priceTag: isEq ? '해제' : (isOwned ? '장착' : `${part.price} P`),
           active: isEq,
           locked: !isOwned,
@@ -5013,16 +5019,16 @@
           if (bz.disabled) {
             const cleared = sector8State.roomMissions.filter(x => x.completed).length;
             zHud.textContent = sector8State.extractionActive
-              ? `★ 최종 탈출 ${sector8State.extractionTimer.toFixed(1)}s`
-              : `8섹터 미로 · 클리어 ${cleared}/8방`;
-            zHud.style.color = sector8State.extractionActive ? '#facc15' : '#00f5d4';
+              ? `⚠ 최종 탈출 ${sector8State.extractionTimer.toFixed(1)}s`
+              : `제한구역 8섹터 · 돌파 ${cleared}/8`;
+            zHud.style.color = sector8State.extractionActive ? '#dc2626' : '#e0a100';
           } else {
             const sec = Math.ceil(bz.timer);
             zHud.textContent = bz.outside
-              ? `자기장 밖! (${Math.round(bz.radius)}m)`
-              : (bz.maxShrunk ? `최종 자기장 (${Math.round(bz.radius)}m) · 보스전`
-                : (bz.shrinking ? `자기장 ${bz.phase}단계 축소 중 ${Math.round(bz.radius)}m` : `자기장 ${bz.phase}단계 ${Math.round(bz.radius)}m · ${sec}s`));
-            zHud.style.color = bz.outside ? '#f87171' : (bz.maxShrunk ? '#facc15' : (bz.shrinking ? '#38bdf8' : '#e2e8f0'));
+              ? `⚠ 오염 구역 밖! (${Math.round(bz.radius)}m)`
+              : (bz.maxShrunk ? `⚠ 최종 봉쇄 구역 (${Math.round(bz.radius)}m) · 보스전`
+                : (bz.shrinking ? `봉쇄 ${bz.phase}단계 축소 중 ${Math.round(bz.radius)}m` : `봉쇄 ${bz.phase}단계 ${Math.round(bz.radius)}m · ${sec}s`));
+            zHud.style.color = bz.outside ? '#dc2626' : (bz.maxShrunk ? '#e0a100' : (bz.shrinking ? '#f0b400' : '#d6d3cd'));
           }
         }
       }

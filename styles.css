@@ -5165,3 +5165,939 @@
     /* Mobile Pure-FPS 3-Column Utility Action Grid */
     body.in-game #mfps-actions { grid-template-columns: repeat(3, 58px); gap: 8px; bottom: 88px; }
     body.in-game #mfps-actions .mfps-btn.fire { grid-column: span 3; }
+
+
+    /* =========================================================================
+       v28.0 RESTRICTED ZONE — HEAVY METAL INDUSTRIAL HAZARD UI OVERHAUL
+       - ZERO Neon / ZERO Glassmorphism / ZERO Cyberpunk Glow / ZERO Soft Pills
+       - Cold-Rolled Brushed Gunmetal Steel + Riveted Armor Plates + Chamfered Cuts
+       - OSHA Caution Yellow/Black Hazard Stripes + Stenciled Danger Crimson Stamps
+       - Strictly Preserves ZERO-BACKGROUND In-Game Combat HUD Rule!
+       ========================================================================= */
+    :root,
+    body.dark {
+      --bg-base: #0d0f11;
+      --metal-deep: #0b0d0f;
+      --metal-plate: #181b1f;
+      --metal-plate-hi: #22262c;
+      --metal-steel: #2e333b;
+      --metal-edge: #49505a;
+      --metal-edge-hi: rgba(255, 255, 255, 0.14);
+      --hazard: #e0a100;
+      --hazard-hi: #f2b705;
+      --hazard-dim: #9a6d00;
+      --danger: #c81e1e;
+      --danger-hi: #dc2626;
+      --danger-dark: #7f1d1d;
+      --olive: #84a94c;
+      --chalk: #e4e2dc;
+      --steel-txt: #9ea4ad;
+      --steel-muted: #69707a;
+      --font-display: 'Chakra Petch', 'GmarketSans', sans-serif;
+      --font-mono: 'Share Tech Mono', 'Chakra Petch', monospace;
+      --font-kr: 'GmarketSans', 'Chakra Petch', sans-serif;
+      --hazard-stripe: repeating-linear-gradient(-45deg, #d99b00 0 11px, #111316 11px 22px);
+      --danger-stripe: repeating-linear-gradient(-45deg, #b91c1c 0 11px, #111316 11px 22px);
+      --brushed-steel:
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.022) 0 1px, rgba(0,0,0,0.06) 1px 2px),
+        linear-gradient(180deg, #24282e 0%, #191c21 52%, #13161a 100%);
+      --brushed-dark:
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.016) 0 1px, rgba(0,0,0,0.08) 1px 2px),
+        linear-gradient(180deg, #171a1e 0%, #101215 100%);
+      --bevel-out: inset 0 1px 0 rgba(255,255,255,0.14), inset 0 -2px 3px rgba(0,0,0,0.78), 0 8px 22px rgba(0,0,0,0.72);
+      --bevel-in: inset 0 2px 6px rgba(0,0,0,0.85), inset 0 -1px 0 rgba(255,255,255,0.07);
+    }
+
+    /* Replace all sci-fi Orbitron headings with machined military Chakra Petch / Share Tech Mono */
+    .title-logo, .title-eyebrow, .boot-eyebrow, .boot-title, .screen-step,
+    .armory-eyebrow, .armory-title, .armory-points-pill, .armory-pts-delta,
+    .pause-eyebrow, .pause-title, .pause-card-title, .mr-eyebrow, .mr-title,
+    .mr-rank, .mr-rank-lbl, #mr-rank-letter, .mr-stats b, .dep-eyebrow, .dep-title,
+    .rnd-eyebrow, .rnd-title, .rnd-score, .sc-eyebrow, .sc-title, #fps-streak-banner,
+    #hud-wanted-stars, #hud-wanted-label, #hud-boss-hp, #fps-target-score,
+    #fps-zone-status, #fps-hp-val, .vitals-tag, #fps-bt-label, #fps-dash-pips,
+    #fps-weapon-strip, #fps-weapon-name, #fps-weapon-cat, #fps-ammo-cur, #fps-ammo-max,
+    #mp-hud-round, #mp-hud-vs, #mp-hud-mode, .scope-hud-bottom, .tmb-idx, .tmb-sub,
+    .mp-room-label, .mp-room-code, .mp-presence-pill, .mp-role-badge,
+    .ver-tag, .ver-num, .ver-sub, .dmg-float, .recon-lbl, .util-slot b, .util-slot i,
+    .bench-live-stats, .shop-tile-price, .shop-tile-serial {
+      font-family: var(--font-display) !important;
+    }
+
+    /* Full-Width Physical Caution Hazard Bars (Top & Bottom Bulkhead Trim) */
+    .hazard-bar {
+      position: fixed; left: 0; right: 0; height: 9px; z-index: 5; pointer-events: none;
+      background: var(--hazard-stripe);
+      border-top: 1px solid #090a0c;
+      border-bottom: 1px solid #090a0c;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+    }
+    .hazard-bar.top { top: 0; }
+    .hazard-bar.bot { bottom: 0; }
+    #boot-loader .hazard-bar,
+    #fps-armory .hazard-bar,
+    #screen-title .hazard-bar { position: absolute; }
+
+    /* ---- Base Buttons: Heavy Cast-Steel Mechanical Plates (ZERO Pills / ZERO Neon!) ---- */
+    .pill-btn,
+    .btn-arcade,
+    .login-btn {
+      border-radius: 2px !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.85);
+      transition: transform 0.10s ease, background 0.14s ease, border-color 0.14s ease, color 0.14s ease !important;
+    }
+    .pill-btn {
+      background: var(--brushed-steel) !important;
+      border: 1.5px solid var(--metal-edge) !important;
+      color: var(--chalk) !important;
+      box-shadow: var(--bevel-out) !important;
+      letter-spacing: 0.06em;
+    }
+    .pill-btn:hover {
+      border-color: var(--hazard) !important;
+      color: var(--hazard-hi) !important;
+    }
+    .pill-btn:active {
+      transform: translateY(1px) !important;
+      box-shadow: var(--bevel-in) !important;
+    }
+
+    .btn-arcade {
+      min-width: 196px; height: 52px; padding: 0 26px;
+      font-family: var(--font-kr) !important; font-size: 16px; font-weight: 900;
+      letter-spacing: 0.05em;
+      clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+    }
+    .btn-arcade::after { display: none !important; }
+    .btn-arcade:hover { transform: translateY(-1px) !important; filter: brightness(1.08); }
+    .btn-arcade:active { transform: translateY(1px) !important; }
+
+    .btn-arcade.start {
+      background: linear-gradient(180deg, #e8aa00 0%, #c48800 100%) !important;
+      color: #0c0e10 !important;
+      border: 2px solid #f5cc4d !important;
+      text-shadow: none !important;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 8px 22px rgba(0,0,0,0.75) !important;
+    }
+    .btn-arcade.secondary {
+      background: var(--brushed-steel) !important;
+      color: var(--chalk) !important;
+      border: 1.5px solid var(--metal-edge) !important;
+      box-shadow: var(--bevel-out) !important;
+    }
+    .btn-arcade.secondary:hover {
+      border-color: var(--hazard) !important;
+      color: var(--hazard-hi) !important;
+    }
+    .btn-arcade.gacha {
+      background: linear-gradient(180deg, #353b44 0%, #20242a 100%) !important;
+      color: var(--hazard-hi) !important;
+      border: 1.5px solid var(--hazard) !important;
+      box-shadow: var(--bevel-out) !important;
+      animation: none !important;
+    }
+    .btn-arcade.danger {
+      background: linear-gradient(180deg, #b91c1c 0%, #7f1d1d 100%) !important;
+      color: #f8fafc !important;
+      border: 1.5px solid #ef4444 !important;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 8px 22px rgba(0,0,0,0.78) !important;
+    }
+
+    /* ---- Global Top-Right Mechanical Utility Switches ---- */
+    #global-utils {
+      top: calc(20px + env(safe-area-inset-top)) !important;
+      right: calc(20px + env(safe-area-inset-right)) !important;
+      gap: 6px !important;
+    }
+    #global-utils .pill-btn.icon-btn {
+      height: 32px !important; padding: 0 12px !important;
+      font-family: var(--font-mono) !important; font-size: 11px !important; font-weight: 700 !important;
+      letter-spacing: 0.1em !important;
+      background: var(--brushed-steel) !important;
+      border: 1px solid var(--metal-edge) !important;
+      border-bottom: 2px solid #090b0d !important;
+      color: var(--chalk) !important;
+    }
+    #btn-gfx-toggle {
+      color: var(--hazard-hi) !important;
+      border-color: var(--hazard-dim) !important;
+    }
+
+    /* ---- Boot Loader: Restricted Bunker Blast-Door Clearance ---- */
+    #boot-loader {
+      background:
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 3px),
+        radial-gradient(circle at 50% 45%, #1d2126 0%, #0d0f12 72%, #07080a 100%) !important;
+    }
+    .boot-core {
+      padding: 28px 32px;
+      background: var(--brushed-dark);
+      border: 2px solid var(--metal-edge);
+      border-top: 4px solid var(--hazard);
+      box-shadow: var(--bevel-out);
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%);
+    }
+    .boot-eyebrow {
+      color: var(--hazard-hi) !important;
+      font-size: 11px !important; letter-spacing: 0.22em !important;
+    }
+    .boot-title { color: var(--chalk) !important; letter-spacing: 0.10em !important; }
+    .boot-title span { color: var(--hazard-hi) !important; }
+    .boot-bar-track {
+      height: 8px !important; border-radius: 0 !important;
+      background: #0a0c0e !important; border: 1px solid var(--metal-edge);
+      box-shadow: var(--bevel-in);
+    }
+    #boot-bar-fill {
+      background: var(--hazard-stripe) !important;
+    }
+    .boot-status { color: var(--steel-txt) !important; font-family: var(--font-kr); }
+
+    /* ---- Version Splash -> Stamped Welded Steel Serial Plate ---- */
+    #version-splash .ver-ring {
+      border-radius: 0 !important;
+      border: 2px solid var(--hazard) !important;
+      box-shadow: none !important;
+    }
+    #version-splash .ver-badge-core {
+      border-radius: 2px !important;
+      background: var(--brushed-dark) !important;
+      border: 2px solid var(--metal-edge) !important;
+      border-top: 5px solid var(--hazard) !important;
+      border-bottom: 5px solid var(--danger) !important;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.92), inset 0 1px 0 rgba(255,255,255,0.12) !important;
+      backdrop-filter: none !important;
+      clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+    }
+    #version-splash .ver-tag { color: var(--danger-hi) !important; letter-spacing: 0.22em !important; }
+    #version-splash .ver-num {
+      background: linear-gradient(180deg, #f3f1ec 0%, #b8bec6 55%, #6e757f 100%) !important;
+      -webkit-background-clip: text !important; background-clip: text !important; color: transparent !important;
+      filter: drop-shadow(0 4px 12px rgba(0,0,0,0.9)) !important;
+    }
+    #version-splash .ver-sub { color: var(--hazard-hi) !important; letter-spacing: 0.16em !important; }
+    #version-splash.docked .ver-badge-core {
+      border-radius: 2px !important;
+      border: 1px solid var(--metal-edge) !important;
+      border-left: 3px solid var(--hazard) !important;
+      border-top: 1px solid var(--metal-edge) !important;
+      border-bottom: 1px solid var(--metal-edge) !important;
+      clip-path: none !important;
+      padding: 4px 10px !important;
+    }
+    #version-splash.docked .ver-num {
+      background: none !important; -webkit-background-clip: initial !important;
+      color: var(--steel-txt) !important; font-family: var(--font-mono) !important;
+    }
+
+    /* ---- TITLE SCREEN: RESTRICTED ZONE HEAVY-METAL COMMAND GATE ---- */
+    #screen-title {
+      background:
+        linear-gradient(95deg, rgba(10, 12, 14, 0.90) 0%, rgba(12, 14, 17, 0.56) 44%, rgba(12, 14, 17, 0.24) 64%, rgba(10, 12, 14, 0.88) 100%),
+        linear-gradient(180deg, rgba(8, 10, 12, 0.65) 0%, transparent 22%, transparent 76%, rgba(8, 10, 12, 0.92) 100%) !important;
+    }
+    .title-tactical-vignette {
+      background:
+        radial-gradient(circle at 50% 50%, transparent 42%, rgba(5, 6, 8, 0.84) 100%),
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.016) 0 1px, transparent 1px 3px) !important;
+    }
+    .title-hud-corners { inset: 22px 24px !important; }
+    .title-hud-corners .thc {
+      width: 26px !important; height: 26px !important;
+      border-color: var(--hazard) !important;
+    }
+    .title-left { animation: none !important; gap: 12px !important; }
+    .title-eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 12px;
+      background: #141619;
+      border: 1px solid var(--danger);
+      border-left: 4px solid var(--danger-hi);
+      color: var(--hazard-hi) !important;
+      font-size: 11.5px !important; letter-spacing: 0.18em !important;
+      text-shadow: none !important;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.75);
+    }
+    .title-logo {
+      letter-spacing: 0.02em !important;
+      background: linear-gradient(180deg, #f5f4f0 0%, #c2c6cc 48%, #6d737c 100%) !important;
+      -webkit-background-clip: text !important; background-clip: text !important; color: transparent !important;
+      filter: drop-shadow(0 8px 18px rgba(0,0,0,0.95)) !important;
+    }
+    .title-logo .accent-word {
+      background: linear-gradient(180deg, #f7c948 0%, #d99b00 55%, #8f6200 100%) !important;
+      -webkit-background-clip: text !important; background-clip: text !important; color: transparent !important;
+      filter: drop-shadow(0 6px 14px rgba(0,0,0,0.95)) !important;
+    }
+    .title-line {
+      width: 56px !important; height: 4px !important; border-radius: 0 !important;
+      background: var(--hazard-stripe) !important;
+    }
+    .title-subtext {
+      font-family: var(--font-mono) !important;
+      font-size: 12px !important; letter-spacing: 0.22em !important;
+      color: #c2c6cc !important;
+    }
+
+    /* Callsign Steel Login Terminal */
+    .login-bar {
+      background: var(--brushed-dark) !important;
+      border: 1.5px solid var(--metal-edge) !important;
+      border-left: 4px solid var(--hazard) !important;
+      border-radius: 2px !important;
+      padding: 6px !important;
+      box-shadow: var(--bevel-out) !important;
+    }
+    .login-input {
+      height: 38px !important; border-radius: 2px !important;
+      background: #0b0d0f !important;
+      border: 1px solid #3c424a !important;
+      color: var(--chalk) !important;
+      box-shadow: var(--bevel-in) !important;
+    }
+    .login-input:focus {
+      border-color: var(--hazard) !important;
+      box-shadow: var(--bevel-in) !important;
+    }
+    .login-btn {
+      height: 38px !important; padding: 0 16px !important;
+      background: var(--brushed-steel) !important;
+      border: 1.5px solid var(--hazard) !important;
+      color: var(--hazard-hi) !important;
+      box-shadow: var(--bevel-out) !important;
+    }
+    .login-btn:hover { background: var(--hazard) !important; color: #0c0e10 !important; text-shadow: none !important; }
+    .login-btn.logout {
+      border-color: var(--metal-edge) !important; color: var(--steel-txt) !important;
+    }
+    .login-status {
+      color: var(--olive) !important; font-family: var(--font-mono) !important;
+      letter-spacing: 0.08em !important;
+    }
+
+    /* Title Map / Mode Heavy Steel Switchboard */
+    .title-menu { width: min(350px, 90vw) !important; gap: 10px !important; }
+    .map-mode-panel {
+      padding: 9px !important; border-radius: 2px !important;
+      background: var(--brushed-dark) !important;
+      border: 1.5px solid var(--metal-edge) !important;
+      border-top: 3px solid var(--hazard) !important;
+      box-shadow: var(--bevel-out) !important;
+    }
+    .map-kind-btn, .map-size-btn, .map-len-btn {
+      border-radius: 2px !important;
+      background: #14171b !important;
+      border: 1px solid #353a42 !important;
+      color: var(--steel-txt) !important;
+      box-shadow: var(--bevel-in);
+    }
+    .map-kind-btn:hover, .map-size-btn:hover { color: var(--chalk) !important; border-color: #626973 !important; }
+    .map-kind-btn.active {
+      background: linear-gradient(180deg, #e5a500 0%, #b88100 100%) !important;
+      color: #0b0d0f !important; border-color: #f4c644 !important;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.4) !important;
+      font-weight: 900;
+    }
+    .map-size-btn.active {
+      background: linear-gradient(180deg, #323841 0%, #23282f 100%) !important;
+      border-color: var(--hazard) !important; color: var(--hazard-hi) !important;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.12) !important;
+    }
+    .sector8-info-pill {
+      border-radius: 2px !important;
+      background: #121418 !important;
+      border: 1px solid var(--danger) !important;
+      border-left: 3px solid var(--hazard) !important;
+      color: #d6d3cd !important;
+    }
+
+    /* Heavy Cast-Steel Blast-Gate Menu Buttons */
+    .title-menu-btn {
+      --tm-accent: #8b939e;
+      border-radius: 2px !important;
+      padding: 16px 20px !important;
+      background: var(--brushed-steel) !important;
+      border: 1.5px solid var(--metal-edge) !important;
+      border-left: 6px solid var(--tm-accent) !important;
+      backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+      box-shadow: var(--bevel-out) !important;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+    }
+    .title-menu-btn:hover, .title-menu-btn:focus-visible {
+      transform: translateX(-6px) !important;
+      background: linear-gradient(180deg, #2d323a 0%, #1d2126 100%) !important;
+      border-color: var(--hazard) !important;
+      box-shadow: 0 12px 26px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.18) !important;
+    }
+    .title-menu-btn.primary {
+      --tm-accent: #e0a100;
+      background:
+        linear-gradient(90deg, rgba(224, 161, 0, 0.20) 0%, rgba(28, 32, 38, 0.96) 52%),
+        var(--brushed-steel) !important;
+      border-color: var(--hazard) !important;
+      border-left: 10px solid transparent !important;
+      background-image:
+        var(--hazard-stripe),
+        linear-gradient(90deg, rgba(224, 161, 0, 0.16) 0%, rgba(25, 29, 34, 0.96) 55%),
+        var(--brushed-steel) !important;
+      background-size: 10px 100%, 100% 100%, 100% 100% !important;
+      background-repeat: no-repeat !important;
+      background-origin: border-box !important;
+    }
+    .title-menu-btn.primary:hover {
+      background-image:
+        var(--hazard-stripe),
+        linear-gradient(90deg, rgba(224, 161, 0, 0.30) 0%, rgba(34, 39, 46, 0.98) 60%),
+        var(--brushed-steel) !important;
+    }
+    .title-menu-btn.multi { --tm-accent: #c81e1e; }
+    .title-menu-btn.info  { --tm-accent: #747c87; }
+    .tmb-idx { color: var(--hazard-hi) !important; font-size: 13px !important; }
+    .tmb-label { color: var(--chalk) !important; font-size: 19px !important; }
+    .tmb-sub { color: var(--steel-txt) !important; font-size: 10px !important; letter-spacing: 0.14em !important; }
+    .title-footer {
+      bottom: calc(18px + env(safe-area-inset-bottom)) !important;
+      color: var(--steel-txt) !important;
+      font-family: var(--font-kr);
+    }
+
+    /* =========================================================================
+       PRIORITY #1 — RESTRICTED ARMORY VAULT / HEAVY-METAL SHOP OVERHAUL [B]
+       ========================================================================= */
+    #fps-armory {
+      background:
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.015) 0 1px, transparent 1px 3px),
+        repeating-linear-gradient(90deg, rgba(255,255,255,0.014) 0 1px, transparent 1px 64px),
+        radial-gradient(circle at 50% 8%, #1e2227 0%, #101215 62%, #08090b 100%) !important;
+    }
+    #fps-armory .armory-modal {
+      padding: clamp(22px, 2.8vw, 34px) clamp(18px, 3vw, 42px) 26px !important;
+      gap: 14px !important;
+    }
+    .armory-header {
+      padding: 14px 18px !important;
+      background: var(--brushed-dark) !important;
+      border: 1.5px solid var(--metal-edge) !important;
+      border-left: 6px solid var(--hazard) !important;
+      border-right: 6px solid var(--danger) !important;
+      box-shadow: var(--bevel-out);
+      clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+    }
+    .armory-eyebrow {
+      color: var(--hazard-hi) !important;
+      font-size: 11px !important; letter-spacing: 0.18em !important;
+    }
+    .armory-title {
+      color: var(--chalk) !important; letter-spacing: 0.04em !important;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .armory-code-tag {
+      font-family: var(--font-mono) !important;
+      font-size: 12px; font-weight: 700; letter-spacing: 0.14em;
+      padding: 3px 8px;
+      background: #101215; border: 1px solid var(--danger);
+      color: var(--danger-hi);
+    }
+    .armory-points-pill {
+      padding: 8px 18px !important; border-radius: 2px !important;
+      background: #0d0f12 !important;
+      border: 1.5px solid var(--hazard) !important;
+      border-left: 5px solid var(--hazard) !important;
+      color: var(--hazard-hi) !important;
+      box-shadow: var(--bevel-in) !important;
+      font-size: 18px !important;
+    }
+    .armory-pts-delta { color: var(--danger-hi) !important; }
+    .armory-key-hint { color: var(--steel-txt) !important; font-size: 12px !important; }
+    .armory-close-btn {
+      padding: 9px 18px !important; border-radius: 2px !important;
+      background: linear-gradient(180deg, #991b1b 0%, #6b1414 100%) !important;
+      border: 1.5px solid #dc2626 !important;
+      color: #f8fafc !important;
+      box-shadow: var(--bevel-out) !important;
+    }
+    .armory-close-btn:hover {
+      background: linear-gradient(180deg, #b91c1c 0%, #841818 100%) !important;
+      border-color: var(--hazard) !important; color: var(--hazard-hi) !important;
+    }
+
+    /* Heavy Mechanical Steel Armory Tabs */
+    .armory-mode-tabs { gap: 8px !important; }
+    .armory-mode-tab {
+      padding: 11px 22px !important; border-radius: 2px !important;
+      background: var(--brushed-steel) !important;
+      border: 1.5px solid var(--metal-edge) !important;
+      border-bottom: 3px solid #0a0c0e !important;
+      color: var(--steel-txt) !important;
+      box-shadow: var(--bevel-out) !important;
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+    }
+    .armory-mode-tab:hover {
+      color: var(--chalk) !important; border-color: var(--hazard-dim) !important;
+    }
+    .armory-mode-tab.active {
+      background: linear-gradient(180deg, #ebb000 0%, #c18700 100%) !important;
+      color: #0b0d0f !important; border-color: #f5cc4d !important;
+      border-bottom: 3px solid #755100 !important;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 6px 18px rgba(0,0,0,0.65) !important;
+      text-shadow: none !important;
+    }
+
+    /* Gunsmith 5-Slot Heavy Steel Picatinny Workbench Tray */
+    .armory-bench-bar {
+      border-radius: 2px !important;
+      background: var(--brushed-dark) !important;
+      border: 1.5px solid var(--metal-edge) !important;
+      border-top: 4px solid var(--hazard) !important;
+      box-shadow: var(--bevel-in) !important;
+    }
+    .gunsmith-wbtn {
+      border-radius: 2px !important;
+      background: var(--brushed-steel) !important;
+      border: 1.5px solid #3f454f !important;
+      color: var(--steel-txt) !important;
+      box-shadow: var(--bevel-out);
+    }
+    .gunsmith-wbtn img {
+      border-radius: 1px !important;
+      background: #0c0e10 !important;
+      border: 1px solid #2b3038;
+    }
+    .gunsmith-wbtn.active {
+      border-color: var(--hazard) !important;
+      background: linear-gradient(180deg, #322c1b 0%, #1d1a11 100%) !important;
+      color: var(--hazard-hi) !important;
+    }
+    .bench-live-stats { color: var(--steel-txt) !important; }
+    .bench-live-stats span b { color: var(--chalk) !important; }
+    .bench-live-stats span b.boosted { color: var(--hazard-hi) !important; }
+    .bench-slot-pill {
+      border-radius: 2px !important;
+      background: #0f1114 !important;
+      border: 1px solid #343941 !important;
+      border-left: 3px solid #49505a !important;
+      box-shadow: var(--bevel-in);
+    }
+    .bench-slot-pill.filled {
+      border-color: var(--hazard-dim) !important;
+      border-left: 4px solid var(--hazard) !important;
+      background: #1a1811 !important;
+    }
+    .bench-slot-pill small { color: var(--steel-muted) !important; font-family: var(--font-mono); }
+    .bench-slot-pill.filled small { color: var(--hazard-hi) !important; }
+    .bench-slot-pill strong { color: var(--chalk) !important; }
+
+    /* Redesigned Restricted-Zone Steel Weapons Cage Tiles */
+    #fps-armory .armory-grid {
+      gap: 14px !important;
+      scrollbar-width: thin;
+      scrollbar-color: #49505a #0f1114;
+    }
+    .shop-tile {
+      border-radius: 2px !important;
+      background: var(--brushed-steel) !important;
+      border: 1.5px solid #3f4650 !important;
+      border-top: 2px solid #59616d !important;
+      border-bottom: 3px solid #090b0d !important;
+      box-shadow: var(--bevel-out) !important;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+      transition: transform 0.12s ease, border-color 0.14s ease !important;
+    }
+    .shop-tile:hover {
+      transform: translateY(-2px) !important;
+      border-color: var(--hazard) !important;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.88), inset 0 1px 0 rgba(242,183,5,0.35) !important;
+    }
+    .shop-tile:active { transform: translateY(1px) !important; }
+    .shop-tile.equipped {
+      border-color: var(--hazard) !important;
+      border-top: 3px solid var(--hazard-hi) !important;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.85), inset 0 0 0 1px rgba(224,161,0,0.35) !important;
+    }
+    .shop-tile.locked {
+      border-style: solid !important;
+      border-color: #3a3234 !important;
+    }
+    .shop-tile.dim { opacity: 0.62 !important; }
+    .shop-tile.dim .shop-tile-price {
+      background: #2a0d0d !important; color: #f87171 !important; border-color: #b91c1c !important;
+    }
+    .shop-tile.just-bought { animation: metalLockFlash 0.38s ease-out !important; }
+    @keyframes metalLockFlash {
+      0%   { border-color: #f2b705; filter: brightness(1.35); }
+      100% { filter: brightness(1); }
+    }
+
+    /* Perforated Steel Weapons-Cage Pegboard Backdrop inside Shop Tiles */
+    .shop-tile-media {
+      background:
+        radial-gradient(circle at 50% 35%, rgba(255,255,255,0.06) 0%, transparent 62%),
+        radial-gradient(#060709 1.6px, transparent 1.6px) 0 0 / 12px 12px,
+        linear-gradient(180deg, #16191d 0%, #0d0f12 100%) !important;
+      border-bottom: 1.5px solid #2f353d;
+      box-shadow: inset 0 2px 10px rgba(0,0,0,0.85);
+    }
+    .shop-tile-serial {
+      position: absolute; right: 8px; top: 8px;
+      font-size: 10px; font-weight: 700; letter-spacing: 0.14em;
+      color: var(--steel-muted);
+      background: rgba(11, 13, 16, 0.85);
+      border: 1px solid #2c3139;
+      padding: 2px 6px;
+    }
+    .shop-tile-badge {
+      left: 8px !important; top: 8px !important; border-radius: 1px !important;
+      background: #14171b !important; border: 1px solid #49505a !important;
+      color: var(--chalk) !important; letter-spacing: 0.06em; font-size: 10px !important;
+    }
+    .shop-tile.equipped .shop-tile-badge {
+      background: var(--hazard) !important; color: #0b0d0f !important;
+      border-color: #f5cc4d !important; font-weight: 900 !important;
+    }
+    .shop-tile.locked .shop-tile-badge {
+      background: #2b0f11 !important; border-color: var(--danger) !important; color: #fca5a5 !important;
+    }
+    .shop-tile-price {
+      right: 8px !important; bottom: 8px !important; border-radius: 1px !important;
+      background: #0b0d0f !important; border: 1.5px solid var(--hazard) !important;
+      color: var(--hazard-hi) !important; font-size: 12px !important;
+      padding: 3px 9px !important;
+    }
+    .shop-tile-body {
+      padding: 11px 13px 13px !important;
+      background: linear-gradient(180deg, #1c2025 0%, #14171b 100%);
+    }
+    .shop-tile-name { color: var(--chalk) !important; font-size: 14.5px !important; letter-spacing: 0.02em; }
+    .shop-tile-meta { color: var(--steel-txt) !important; font-size: 11.5px !important; }
+    .shop-mini-row { color: var(--steel-muted) !important; }
+    .shop-mini-track {
+      height: 5px !important; border-radius: 0 !important;
+      background: #0a0c0e !important; border: 1px solid #2e343c;
+    }
+    .shop-mini-track i {
+      background: linear-gradient(90deg, #9a6d00, #e0a100) !important;
+    }
+
+    /* ---- HOW-TO CLASSIFIED FIELD MANUAL ---- */
+    #screen-howto {
+      background:
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.015) 0 1px, transparent 1px 3px),
+        radial-gradient(circle at 50% 30%, #1b1f24 0%, #0b0d10 75%, #07080a 100%) !important;
+    }
+    .screen-step { color: var(--hazard-hi) !important; letter-spacing: 0.24em !important; }
+    .screen-title { color: var(--chalk) !important; text-shadow: 0 4px 12px rgba(0,0,0,0.9) !important; }
+    .screen-sub { color: var(--steel-txt) !important; }
+    .howto-grid-6 .howto-item {
+      border-radius: 2px !important;
+      background: var(--brushed-steel) !important;
+      border: 1.5px solid var(--metal-edge) !important;
+      border-top: 3px solid var(--hazard) !important;
+      box-shadow: var(--bevel-out) !important;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+    }
+    .howto-item strong { color: var(--hazard-hi) !important; font-family: var(--font-kr); }
+    .howto-grid-6 .hk-row { color: var(--chalk) !important; }
+    .howto-grid-6 kbd, .pause-keys-list kbd {
+      border-radius: 2px !important;
+      background: #0d0f12 !important;
+      border: 1px solid var(--hazard-dim) !important;
+      border-bottom: 2px solid #050607 !important;
+      color: var(--hazard-hi) !important;
+      font-family: var(--font-mono) !important;
+    }
+
+    /* ---- 2P MULTIPLAYER RESTRICTED COMMS LOBBY ---- */
+    #screen-multi {
+      background:
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.015) 0 1px, transparent 1px 3px),
+        radial-gradient(circle at 50% 10%, #1d2127 0%, #0d0f12 64%, #07080a 100%) !important;
+    }
+    .mp-presence-pill {
+      border-radius: 2px !important;
+      background: #101215 !important; border: 1.5px solid var(--metal-edge) !important;
+      color: var(--steel-txt) !important;
+    }
+    .mp-presence-pill.online {
+      border-color: var(--olive) !important; color: var(--olive) !important;
+      box-shadow: none !important;
+    }
+    .mp-tab {
+      border-radius: 2px !important;
+      background: var(--brushed-steel) !important;
+      border: 1.5px solid var(--metal-edge) !important;
+      color: var(--steel-txt) !important;
+      box-shadow: var(--bevel-out);
+    }
+    .mp-tab.active {
+      background: linear-gradient(180deg, #e8aa00 0%, #bd8400 100%) !important;
+      color: #0b0d0f !important; border-color: #f5cc4d !important;
+      box-shadow: none !important;
+    }
+    #mp-online-count.inbox-badge {
+      border-radius: 2px !important;
+      background: #14171b !important; color: var(--hazard-hi) !important;
+      border: 1px solid var(--hazard-dim);
+    }
+    .mp-card {
+      border-radius: 2px !important;
+      background: var(--brushed-steel) !important;
+      border: 1.5px solid var(--metal-edge) !important;
+      border-top: 3px solid var(--hazard) !important;
+      box-shadow: var(--bevel-out) !important;
+    }
+    .mp-card-title { color: var(--chalk) !important; }
+    .mp-card-desc { color: var(--steel-txt) !important; }
+    .mp-room-header {
+      border-radius: 2px !important;
+      background: var(--brushed-dark) !important;
+      border: 1.5px solid var(--hazard) !important;
+      border-left: 6px solid var(--hazard) !important;
+    }
+    .mp-room-label { color: var(--hazard-hi) !important; }
+    .mp-slot {
+      border-radius: 2px !important;
+      background: #101215 !important; border: 1px solid #3b414a !important;
+    }
+    .mp-slot.filled { border-color: var(--hazard) !important; }
+    .mp-slot-car { color: var(--steel-txt) !important; }
+    .mp-role-badge { border-radius: 2px !important; }
+    .mp-role-badge.host { background: #2d2208 !important; border-color: var(--hazard) !important; color: var(--hazard-hi) !important; }
+    .mp-role-badge.guest { background: #261414 !important; border-color: var(--danger) !important; color: #fca5a5 !important; }
+    .mp-opt-btn {
+      border-radius: 2px !important;
+      background: #14171b !important; border: 1.5px solid #3b414a !important;
+      color: var(--steel-txt) !important;
+    }
+    .mp-opt-btn.active {
+      background: linear-gradient(180deg, #e5a500 0%, #b88100 100%) !important;
+      color: #0b0d0f !important; border-color: #f5cc4d !important;
+    }
+    .gift-input {
+      border-radius: 2px !important;
+      background: #0b0d0f !important; border: 1.5px solid #3f4650 !important;
+      color: var(--chalk) !important; box-shadow: var(--bevel-in) !important;
+    }
+    .gift-input:focus { border-color: var(--hazard) !important; box-shadow: var(--bevel-in) !important; }
+    .mp-friend-row {
+      border-radius: 2px !important; background: #101215 !important; border-color: #363c44 !important;
+    }
+    .mp-status-dot.online { background: var(--olive) !important; box-shadow: none !important; }
+    .mp-mini-btn {
+      border-radius: 2px !important;
+      border-color: var(--hazard) !important; background: #261e09 !important; color: var(--hazard-hi) !important;
+    }
+    .mp-mini-btn:hover { background: var(--hazard) !important; color: #0b0d0f !important; }
+    .mp-mini-btn.del {
+      border-color: var(--danger) !important; background: #2b0f11 !important; color: #fca5a5 !important;
+    }
+    #mp-invite-banner {
+      border-radius: 2px !important;
+      background: var(--brushed-dark) !important;
+      border: 2px solid var(--hazard) !important;
+      border-top: 5px solid var(--danger) !important;
+      box-shadow: 0 18px 44px rgba(0,0,0,0.9) !important;
+    }
+    .tier-badge.tier-epic {
+      border-radius: 2px !important;
+      color: var(--hazard-hi) !important; background: #2a1f08 !important; border-color: var(--hazard) !important;
+    }
+    .mp-inv-btn { border-radius: 2px !important; }
+    .mp-inv-btn.accept { background: var(--hazard) !important; color: #0b0d0f !important; }
+    .mp-inv-btn.decline { background: #1e2228 !important; border-color: var(--metal-edge) !important; color: var(--chalk) !important; }
+
+    /* ---- EMERGENCY LOCKDOWN / TACTICAL PAUSE MENU [ESC] ---- */
+    #fps-pause-overlay {
+      background:
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.014) 0 1px, transparent 1px 3px),
+        rgba(8, 10, 12, 0.94) !important;
+    }
+    .pause-panel {
+      padding: 26px 28px;
+      background: var(--brushed-dark);
+      border: 2px solid var(--metal-edge);
+      border-top: 8px solid transparent;
+      border-bottom: 8px solid transparent;
+      background-image: var(--hazard-stripe), var(--hazard-stripe), var(--brushed-dark);
+      background-size: 100% 8px, 100% 8px, 100% 100%;
+      background-position: top left, bottom left, center;
+      background-repeat: no-repeat;
+      background-origin: border-box;
+      box-shadow: 0 28px 72px rgba(0,0,0,0.92);
+    }
+    .pause-header { border-bottom: 1.5px solid #353b44 !important; }
+    .pause-eyebrow { color: var(--danger-hi) !important; letter-spacing: 0.20em !important; }
+    .pause-title { color: var(--chalk) !important; }
+    .pause-card {
+      border-radius: 2px !important;
+      background: var(--brushed-steel) !important;
+      border: 1.5px solid var(--metal-edge) !important;
+      box-shadow: var(--bevel-in) !important;
+    }
+    .pause-card-title { color: var(--hazard-hi) !important; }
+    .pause-slider-row input[type="range"] { accent-color: var(--hazard) !important; }
+    .pause-slider-row b { color: var(--hazard-hi) !important; font-family: var(--font-mono) !important; }
+    .pause-toggle-btn {
+      border-radius: 2px !important;
+      background: #121519 !important; border: 1.5px solid #49505a !important;
+      color: var(--chalk) !important; box-shadow: var(--bevel-out);
+    }
+    .pause-toggle-btn:hover { border-color: var(--hazard) !important; color: var(--hazard-hi) !important; }
+
+    /* ---- DEPLOY CURTAIN & ROUND OVERLAY (CAUTION BULKHEAD) ---- */
+    #fps-deploy-overlay, #fps-round-overlay {
+      background: rgba(7, 8, 10, 0.90) !important;
+    }
+    .dep-eyebrow, .rnd-eyebrow { color: var(--hazard-hi) !important; }
+    .dep-title { color: var(--chalk) !important; text-shadow: 0 4px 18px rgba(0,0,0,1) !important; }
+    .dep-line {
+      height: 7px !important;
+      background: var(--hazard-stripe) !important;
+      border: 1px solid #090a0c;
+    }
+    #fps-round-overlay.won .rnd-title { color: var(--hazard-hi) !important; text-shadow: 0 4px 16px rgba(0,0,0,1) !important; }
+    #fps-round-overlay.lost .rnd-title { color: var(--danger-hi) !important; text-shadow: 0 4px 16px rgba(0,0,0,1) !important; }
+
+    /* ---- CLASSIFIED AFTER-ACTION REPORT (VICTORY / KIA) ---- */
+    #match-result-overlay { background: rgba(7, 8, 10, 0.95) !important; }
+    #match-result-overlay.is-wasted {
+      background: radial-gradient(circle at 50% 35%, rgba(65, 10, 12, 0.92), rgba(6, 4, 5, 0.98)) !important;
+    }
+    #match-result-overlay.is-victory {
+      background: radial-gradient(circle at 50% 35%, rgba(36, 30, 14, 0.92), rgba(7, 8, 10, 0.98)) !important;
+    }
+    #match-result-overlay .mr-card {
+      border-radius: 2px !important;
+      background: var(--brushed-dark) !important;
+      border: 2px solid var(--metal-edge) !important;
+      border-top: 9px solid transparent !important;
+      border-bottom: 9px solid transparent !important;
+      background-image: var(--hazard-stripe), var(--hazard-stripe), var(--brushed-dark) !important;
+      background-size: 100% 9px, 100% 9px, 100% 100% !important;
+      background-position: top left, bottom left, center !important;
+      background-repeat: no-repeat !important;
+      background-origin: border-box !important;
+      box-shadow: 0 32px 84px rgba(0,0,0,0.95) !important;
+    }
+    #match-result-overlay.is-wasted .mr-card {
+      border-color: var(--danger) !important;
+      background-image: var(--danger-stripe), var(--danger-stripe), var(--brushed-dark) !important;
+    }
+    #match-result-overlay.is-victory .mr-card {
+      border-color: var(--hazard) !important;
+    }
+    .mr-eyebrow { color: var(--hazard-hi) !important; }
+    #match-result-overlay.is-wasted .mr-eyebrow { color: var(--danger-hi) !important; }
+    .mr-subtitle { color: var(--steel-txt) !important; }
+    .mr-rank-stamp {
+      border-radius: 2px !important;
+      border: 3px solid var(--hazard) !important;
+      background: #14120c !important;
+      box-shadow: none !important;
+    }
+    #match-result-overlay.is-wasted .mr-rank-stamp {
+      border-color: var(--danger-hi) !important; background: #1d0c0c !important; box-shadow: none !important;
+    }
+    #mr-rank-letter { color: var(--hazard-hi) !important; }
+    #match-result-overlay.is-wasted #mr-rank-letter { color: var(--danger-hi) !important; }
+    .mr-rank { color: var(--steel-txt) !important; border-bottom-color: #353b44 !important; }
+    .mr-stats div {
+      border-radius: 2px !important;
+      background: var(--brushed-steel) !important;
+      border: 1px solid #3f4650 !important;
+      border-left: 3px solid #59616d !important;
+    }
+    .mr-stats span { color: var(--steel-txt) !important; }
+    .mr-stats b { color: var(--chalk) !important; }
+    .mr-stats div.highlight { border-left-color: var(--hazard) !important; }
+    .mr-stats div.highlight b { color: var(--hazard-hi) !important; }
+
+    /* =========================================================================
+       IN-GAME COMBAT HUD — HEAVY METAL HAZARD COLORS (100% ZERO BACKGROUND!)
+       ========================================================================= */
+    /* Vitals Bars (Blood Crimson HP / Brushed Titanium AP / Hazard Amber BT) */
+    #fps-hp-bar { background: linear-gradient(90deg, #8f1414, #dc2626) !important; }
+    #fps-ap-bar { background: linear-gradient(90deg, #6b7280, #cbd5e1) !important; }
+    #fps-bt-bar { background: linear-gradient(90deg, #9a6d00, #f0b400) !important; }
+    body.in-game #fps-hp-val { color: #f87171 !important; }
+    .vitals-tag.ap { color: #cbd5e1 !important; }
+    .vitals-tag.hp { color: #ef4444 !important; }
+    #fps-bt-label { color: var(--hazard-hi) !important; }
+    #fps-dash-pips { color: var(--chalk) !important; }
+    body.in-game .vitals-track {
+      border-radius: 0 !important; transform: none !important;
+      border: 1.5px solid rgba(214, 211, 205, 0.45) !important;
+    }
+    body.in-game .vitals-track.ap { border-color: rgba(203, 213, 225, 0.72) !important; }
+    body.in-game .vitals-track.hp { border-color: rgba(220, 38, 38, 0.92) !important; }
+    body.in-game .vitals-track.bt { border-color: rgba(224, 161, 0, 0.80) !important; }
+
+    /* Top Score, Zone Status, Objective Bar, Killfeed, Utility Hotbar & Weapon Dock */
+    body.in-game #fps-target-score { color: var(--hazard-hi) !important; }
+    #fps-zone-status { color: var(--chalk) !important; }
+    #fps-obj-title { color: var(--hazard-hi) !important; }
+    .obj-track { border-radius: 0 !important; border-color: rgba(224, 161, 0, 0.65) !important; }
+    #fps-obj-fill { background: linear-gradient(90deg, #b47b00, #f0b400) !important; }
+    .kf-line.obj { color: var(--hazard-hi) !important; }
+    .util-slot b { color: var(--hazard-hi) !important; }
+    .util-slot i { color: var(--chalk) !important; }
+    .ws-item.active { color: var(--hazard-hi) !important; }
+    .ws-item.active b { color: var(--danger-hi) !important; }
+    body.in-game #fps-weapon-cat { color: var(--hazard-hi) !important; }
+    body.in-game #fps-weapon-name { color: var(--chalk) !important; }
+    body.in-game #fps-ammo-cur { color: var(--chalk) !important; font-family: var(--font-mono) !important; }
+    body.in-game #fps-ammo-max { color: var(--steel-txt) !important; font-family: var(--font-mono) !important; }
+    body.in-game #fps-top-bar .pill-btn {
+      border-radius: 1px !important;
+      border: 1px solid rgba(224, 161, 0, 0.55) !important;
+      color: var(--chalk) !important;
+    }
+
+    /* Wanted Stars, Boss HP Bar, Reload Ring, Sector Callout, Recon Tags & Radar Rim */
+    #hud-wanted-stars { color: var(--hazard-hi) !important; filter: none !important; }
+    #hud-wanted-label { color: var(--chalk) !important; }
+    #hud-boss-hp { color: #fca5a5 !important; }
+    .boss-bar-track { border-radius: 0 !important; border-color: var(--danger-hi) !important; }
+    #hud-boss-bar { background: linear-gradient(90deg, #991b1b, #dc2626, #e0a100) !important; }
+    #fps-reload-ring .rl-fg { stroke: var(--hazard-hi) !important; filter: none !important; }
+    #fps-streak-banner { color: var(--hazard-hi) !important; text-shadow: 0 4px 16px rgba(0,0,0,1) !important; }
+    .sc-eyebrow { color: var(--hazard-hi) !important; }
+    .sc-title { color: var(--chalk) !important; text-shadow: 0 4px 16px rgba(0,0,0,1) !important; }
+    .sc-sub { color: #d6d3cd !important; }
+    #fps-sector-callout.warn .sc-eyebrow,
+    #fps-sector-callout.warn .sc-title { color: var(--danger-hi) !important; text-shadow: 0 4px 16px rgba(0,0,0,1) !important; }
+    #fps-sector-callout.clear .sc-eyebrow { color: var(--olive) !important; }
+    #fps-sector-callout.clear .sc-title { color: var(--hazard-hi) !important; text-shadow: 0 4px 16px rgba(0,0,0,1) !important; }
+    .recon-lbl { color: var(--hazard-hi) !important; }
+    .recon-lbl.stun { color: var(--chalk) !important; }
+    .recon-lbl.grenade { color: var(--danger-hi) !important; }
+    #mp-hud-round { color: var(--hazard-hi) !important; }
+    #mp-hud-mode { color: var(--steel-txt) !important; }
+    .scope-range { color: var(--hazard-hi) !important; }
+    .scope-range.locked { color: var(--danger-hi) !important; text-shadow: 0 2px 8px rgba(0,0,0,1) !important; }
+    body.in-game #hud-minimap {
+      border: 1.5px solid rgba(224, 161, 0, 0.65) !important;
+    }
+    body.in-game #hud-minimap.rect-mode {
+      border-radius: 2px !important;
+      border-color: rgba(224, 161, 0, 0.72) !important;
+    }
+    #fps-zone-vignette {
+      background: radial-gradient(circle at center, transparent 42%, rgba(185, 28, 28, 0.56) 100%) !important;
+    }
+    #fps-bt-vignette {
+      background: radial-gradient(circle at center, transparent 48%, rgba(180, 123, 0, 0.34) 100%) !important;
+    }
+    body.in-game #mobile-fps-controls .mfps-btn,
+    body.in-game #mfps-move-pad {
+      border-radius: 2px !important;
+      border: 1.5px solid rgba(214, 211, 205, 0.52) !important;
+    }
+    body.in-game #mfps-move-pad { border-radius: 50% !important; }
+    body.in-game #mobile-fps-controls .mfps-btn.fire {
+      border-color: var(--danger-hi) !important; color: #fca5a5 !important;
+    }
+    body.in-game #mobile-fps-controls .mfps-btn.gold {
+      border-color: var(--hazard) !important; color: var(--hazard-hi) !important;
+    }

@@ -3386,15 +3386,15 @@
             mmBgCtx.save();
             mmBgCtx.translate(bx, bz);
             mmBgCtx.rotate(-b.yaw);
-            mmBgCtx.fillStyle = b.isBreachWall ? 'rgba(245, 158, 11, 0.85)'
-              : (b.isGlass ? 'rgba(56, 189, 248, 0.55)'
-              : (b.destructible ? 'rgba(250, 204, 21, 0.50)' : 'rgba(226, 232, 240, 0.36)'));
+            mmBgCtx.fillStyle = b.isBreachWall ? 'rgba(224, 161, 0, 0.85)'
+              : (b.isGlass ? 'rgba(180, 186, 194, 0.55)'
+              : (b.destructible ? 'rgba(180, 130, 55, 0.55)' : 'rgba(205, 202, 196, 0.36)'));
             mmBgCtx.fillRect(-b.hx * scale, -b.hz * scale, Math.max(1.4, b.hx * 2 * scale), Math.max(1.4, b.hz * 2 * scale));
             mmBgCtx.restore();
           });
 
           if (arenaSystem.getTeleporters) {
-            mmBgCtx.strokeStyle = '#00f5d4';
+            mmBgCtx.strokeStyle = '#e0a100';
             mmBgCtx.lineWidth = 1.6;
             arenaSystem.getTeleporters().forEach(tp => {
               mmBgCtx.beginPath(); mmBgCtx.arc(ox + (tp.x1 - bnd.minX) * scale, oz + (tp.z1 - bnd.minZ) * scale, 3.2, 0, Math.PI * 2); mmBgCtx.stroke();
@@ -3408,9 +3408,9 @@
         mmMetrics.minX = -R; mmMetrics.minZ = -R;
         mmMetrics.scale = scale; mmMetrics.ox = pad; mmMetrics.oz = pad;
 
-        // Zero-Background Transparent Circular Perimeter Ring (NO dark opaque fill!)
-        mmBgCtx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
-        mmBgCtx.lineWidth = 2.5;
+        // Zero-Background Transparent Circular Perimeter Ring (Industrial Hazard Steel!)
+        mmBgCtx.strokeStyle = 'rgba(224, 161, 0, 0.78)';
+        mmBgCtx.lineWidth = 2.2;
         mmBgCtx.beginPath(); mmBgCtx.arc(W * 0.5, H * 0.5, R * scale, 0, Math.PI * 2); mmBgCtx.stroke();
 
         // Tactical Angled OBB Cover Outlines on Transparent Radar!
@@ -3422,7 +3422,7 @@
             mmBgCtx.save();
             mmBgCtx.translate(bx, bz);
             mmBgCtx.rotate(-b.yaw);
-            mmBgCtx.fillStyle = b.destructible ? 'rgba(250, 204, 21, 0.45)' : 'rgba(226, 232, 240, 0.48)';
+            mmBgCtx.fillStyle = b.destructible ? 'rgba(217, 155, 0, 0.45)' : 'rgba(205, 202, 196, 0.44)';
             mmBgCtx.fillRect(-b.hx * scale, -b.hz * scale, Math.max(2, b.hx * 2 * scale), Math.max(2, b.hz * 2 * scale));
             mmBgCtx.restore();
           });
@@ -3442,21 +3442,21 @@
         const toX = x => mmMetrics.ox + (x - mmMetrics.minX) * mmMetrics.scale;
         const toZ = z => mmMetrics.oz + (z - mmMetrics.minZ) * mmMetrics.scale;
 
-        // Draw Battle Royale Blue Zone Safe Circle on Tactical Radar (Urban Warzone only!)
+        // Draw Battle Royale Hazard Safe Perimeter on Tactical Radar (Urban Warzone only!)
         if (arenaSystem && arenaSystem.getBlueZone && !arenaSystem.isSector8) {
           const bz = arenaSystem.getBlueZone();
-          mmCtx.strokeStyle = '#38bdf8';
+          mmCtx.strokeStyle = '#e0a100';
           mmCtx.lineWidth = 2.2;
           mmCtx.beginPath();
           mmCtx.arc(toX(0), toZ(0), bz.radius * mmMetrics.scale, 0, Math.PI * 2);
           mmCtx.stroke();
         }
-        // Sector-8 Live Hydraulic Blast Doors (Red = Locked, Bright Cyan/Green = Unlocked Exit!) & Extraction Pod!
+        // Sector-8 Live Hydraulic Blast Doors (Crimson = Locked, Olive-Amber = Unlocked Exit!) & Extraction Pod!
         if (arenaSystem && arenaSystem.isSector8 && arenaSystem.getBlastDoors) {
           arenaSystem.getBlastDoors().forEach(bd => {
             const bx = toX(bd.x), bz = toZ(bd.z);
             const horiz = bd.exitSide === 'N' || bd.exitSide === 'S';
-            mmCtx.strokeStyle = bd.unlocked ? '#22c55e' : '#ef4444';
+            mmCtx.strokeStyle = bd.unlocked ? '#84a94c' : '#dc2626';
             mmCtx.lineWidth = bd.unlocked ? 3.2 : 2.8;
             mmCtx.beginPath();
             if (horiz) { mmCtx.moveTo(bx - 5.5, bz); mmCtx.lineTo(bx + 5.5, bz); }
@@ -3465,14 +3465,14 @@
           });
           const ep = arenaSystem.getExtractionPod ? arenaSystem.getExtractionPod() : null;
           if (ep && ep.active) {
-            mmCtx.strokeStyle = '#facc15';
+            mmCtx.strokeStyle = '#f0b400';
             mmCtx.lineWidth = 2.6;
             mmCtx.beginPath(); mmCtx.arc(toX(ep.x), toZ(ep.z), 6.5, 0, Math.PI * 2); mmCtx.stroke();
           }
         }
         // Live Tactical Radar: Jump Pads, Ammo Supplies, Red Enemy Bots & Player View Cone!
         if (arenaSystem && arenaSystem.getJumpPads) {
-          mmCtx.strokeStyle = '#00f5d4';
+          mmCtx.strokeStyle = '#d6d3cd';
           mmCtx.lineWidth = 1.6;
           arenaSystem.getJumpPads().forEach(jp => {
             mmCtx.beginPath(); mmCtx.arc(toX(jp.x), toZ(jp.z), 4.0, 0, Math.PI * 2); mmCtx.stroke();
@@ -3480,27 +3480,27 @@
         }
         if (fpsSystem && fpsSystem.getRadarData) {
           const rd = fpsSystem.getRadarData();
-          // Green ammo/medkit crates
-          mmCtx.fillStyle = '#4ade80';
+          // Military olive supply crates
+          mmCtx.fillStyle = '#84a94c';
           rd.supplies.forEach(s => { if (s.active) mmCtx.fillRect(toX(s.pos.x) - 2, toZ(s.pos.z) - 2, 4, 4); });
-          // Gold rare weapon drops (diamonds)
-          mmCtx.fillStyle = '#facc15';
+          // Hazard amber weapon drops (diamonds)
+          mmCtx.fillStyle = '#f0b400';
           rd.drops.forEach(d => {
             if (!d.active) return;
             const dx = toX(d.pos.x), dz = toZ(d.pos.z);
             mmCtx.beginPath(); mmCtx.moveTo(dx, dz - 4.5); mmCtx.lineTo(dx + 4.5, dz); mmCtx.lineTo(dx, dz + 4.5); mmCtx.lineTo(dx - 4.5, dz); mmCtx.closePath(); mmCtx.fill();
           });
-          // Active Building Breach Objective Pulsing Gold Circle on Minimap!
+          // Active Building Breach Objective Pulsing Hazard Ring on Minimap!
           const objSite = fpsSystem.getObjectiveSite ? fpsSystem.getObjectiveSite() : null;
           if (objSite) {
             const ox = toX(objSite.x), oz = toZ(objSite.z);
-            mmCtx.strokeStyle = '#facc15';
+            mmCtx.strokeStyle = '#f0b400';
             mmCtx.lineWidth = 2.4;
             mmCtx.beginPath();
             mmCtx.arc(ox, oz, Math.max(7, objSite.r * mmMetrics.scale), 0, Math.PI * 2);
             mmCtx.stroke();
           }
-          // All Alive Enemy Combatants on Tactical Radar (Sector-8 highlights active/unlocked room brightest!)
+          // All Alive Enemy Combatants on Tactical Radar
           const radarBots = (rd.worldBots && rd.worldBots.length) ? rd.worldBots : rd.enemies;
           const s8High = (arenaSystem && arenaSystem.isSector8 && fpsSystem.getSector8State) ? fpsSystem.getSector8State().highestUnlockedRoom : 99;
           radarBots.forEach(e => {
@@ -3508,42 +3508,42 @@
             const ex = e.pos ? e.pos.x : e.x;
             const ez = e.pos ? e.pos.z : e.z;
             const lockedRm = arenaSystem && arenaSystem.isSector8 && (e.roomId ?? 0) > s8High;
-            mmCtx.fillStyle = e.isHvt ? '#facc15' : (lockedRm ? 'rgba(239, 68, 68, 0.38)' : '#ef4444');
+            mmCtx.fillStyle = e.isHvt ? '#f0b400' : (lockedRm ? 'rgba(220, 38, 38, 0.36)' : '#dc2626');
             mmCtx.beginPath(); mmCtx.arc(toX(ex), toZ(ez), e.isHvt ? 3.8 : 2.2, 0, Math.PI * 2); mmCtx.fill();
           });
-          // ★3+ Pursuit Cars (Flashing Magenta Squares) & ★5 Boss Gunship (Giant Pulsing Skull/Star Ring!)
+          // ★5 Boss Gunship (Pulsing Crimson/Amber Target Ring!)
           if (combatDirector) {
             const de = combatDirector.getRadarEntities();
-            mmCtx.fillStyle = '#f43f5e';
+            mmCtx.fillStyle = '#dc2626';
             de.pursuitCars.forEach(pc => {
               if (!pc.alive) return;
               mmCtx.fillRect(toX(pc.pos.x) - 4, toZ(pc.pos.z) - 4, 8, 8);
             });
             if (de.boss && de.boss.alive) {
               const bx = toX(de.boss.pos.x), bz = toZ(de.boss.pos.z);
-              mmCtx.strokeStyle = '#facc15'; mmCtx.lineWidth = 2.5;
+              mmCtx.strokeStyle = '#f0b400'; mmCtx.lineWidth = 2.5;
               mmCtx.beginPath(); mmCtx.arc(bx, bz, 8.5, 0, Math.PI * 2); mmCtx.stroke();
-              mmCtx.fillStyle = '#ef4444';
+              mmCtx.fillStyle = '#dc2626';
               mmCtx.beginPath(); mmCtx.arc(bx, bz, 4.5, 0, Math.PI * 2); mmCtx.fill();
             }
           }
-          // Live Multiplayer Rival Marker (Bright Magenta Diamond on Radar!)
+          // Live Multiplayer Rival Marker (Hazard Orange Diamond on Radar!)
           const rPos = fpsSystem.getRivalRadarPos ? fpsSystem.getRivalRadarPos() : null;
           if (rPos) {
             const rx = toX(rPos.x), rz = toZ(rPos.z);
-            mmCtx.fillStyle = '#e879f9';
+            mmCtx.fillStyle = '#f97316';
             mmCtx.beginPath(); mmCtx.moveTo(rx, rz - 6); mmCtx.lineTo(rx + 6, rz); mmCtx.lineTo(rx, rz + 6); mmCtx.lineTo(rx - 6, rz); mmCtx.closePath(); mmCtx.fill();
           }
 
-          // On-foot Player Cyan Marker + View Cone (Pure FPS — NO orange car icon!)
+          // On-foot Player Industrial Steel/Amber Marker + View Cone
           if (rd.active) {
             const px = toX(rd.pos.x), pz = toZ(rd.pos.z);
             const lookAng = Math.atan2(-Math.cos(rd.yaw), -Math.sin(rd.yaw));
-            mmCtx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+            mmCtx.fillStyle = 'rgba(224, 161, 0, 0.22)';
             mmCtx.beginPath(); mmCtx.moveTo(px, pz); mmCtx.arc(px, pz, 24, lookAng - 0.5, lookAng + 0.5); mmCtx.closePath(); mmCtx.fill();
-            mmCtx.fillStyle = '#38bdf8';
+            mmCtx.fillStyle = '#f0b400';
             mmCtx.beginPath(); mmCtx.arc(px, pz, 5.2, 0, Math.PI * 2); mmCtx.fill();
-            mmCtx.strokeStyle = '#FFFFFF'; mmCtx.lineWidth = 1.8; mmCtx.stroke();
+            mmCtx.strokeStyle = '#111315'; mmCtx.lineWidth = 1.8; mmCtx.stroke();
           }
           return;
         }
@@ -5375,7 +5375,7 @@
                 <div class="mp-friend-left">
                   <span class="mp-status-dot ${isOn ? 'online' : ''}"></span>
                   <span>${f}</span>
-                  <span style="font-size:10px; color:${isOn ? '#00F5D4' : '#64748B'};">${isOn ? 'ONLINE' : 'OFFLINE'}</span>
+                  <span style="font-size:10px; color:${isOn ? '#84a94c' : '#64748B'};">${isOn ? 'ONLINE' : 'OFFLINE'}</span>
                 </div>
                 <div class="mp-friend-actions">
                   ${isOn ? '<button type="button" class="mp-mini-btn inv">방 초대</button>' : ''}

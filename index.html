@@ -11,29 +11,31 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 
 <body class="dark">
 
-  <!-- Tactical Boot Loader (Smoothly fades out once arena & 3D weapon studio renders complete) -->
+  <!-- Tactical Boot Loader (Heavy Metal Restricted-Zone Bulkhead) -->
   <div id="boot-loader" aria-label="로딩 중">
+    <div class="hazard-bar top" aria-hidden="true"></div>
     <div class="boot-core">
-      <div class="boot-eyebrow">APEX TACTICAL ENGINE</div>
+      <div class="boot-eyebrow">⚠ RESTRICTED AREA · CLEARANCE LEVEL IV</div>
       <div class="boot-title">APEX <span>STRIKE</span> 3D</div>
       <div class="boot-bar-track"><div id="boot-bar-fill"></div></div>
-      <div id="boot-status" class="boot-status">전술 아레나 · 3D 무기고 초기화 중...</div>
+      <div id="boot-status" class="boot-status">제한구역 전술 아레나 · 병기창 보안 해제 중...</div>
     </div>
+    <div class="hazard-bar bot" aria-hidden="true"></div>
   </div>
 
   <!-- Animated Launch Version Splash -> Smoothly Docks to Bottom-Left! -->
   <div id="version-splash" aria-label="버전 정보">
     <div class="ver-ring"></div>
     <div class="ver-badge-core">
-      <span class="ver-tag">APEX STRIKE FPS</span>
-      <span class="ver-num">v27.0</span>
-      <span class="ver-sub">REAL-WORLD 3D SPATIAL AUDIO EDITION</span>
+      <span class="ver-tag">⚠ RESTRICTED ZONE // SEC-IV</span>
+      <span class="ver-num">v28.0</span>
+      <span class="ver-sub">HEAVY METAL HAZARD UI · 3D AUDIO</span>
     </div>
   </div>
 
@@ -50,6 +52,7 @@
      SCREEN 1: TITLE SCREEN (AAA Tactical Asymmetric Layout)
      ========================================================= -->
   <section id="screen-title" class="game-screen active">
+    <div class="hazard-bar top" aria-hidden="true"></div>
     <div class="title-tactical-vignette"></div>
     <div class="title-hud-corners" aria-hidden="true">
       <span class="thc tl"></span><span class="thc tr"></span>
@@ -58,11 +61,11 @@
 
     <div class="title-layout">
       <div class="title-left">
-        <div class="title-eyebrow">TACTICAL COMBAT SIMULATOR · PURE FPS</div>
+        <div class="title-eyebrow">⚠ RESTRICTED ZONE // AUTHORIZED PERSONNEL ONLY</div>
         <h1 class="title-logo">APEX<br><span class="accent-word">STRIKE</span> 3D</h1>
         <div class="title-subbar">
           <div class="title-line"></div>
-          <div class="title-subtext">BREACH · ELIMINATE · EXTRACT</div>
+          <div class="title-subtext">DANGER · LIVE FIRE SECTOR · NO TRESPASSING</div>
         </div>
 
         <div class="login-bar" id="login-bar">
@@ -111,6 +114,7 @@
     </div>
 
     <div class="title-footer">WASD 이동 · LMB 사격 · RMB 정조준 · R 재장전 · G 수류탄 · Z 정찰 · F 나이프 · B 상점 · H 회복 · Q 불릿타임 · V 대시 · C 슬라이드 · SPACE×2 이단점프 · P 3인칭</div>
+    <div class="hazard-bar bot" aria-hidden="true"></div>
   </section>
 
   <!-- =========================================================
@@ -395,8 +399,7 @@
 
     <div class="gift-tabs">
       <button class="mp-tab active" data-tab="room">멀티 방</button>
-      <button class="mp-tab" data-tab="friends">친구 목록 <span id="mp-online-count" class="inbox-badge"
-          style="background:#00F5D4; color:#08121E;">0</span></button>
+      <button class="mp-tab" data-tab="friends">친구 목록 <span id="mp-online-count" class="inbox-badge">0</span></button>
     </div>
 
     <!-- TAB 1: MULTIPLAYER ROOM -->
@@ -1021,10 +1024,10 @@
       <!-- Outer Optical Mask -->
       <path fill="#020408" fill-rule="evenodd" d="M-400,-400 H1400 V1400 H-400 Z M500,500 m-330,0 a330,330 0 1,0 660,0 a330,330 0 1,0 -660,0" />
       <circle cx="500" cy="500" r="330" fill="url(#scope-vignette)" />
-      <!-- Precision Machined Optical Glass Rim & Cyan Coating Glint -->
-      <circle cx="500" cy="500" r="330" fill="none" stroke="rgba(148,163,184,0.38)" stroke-width="3" />
-      <circle cx="500" cy="500" r="323" fill="none" stroke="rgba(56,189,248,0.18)" stroke-width="1.5" />
-      <path d="M235,345 A318,318 0 0,1 355,222" fill="none" stroke="rgba(224,242,254,0.22)" stroke-width="4" stroke-linecap="round" />
+      <!-- Precision Machined Optical Glass Rim & Gunmetal Anti-Glare Ring -->
+      <circle cx="500" cy="500" r="330" fill="none" stroke="rgba(160,166,174,0.42)" stroke-width="3.5" />
+      <circle cx="500" cy="500" r="323" fill="none" stroke="rgba(224,161,0,0.22)" stroke-width="1.5" />
+      <path d="M235,345 A318,318 0 0,1 355,222" fill="none" stroke="rgba(214,211,205,0.18)" stroke-width="3.5" stroke-linecap="round" />
 
       <!-- Mode A: 8× / 16× Precision Tactical Mil-Dot Reticle -->
       <g id="scope-reticle-mildot">
@@ -1071,27 +1074,29 @@
     </div>
   </div>
 
-  <!-- Overhauled Full-Screen AAA Tactical Armory Workbench [B] -->
+  <!-- Overhauled Full-Screen Heavy-Metal Restricted Armory Vault [B] -->
   <div id="fps-armory">
+    <div class="hazard-bar top" aria-hidden="true"></div>
     <div class="armory-modal">
       <div class="armory-header">
         <div class="armory-title-wrap">
-          <div class="armory-eyebrow">TACTICAL WORKBENCH · LIVE LOADOUT</div>
-          <h2 class="armory-title">전술 무기고</h2>
+          <div class="armory-eyebrow">⚠ RESTRICTED ARMORY // CLASS-IV ORDNANCE VAULT · 무단 접근 금지</div>
+          <h2 class="armory-title">전술 병기창 <span class="armory-code-tag">SEC-04</span></h2>
         </div>
         <div class="armory-header-right">
           <div class="armory-pts-wrap">
             <span id="armory-points-val" class="armory-points-pill">0 P</span>
             <span id="armory-pts-delta" class="armory-pts-delta"></span>
           </div>
-          <span class="armory-key-hint">[1~3] 탭 전환 · 클릭 즉시 구매/장착</span>
-          <button id="btn-close-armory" class="pill-btn armory-close-btn" type="button">전투 복귀 [B]</button>
+          <span class="armory-key-hint">[1~3] 구역 전환 · 이미지 클릭 즉시 지급/장착</span>
+          <button id="btn-close-armory" class="pill-btn armory-close-btn" type="button">격벽 폐쇄 · 전투 복귀 [B]</button>
         </div>
       </div>
       <div id="armory-tabs" class="armory-tabs"></div>
       <div id="armory-bench-bar" class="armory-bench-bar" style="display:none;"></div>
       <div id="armory-grid" class="armory-grid"></div>
     </div>
+    <div class="hazard-bar bot" aria-hidden="true"></div>
   </div>
 
   <div id="toast" style="display:none;"></div>

@@ -435,7 +435,7 @@
 
       if (eyebrow) eyebrow.textContent = isWin ? 'OPERATION COMPLETE · AFTER ACTION REPORT' : 'KIA · OPERATOR DOWN';
       title.textContent = isWin ? (isS8 ? 'EXTRACTION SUCCESS' : (isMp ? 'MATCH VICTORY' : 'MISSION CLEARED')) : 'WASTED';
-      title.style.color = isWin ? '#facc15' : '#ef4444';
+      title.style.color = isWin ? '#f0b400' : '#dc2626';
       if (subtitle) {
         subtitle.textContent = isWin
           ? (isS8 ? '8섹터 미로 전 구역 돌파 및 최종 탈출 성공' : (isMp ? `멀티플레이 최종 승리 (${met.mpMyWins || 0} : ${met.mpRivalWins || 0})` : 'APEX VALKYRIE MK-II 최종 보스 격파 완료'))
