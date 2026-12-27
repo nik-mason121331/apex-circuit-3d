@@ -967,16 +967,19 @@
       });
       const flashGrp = new THREE.Group();
       flashGrp.position.copy(muzzlePos);
-      const core = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 6), flashCoreMat);
-      core.scale.set(1.0, 1.0, 2.2); core.position.z = -0.04;
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), flashCoreMat);
+      core.scale.set(1.2, 1.2, 2.8); core.position.z = -0.06;
       flashGrp.add(core);
-      for (let p = 0; p < 4; p++) {
-        const petal = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.17, 5), flashPetalMat);
-        petal.rotation.z = (p / 4) * Math.PI + Math.PI / 8;
-        petal.rotation.x = -Math.PI / 2 + (p % 2 === 0 ? 0.35 : -0.35);
-        petal.position.z = -0.07;
+      for (let p = 0; p < 6; p++) {
+        const petal = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.28, 5), flashPetalMat);
+        petal.rotation.z = (p / 6) * Math.PI * 2 + Math.PI / 6;
+        petal.rotation.x = -Math.PI / 2 + (p % 2 === 0 ? 0.55 : -0.55);
+        petal.position.z = -0.10;
         flashGrp.add(petal);
       }
+      const sideJet = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.045, 0.34, 6), flashPetalMat);
+      sideJet.rotation.z = Math.PI / 2; sideJet.position.z = -0.04;
+      flashGrp.add(sideJet);
       flashGrp.visible = false;
       root.add(flashGrp);
 
