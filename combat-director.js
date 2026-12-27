@@ -12,6 +12,7 @@
       getArenaSystem,
       getAudioCtx,
       isSoundOn,
+      getSfx,
       onExplosion,
       onDamagePlayer,
       onAwardPoints,
@@ -56,6 +57,7 @@
     const bassNotes = [55, 55, 65.4, 55, 73.4, 55, 65.4, 49]; // A1-C2-D2-G1 driving synthwave!
 
     function updateCombatBgm(dt, inMatch) {
+      if (getSfx && getSfx()) return; // Studio sample BGM handled by sound-fx.js updateAudioMix!
       if (!inMatch || director.matchState !== 'playing' || !isSoundOn()) return;
       const ctx = getAudioCtx();
       if (!ctx || ctx.state !== 'running') return;
@@ -301,6 +303,8 @@
       ring.position.set(originPos.x, 0.35, originPos.z);
       directorGroup.add(ring);
       empWaves.push({ mesh: ring, pos: new THREE.Vector3(originPos.x, 0.35, originPos.z), radius: 2.0, maxRadius: 56, hitPlayer: false });
+      const _s = getSfx ? getSfx() : null;
+      if (_s && _s.playBossEmp) _s.playBossEmp(originPos);
     }
 
     function triggerZoneMaxBoss() {
@@ -315,6 +319,8 @@
       ring.position.set(targetPos.x, 0.08, targetPos.z);
       directorGroup.add(ring);
       missileWarnings.push({ ring, pos: new THREE.Vector3(targetPos.x, 0.2, targetPos.z), timer: 1.45, maxTimer: 1.45 });
+      const _s = getSfx ? getSfx() : null;
+      if (_s && _s.playBossMissileWarn) _s.playBossMissileWarn(targetPos);
     }
 
     /* -----------------------------------------------------------------------
@@ -500,6 +506,8 @@
       if (ov) ov.classList.remove('open', 'is-victory', 'is-wasted');
       const bw = document.getElementById('hud-boss-wrap');
       if (bw) bw.classList.remove('active');
+      const _s = getSfx ? getSfx() : null;
+      if (_s && _s.updateBossRotor) _s.updateBossRotor(false, null, false);
     }
 
     function syncHud() {
@@ -537,6 +545,11 @@
        ----------------------------------------------------------------------- */
     function updateDirector(dt, tSec, targetPos, isInCar, inRaceScreen) {
       updateCombatBgm(dt, inRaceScreen);
+      const _s = getSfx ? getSfx() : null;
+      if (_s && _s.updateBossRotor) {
+        const rotorOn = !!(boss && boss.alive && director.matchState === 'playing' && inRaceScreen);
+        _s.updateBossRotor(rotorOn, rotorOn ? boss.pos : null, rotorOn ? (boss.hp / boss.maxHp < 0.5) : false);
+      }
       if (director.matchState !== 'playing' || !inRaceScreen) return;
 
       director.matchTime += dt;
@@ -668,6 +681,7 @@
               bm.position.copy(origin); bm.lookAt(origin.clone().add(aimDir));
               directorGroup.add(bm);
               bossBullets.push({ mesh: bm, pos: origin, vel: aimDir.multiplyScalar(145), life: 1.4 });
+              if (_s && _s.playBossMinigun) _s.playBossMinigun(origin);
             }
           }
 
@@ -722,6 +736,7 @@
               boss.laserPhase = 1;
               boss.laserTimer = 0.95;
               boss.laserTarget.copy(targetPos);
+              if (_s && _s.playBossLaserCharge) _s.playBossLaserCharge(boss.pos);
               boss.patternCd = enraged ? 3.2 : 4.2;
             } else {
               // Pattern 4: Ground EMP Shockwave Ring (Jump over or hide behind cover!)

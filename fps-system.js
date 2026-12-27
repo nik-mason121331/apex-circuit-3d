@@ -285,8 +285,7 @@
       bGrp.position.copy(o); bGrp.lookAt(o.clone().add(d));
       scene.add(bGrp);
       enemyBullets.push({ mesh: bGrp, pos: o, vel: d.multiplyScalar(320), life: 0.9, visualOnly: true });
-      const dist = o.distanceTo(fps.pos);
-      playWeaponSfx(sfxType, Math.max(0.15, 0.85 - dist / 140));
+      playWeaponSfx(sfxType, 0.88, false, { pos: o, isEnemy: true });
     }
 
     function getPlayerNetState() {
@@ -420,8 +419,8 @@
       return curve;
     }
 
-    function playWeaponSfx(sfxType, gainScale = 1.0, suppressed = false) {
-      if (sfx) { sfx.playGunshot(sfxType, gainScale, suppressed); return; }
+    function playWeaponSfx(sfxType, gainScale = 1.0, suppressed = false, opts = {}) {
+      if (sfx) { sfx.playGunshot(sfxType, gainScale, suppressed, opts); return; }
       if (!isSoundOn()) return;
       const ctx = getAudioCtx();
       if (!ctx) return;
@@ -502,8 +501,8 @@
       } catch (e) {}
     }
 
-    function playShellClinkSfx(isShotgun = false) {
-      if (sfx) { sfx.playShellClink(isShotgun); return; }
+    function playShellClinkSfx(isShotgun = false, pos = null) {
+      if (sfx) { sfx.playShellClink(isShotgun, pos); return; }
       if (!isSoundOn()) return;
       const ctx = getAudioCtx();
       if (!ctx) return;
@@ -520,8 +519,8 @@
       } catch (e) {}
     }
 
-    function playExplosionSfx(dist) {
-      if (sfx) { sfx.playExplosion(dist < 60); return; }
+    function playExplosionSfx(dist, pos = null) {
+      if (sfx) { sfx.playExplosion(dist < 60, pos); return; }
       if (!isSoundOn()) return;
       const ctx = getAudioCtx();
       if (!ctx) return;
@@ -564,8 +563,8 @@
       } catch (e) {}
     }
 
-    function playWaterSplashSfx(big = false) {
-      if (sfx) { sfx.playImpact('water'); return; }
+    function playWaterSplashSfx(big = false, pos = null) {
+      if (sfx) { sfx.playImpact('water', pos); return; }
       if (!isSoundOn()) return;
       const ctx = getAudioCtx();
       if (!ctx) return;
@@ -580,8 +579,8 @@
       } catch (e) {}
     }
 
-    function playSurfaceImpactSfx(surfaceMat) {
-      if (sfx) { sfx.playImpact(surfaceMat); return; }
+    function playSurfaceImpactSfx(surfaceMat, pos = null) {
+      if (sfx) { sfx.playImpact(surfaceMat, pos); return; }
       if (!isSoundOn()) return;
       const ctx = getAudioCtx();
       if (!ctx) return;
@@ -688,6 +687,7 @@
       standStillTimer: 0,
       noStopZapCd: 0,
       breachHintCd: 0,
+      spikeTickAcc: 0,
       lastPosX: 0,
       lastPosZ: 0
     };
@@ -841,7 +841,8 @@
         sector8State.highestUnlockedRoom = Math.max(sector8State.highestUnlockedRoom, roomId + 1);
         if (arenaSystem.unlockRoomExit) arenaSystem.unlockRoomExit(roomId);
         const nextRm = rooms[roomId + 1];
-        if (sfx && sfx.playBlastDoorOpen) sfx.playBlastDoorOpen();
+        const doorPos = rm.blastDoor ? new THREE.Vector3(rm.blastDoor.x, 2.0, rm.blastDoor.z) : null;
+        if (sfx && sfx.playBlastDoorOpen) sfx.playBlastDoorOpen(doorPos);
         fps.camShake = Math.min(0.24, fps.camShake + 0.085);
         pushKillFeed(`★ [${rm.code}] 미션 클리어! +100P · 출구 개방 → [${nextRm.code}] ${nextRm.name}`, 'head');
         showSectorCallout(`SECTOR ${rm.code} CLEAR · +100P`, '방폭문 개방 완료!', `보상 금고 선택 후 ▸ [${nextRm.code}] ${nextRm.name} 이동`, 'clear');
@@ -1761,12 +1762,12 @@
           }
         }
       }
-      if (broke && sfx) sfx.playGlassShatter();
+      if (broke && sfx) sfx.playGlassShatter(pos);
     }
 
     function throwUtility(type) {
       if (!fps.active || fps.armoryOpen) return false;
-      if ((fps.utilities[type] || 0) <= 0) { if (sfx) sfx.playDryFire(); return false; }
+      if ((fps.utilities[type] || 0) <= 0) { if (sfx) sfx.playDryFire(currentVM ? currentVM.meta.sfxType : 'pistol'); return false; }
       fps.utilities[type]--;
       const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
       const origin = camera.position.clone().addScaledVector(dir, 0.75);
@@ -1793,7 +1794,7 @@
         fuse: type === 'flash' ? 1.05 : (type === 'smoke' ? 1.15 : 1.75),
         bounced: false
       });
-      if (sfx) sfx.playKnifeSlash();
+      if (sfx) { if (sfx.playGrenadeThrow) sfx.playGrenadeThrow(); else sfx.playKnifeSlash(); }
       fps.recoilKick = Math.min(0.16, fps.recoilKick + 0.09);
       updateFPSHud();
       return true;
@@ -1839,7 +1840,7 @@
       cGrp.position.copy(plantPos);
       scene.add(cGrp);
       plantedC4s.push({ mesh: cGrp, blinkMesh: led, pos: plantPos });
-      if (sfx) sfx.playC4Beep();
+      if (sfx) sfx.playC4Beep(plantPos);
       pushKillFeed('C4 설치 완료 — [E] 재입력으로 원격 폭파!', 'obj');
       updateFPSHud();
       return true;
@@ -1883,7 +1884,7 @@
           spawnSurfaceImpact(h.point, h.object.userData.surfaceMat || 'wood', new THREE.Vector3(0, 1, 0));
         } else if (arenaSystem && arenaSystem.damageCoverMesh) {
           const r = arenaSystem.damageCoverMesh(h.object, 999, h.point, raycaster.ray.direction);
-          if (r.isGlass && r.destroyed && sfx) sfx.playGlassShatter();
+          if (r.isGlass && r.destroyed && sfx) sfx.playGlassShatter(h.point);
         }
       }
 
@@ -2010,7 +2011,7 @@
       const distToCam = pos.distanceTo(camera.position);
       fps.camShake = Math.min(0.45, fps.camShake + Math.max(0.04, (1.0 - distToCam / 95) * 0.38));
       blastLight.position.set(pos.x, pos.y + 2.2, pos.z); blastLight.intensity = 18.0; blastLightTimer = 0.28;
-      playExplosionSfx(distToCam);
+      playExplosionSfx(distToCam, pos);
 
       if (pos.y <= 0.8 && getRoadPuddleWetness(pos.x, pos.z) > 0.14) {
         spawnWaterSplash(new THREE.Vector3(pos.x, 0.05, pos.z), 3.0);
@@ -2112,11 +2113,11 @@
         ring.position.set(pos.x, pos.y + 0.045, pos.z); scene.add(ring);
         shockRings.push({ mesh: ring, life: 0.60 + r * 0.18, maxLife: 0.60 + r * 0.18, growSpeed: (4.6 + r * 2.0) * Math.sqrt(power) });
       }
-      playWaterSplashSfx(power > 1.8);
+      playWaterSplashSfx(power > 1.8, pos);
     }
 
     function spawnSurfaceImpact(pos, surfaceMat, worldNormal) {
-      playSurfaceImpactSfx(surfaceMat);
+      playSurfaceImpactSfx(surfaceMat, pos);
       if (surfaceMat === 'metal') {
         for (let i = 0; i < 8; i++) {
           const sm = new THREE.Mesh(sparkGeo, i % 2 === 0 ? sharedSparkGold : sharedSparkWhite);
@@ -2350,10 +2351,12 @@
       fps.camShake = Math.min(0.28, fps.camShake + 0.10);
       if (attackerPos) showDirectionalDamage(attackerPos);
       playHitSfx('hurt');
+      const prevArmor = fps.armor;
       if (fps.armor > 0) {
         const absorb = Math.min(fps.armor, Math.ceil(amount * 0.65));
         fps.armor -= absorb;
         fps.hp -= (amount - absorb);
+        if (prevArmor > 0 && fps.armor <= 0 && sfx && sfx.playArmorBreak) sfx.playArmorBreak();
       } else {
         fps.hp -= amount;
       }
@@ -2422,7 +2425,7 @@
         if (isHead && bot.rig && bot.rig.helmetGroup) {
           bot.rig.helmetGroup.visible = false;
           spawnFlyingHelmet(bot.pos, hitDir, bot.isHvt || bot.role === 'heavy');
-          if (sfx && sfx.playHelmetPop) sfx.playHelmetPop();
+          if (sfx && sfx.playHelmetPop) sfx.playHelmetPop(bot.pos);
         }
         // True Physics Ragdoll Launch Velocity & Spin from Killing Ballistic Momentum!
         const launch = Math.min(22, Math.max(5.5, knockForce * 1.28));
@@ -3023,7 +3026,7 @@
           const res = physicsWorld.hitBodyWithBullet(pBody, h.point, curDir, impulse || 80, curDmg);
           spawnImpactFlash(h.point, false);
           if (res.isLight) {
-            if (sfx) sfx.playGlassShatter();
+            if (sfx) sfx.playGlassShatter(h.point);
             spawnSurfaceImpact(h.point, 'metal', worldNormal);
             break;
           } else if (res.explosive) {
@@ -3070,7 +3073,7 @@
             arenaSystem.disableFuseBox(ud.fuseBox);
             spawnImpactFlash(h.point, true);
             spawnSurfaceImpact(h.point, 'metal', worldNormal);
-            if (sfx) sfx.playGlassShatter();
+            if (sfx) sfx.playGlassShatter(h.point);
             if (onAwardPoints) onAwardPoints(30);
             flashHitMarker('head');
             pushKillFeed('⚡ 전력 배전반 파괴! 해당 구역 레이저·포탑 정지 +30P', 'obj');
@@ -3079,7 +3082,7 @@
             const on = arenaSystem.toggleTacticalSwitch(ud.tacSwitch);
             spawnImpactFlash(h.point, false);
             spawnSurfaceImpact(h.point, 'metal', worldNormal);
-            if (sfx) sfx.playEquipSfx();
+            if (sfx) { if (sfx.playSwitchClick) sfx.playSwitchClick(h.point); else sfx.playEquipSfx(); }
             flashHitMarker('hit');
             pushKillFeed(ud.tacSwitch.kind === 'shutter'
               ? (on ? '🛡 어센트 방탄 셔터 전개! 적 사선 차단!' : '🛡 방탄 셔터 개방!')
@@ -3104,7 +3107,7 @@
             cam.alive = false; cam.group.visible = false; cam.head.visible = false;
             spawnImpactFlash(h.point, true);
             spawnSurfaceImpact(h.point, 'metal', worldNormal);
-            if (sfx) sfx.playGlassShatter();
+            if (sfx) sfx.playGlassShatter(h.point);
             if (onAwardPoints) onAwardPoints(25);
             flashHitMarker('head');
             pushKillFeed('★ 감시 카메라 무력화! 은신 확보 +25P', 'obj');
@@ -3130,19 +3133,20 @@
               }
               break;
             } else if (dmgRes.isGlass && dmgRes.destroyed) {
-              if (sfx) sfx.playGlassShatter();
+              if (sfx) sfx.playGlassShatter(h.point);
               curOrig = h.point.clone().addScaledVector(curDir, 0.30);
               curVisStart = h.point.clone();
               continue;
             } else if (penLeft > 0 && surf === 'wood' && dmgRes.destroyed) {
               spawnSurfaceImpact(h.point, 'wood', worldNormal);
+              if (sfx && sfx.playCrateBreak) sfx.playCrateBreak(h.point);
               penLeft--; curDmg *= 0.72;
               curOrig = h.point.clone().addScaledVector(curDir, 0.55);
               curVisStart = h.point.clone();
               continue;
             } else {
               spawnSurfaceImpact(h.point, surf, worldNormal);
-              if (dmgRes.destroyed) playSurfaceImpactSfx('wood');
+              if (dmgRes.destroyed) { if (sfx && sfx.playCrateBreak) sfx.playCrateBreak(h.point); else playSurfaceImpactSfx('wood', h.point); }
               const grazing = Math.abs(curDir.dot(worldNormal));
               if (ricLeft > 0 && (surf === 'metal' || surf === 'concrete') && grazing < 0.36) {
                 ricLeft--; curDmg *= 0.65;
@@ -3212,7 +3216,7 @@
         currentVM.flashGrp.scale.setScalar(fSc);
       }
       spawnSmokePuff(muzzleWorld, new THREE.Vector3((Math.random() - 0.5) * 0.45, 0.85, (Math.random() - 0.5) * 0.45), 0.10, 0.44, 0.38, 0xb6becb, mods.suppressed ? 0.12 : 0.32);
-      playWeaponSfx(meta.sfxType, 1.0, mods.suppressed);
+      playWeaponSfx(meta.sfxType, 1.0, mods.suppressed, { magRemaining: fps.mags[wId] });
 
       // Exact Camera Center Ray (0ms Frame-0 Instant Hitscan for Pistol/AR/Shotgun/Barrett!)
       raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
@@ -3906,7 +3910,7 @@
               const tl = new THREE.Mesh(trailGeo, enemyTrailMat); tl.position.z = -0.78; bGrp.add(tl);
               bGrp.position.copy(mOrigin); bGrp.lookAt(mOrigin.clone().add(aimDir)); scene.add(bGrp);
               enemyBullets.push({ mesh: bGrp, pos: mOrigin, vel: aimDir.multiplyScalar(205), dmg: e.bulletDmg, life: 1.2, shooterPos: e.pos.clone() });
-              playWeaponSfx('barrett', Math.max(0.20, 0.72 - dToPlayer / 150));
+              playWeaponSfx('barrett', 0.92, false, { pos: e.pos, isEnemy: true });
             }
           } else {
             // Assault / Rusher / Heavy: Indoor defenders hold tactical angles; street bots strafe & crouch-peek!
@@ -3932,7 +3936,7 @@
               const tl = new THREE.Mesh(trailGeo, enemyTrailMat); tl.position.z = -0.78; bGrp.add(tl);
               bGrp.position.copy(mOrigin); bGrp.lookAt(mOrigin.clone().add(aimDir)); scene.add(bGrp);
               enemyBullets.push({ mesh: bGrp, pos: mOrigin, vel: aimDir.multiplyScalar(114), dmg: e.bulletDmg || 6, life: 1.4, shooterPos: e.pos.clone() });
-              playWeaponSfx(e.role === 'rusher' ? 'shotgun' : 'ar', Math.max(0.14, 0.52 - dToPlayer / 140));
+              playWeaponSfx(e.role === 'rusher' ? 'shotgun' : 'ar', 0.82, false, { pos: e.pos, isEnemy: true });
             }
           }
         } else {
@@ -3989,12 +3993,12 @@
         const fY = arenaSystem ? arenaSystem.getFloorHeightAt(g.pos.x, g.pos.z, g.pos.y + 0.3).y : 0;
         if (g.pos.y <= fY + 0.08) {
           g.pos.y = fY + 0.08;
-          if (Math.abs(g.vel.y) > 1.8) { if (sfx) sfx.playGrenadeBounce(); g.bounced = true; }
+          if (Math.abs(g.vel.y) > 1.8) { if (sfx) sfx.playGrenadeBounce(g.pos); g.bounced = true; }
           g.vel.y *= -0.42; g.vel.x *= 0.64; g.vel.z *= 0.64;
         }
         if (arenaSystem && arenaSystem.resolveCircleCollision(g.pos, 0.22, false).hitWall) {
           g.vel.x *= -0.45; g.vel.z *= -0.45;
-          if (sfx) sfx.playGrenadeBounce();
+          if (sfx) sfx.playGrenadeBounce(g.pos);
         }
         g.mesh.position.copy(g.pos);
         g.mesh.rotation.x += dt * 7; g.mesh.rotation.z += dt * 5;
@@ -4106,8 +4110,9 @@
             const px = l.x1 + abX * t, pz = l.z1 + abZ * t;
             if (Math.hypot(fps.pos.x - px, fps.pos.z - pz) < 0.56 && sector8State.laserZapCd <= 0) {
               sector8State.laserZapCd = 0.65;
-              if (sfx) sfx.playZoneZap();
-              damagePlayer(14, tSec, new THREE.Vector3(px, l.y, pz));
+              const lPos = new THREE.Vector3(px, l.y, pz);
+              if (sfx && sfx.playLaserZap) sfx.playLaserZap(lPos); else if (sfx) sfx.playZoneZap(lPos);
+              damagePlayer(14, tSec, lPos);
               pushKillFeed('⚡ 보안 레이저 피격! 배전반 사격 또는 슬라이드[C]/점프 회피!', 'head');
             }
           }
@@ -4145,7 +4150,7 @@
                   const tl = new THREE.Mesh(trailGeo, enemyTrailMat); tl.position.z = -0.78; bGrp.add(tl);
                   bGrp.position.copy(tur.pos); bGrp.lookAt(tur.pos.clone().add(dir)); scene.add(bGrp);
                   enemyBullets.push({ mesh: bGrp, pos: tur.pos.clone(), vel: dir.multiplyScalar(140), dmg: 9, life: 1.0, shooterPos: tur.pos.clone() });
-                  playWeaponSfx('ar', 0.42);
+                  playWeaponSfx('ar', 0.72, false, { pos: tur.pos, isEnemy: true });
                 }
               }
             } else {
@@ -4178,15 +4183,21 @@
             }
             if (spotted) {
               cam.alertGauge = Math.min(1.15, cam.alertGauge + dt);
-              if (cam.coneMesh && cam.coneMesh.material) cam.coneMesh.material.color.setHex(0xef4444);
+              if (cam.coneMesh && cam.coneMesh.material) {
+                if (cam.coneMesh.material.uniforms && cam.coneMesh.material.uniforms.uColor) cam.coneMesh.material.uniforms.uColor.value.setHex(0xef4444);
+                else if (cam.coneMesh.material.color) cam.coneMesh.material.color.setHex(0xef4444);
+              }
               if (cam.alertGauge >= 1.1) {
                 cam.alarmTriggered = true;
-                if (sfx) sfx.playZoneHorn();
+                if (sfx && sfx.playCameraAlarm) sfx.playCameraAlarm(cam.pos); else if (sfx) sfx.playZoneHorn();
                 spawnRoomReinforcements(cam.roomId, 3, '⚠ 감시 카메라 경보 발동! 정예 증원 3명 투입!', false);
               }
             } else {
               cam.alertGauge = Math.max(0, cam.alertGauge - dt * 0.8);
-              if (cam.coneMesh && cam.coneMesh.material) cam.coneMesh.material.color.setHex(0xfacc15);
+              if (cam.coneMesh && cam.coneMesh.material) {
+                if (cam.coneMesh.material.uniforms && cam.coneMesh.material.uniforms.uColor) cam.coneMesh.material.uniforms.uColor.value.setHex(0xfacc15);
+                else if (cam.coneMesh.material.color) cam.coneMesh.material.color.setHex(0xfacc15);
+              }
             }
           }
         }
@@ -4202,7 +4213,7 @@
               fps.yaw = tp.outYaw;
               fps.fovKick = Math.min(14, fps.fovKick + 12);
               sector8State.teleporterCd = 3.0;
-              playDashSfx(true);
+              if (sfx && sfx.playTeleporter) sfx.playTeleporter(); else playDashSfx(true);
               pushKillFeed('⚡ 단방향 텔레포터 우회 이동!', 'obj');
               break;
             }
@@ -4228,7 +4239,7 @@
               const zl = zlList[i];
               if (Math.hypot(fps.pos.x - zl.x, fps.pos.z - zl.z) < 1.25 && footNow < zl.yHigh - 0.8) {
                 sector8State.ziplineTarget = zl;
-                playDashSfx(true);
+                if (sfx && sfx.playZipline) sfx.playZipline(); else playDashSfx(true);
                 pushKillFeed('▲ 수직 짚라인 상승 — 2층 헤븐 진입!', 'obj');
                 break;
               }
@@ -4273,6 +4284,12 @@
         if (sector8State.extractionActive && !sector8State.extractionDone) {
           // GIMMICK 7: ROOM 08 FINAL 30-SECOND EXTRACTION COUNTDOWN!
           sector8State.extractionTimer = Math.max(0, sector8State.extractionTimer - rawDt);
+          sector8State.spikeTickAcc += rawDt;
+          const tickInt = sector8State.extractionTimer <= 6.0 ? 0.5 : 1.0;
+          if (sector8State.spikeTickAcc >= tickInt) {
+            sector8State.spikeTickAcc = 0;
+            if (sfx && sfx.playSpikeTick) sfx.playSpikeTick(sector8State.extractionTimer <= 6.0);
+          }
           const pod = arenaSystem.getExtractionPod ? arenaSystem.getExtractionPod() : null;
           const distPod = pod ? Math.hypot(fps.pos.x - pod.x, fps.pos.z - pod.z) : 99;
           titleText = `★ 최종 탈출! 헬기장 포드로 이동 (${Math.round(distPod)}m) · 남은 시간 ${sector8State.extractionTimer.toFixed(1)}초`;
@@ -4306,6 +4323,12 @@
             titleText = `[${curRm.code}] 무피격 거점 사수 · ${m.holdTimer.toFixed(1)} / 15.0초 ${inCap ? '(유지 중!)' : `(${Math.round(dCap)}m)`} · 적 ${rmAlive}`;
           } else if (m.type === 'spike_defuse') {
             m.spikeTimer = Math.max(0, m.spikeTimer - rawDt);
+            sector8State.spikeTickAcc += rawDt;
+            const sInt = m.spikeTimer <= 8.0 ? 0.5 : 1.0;
+            if (sector8State.spikeTickAcc >= sInt) {
+              sector8State.spikeTickAcc = 0;
+              if (sfx && sfx.playSpikeTick) sfx.playSpikeTick(m.spikeTimer <= 8.0);
+            }
             let doneCnt = 0;
             curRm.cores.forEach(c => {
               if (c.state === 'done') { doneCnt++; return; }
@@ -4462,9 +4485,15 @@
           spawnSurfaceImpact(h.point, (h.object.userData && h.object.userData.surfaceMat) || 'concrete', wn);
         } else {
           eb.pos.add(step); eb.mesh.position.copy(eb.pos);
-          if (!eb.visualOnly && fps.active && eb.pos.distanceTo(fps.pos) < 0.72) {
-            dead = true;
-            damagePlayer(eb.dmg || 11, tSec, eb.shooterPos || eb.pos);
+          if (fps.active) {
+            const dToP = eb.pos.distanceTo(fps.pos);
+            if (!eb.visualOnly && dToP < 0.72) {
+              dead = true;
+              damagePlayer(eb.dmg || 11, tSec, eb.shooterPos || eb.pos);
+            } else if (!eb.whizzed && dToP < 3.6 && dToP >= 0.72) {
+              eb.whizzed = true;
+              if (sfx && sfx.playBulletWhiz) sfx.playBulletWhiz(eb.pos);
+            }
           }
         }
         if (dead || eb.life <= 0) { scene.remove(eb.mesh); enemyBullets.splice(i, 1); }
@@ -4574,7 +4603,7 @@
             const pBody = h.object.userData.physicsBody;
             const res = physicsWorld.hitBodyWithBullet(pBody, h.point, dir, b.impulse || 70, b.damage);
             if (res.isLight) {
-              if (sfx) sfx.playGlassShatter();
+              if (sfx) sfx.playGlassShatter(h.point);
               spawnSurfaceImpact(h.point, 'metal', worldNormal);
             } else if (res.explosive) {
               spawnVolumetricExplosion(pBody.pos, 13.5, true);
@@ -4615,14 +4644,14 @@
             if (arenaSystem && arenaSystem.isSector8 && ud.fuseBox && !ud.fuseBox.broken) {
               arenaSystem.disableFuseBox(ud.fuseBox);
               spawnSurfaceImpact(h.point, 'metal', worldNormal);
-              if (sfx) sfx.playGlassShatter();
+              if (sfx) sfx.playGlassShatter(h.point);
               if (onAwardPoints) onAwardPoints(30);
               flashHitMarker(true);
               pushKillFeed('⚡ 전력 배전반 파괴! 해당 구역 레이저·포탑 정지 +30P', 'obj');
             } else if (arenaSystem && arenaSystem.isSector8 && ud.tacSwitch) {
               const on = arenaSystem.toggleTacticalSwitch(ud.tacSwitch);
               spawnSurfaceImpact(h.point, 'metal', worldNormal);
-              if (sfx) sfx.playEquipSfx();
+              if (sfx) { if (sfx.playSwitchClick) sfx.playSwitchClick(h.point); else sfx.playEquipSfx(); }
               flashHitMarker(false);
               pushKillFeed(ud.tacSwitch.kind === 'shutter'
                 ? (on ? '🛡 어센트 방탄 셔터 전개! 적 사선 차단!' : '🛡 방탄 셔터 개방!')
@@ -4642,7 +4671,7 @@
               const cam = ud.secCamera;
               cam.alive = false; cam.group.visible = false; cam.head.visible = false;
               spawnSurfaceImpact(h.point, 'metal', worldNormal);
-              if (sfx) sfx.playGlassShatter();
+              if (sfx) sfx.playGlassShatter(h.point);
               if (onAwardPoints) onAwardPoints(25);
               flashHitMarker(true);
               pushKillFeed('★ 감시 카메라 무력화! 은신 확보 +25P', 'obj');
@@ -4663,12 +4692,13 @@
                     pushKillFeed('균열 우회로 벽 — 세열 수류탄 [G] 또는 RPG로 폭파 가능!', 'obj');
                   }
                 } else if (dmgRes.isGlass && dmgRes.destroyed) {
-                  if (sfx) sfx.playGlassShatter();
+                  if (sfx) sfx.playGlassShatter(h.point);
                   hit = false;
                   b.pos.copy(h.point).addScaledVector(dir, 0.32);
                   b.mesh.position.copy(b.pos);
                 } else if (b.penetration > 0 && surf === 'wood' && dmgRes.destroyed) {
                   spawnSurfaceImpact(h.point, 'wood', worldNormal);
+                  if (sfx && sfx.playCrateBreak) sfx.playCrateBreak(h.point);
                   b.penetration--;
                   b.damage *= 0.72;
                   hit = false;
@@ -4676,7 +4706,7 @@
                   b.mesh.position.copy(b.pos);
                 } else {
                   spawnSurfaceImpact(h.point, surf, worldNormal);
-                  if (dmgRes.destroyed) playSurfaceImpactSfx('wood');
+                  if (dmgRes.destroyed) { if (sfx && sfx.playCrateBreak) sfx.playCrateBreak(h.point); else playSurfaceImpactSfx('wood', h.point); }
                   const grazing = Math.abs(dir.dot(worldNormal));
                   if (b.ricochetsLeft > 0 && (surf === 'metal' || surf === 'concrete') && grazing < 0.36) {
                     b.ricochetsLeft--;
@@ -4782,7 +4812,7 @@
         const fY = arenaSystem ? arenaSystem.getFloorHeightAt(sc.mesh.position.x, sc.mesh.position.z, sc.mesh.position.y).y : 0;
         if (sc.mesh.position.y <= fY + 0.025) {
           sc.mesh.position.y = fY + 0.025;
-          if (!sc.bounced) { sc.bounced = true; playShellClinkSfx(sc.isRed); }
+          if (!sc.bounced) { sc.bounced = true; playShellClinkSfx(sc.isRed, sc.mesh.position); }
           sc.vel.y *= -0.44; sc.vel.x *= 0.58; sc.vel.z *= 0.58; sc.rotVel.multiplyScalar(0.5);
         }
         sc.mesh.rotation.x += sc.rotVel.x * dt; sc.mesh.rotation.y += sc.rotVel.y * dt; sc.mesh.rotation.z += sc.rotVel.z * dt;
@@ -4953,6 +4983,7 @@
       }
 
       // Camera Transform (1st-Person OR 3rd-Person Over-The-Shoulder via [P]!) + Blue Zone Update!
+      if (sfx && sfx.updateListener) sfx.updateListener(fps.pos, fps.yaw);
       if (fps.healCooldown > 0) fps.healCooldown = Math.max(0, fps.healCooldown - rawDt);
       if (fps.hp > 0 && fps.hp <= 30) {
         fps.heartbeatAcc += rawDt;
@@ -5365,6 +5396,8 @@
       triggerBossArrivalFX,
       playDeployCue: () => { if (sfx && sfx.playDeployCue) sfx.playDeployCue(); },
       playRoundBanner: (won) => { if (sfx && sfx.playRoundBanner) sfx.playRoundBanner(won); },
+      getSoundEngine: () => sfx,
+      preloadAudio: () => { if (sfx && sfx.preload) sfx.preload(); },
       getMatchMetrics: () => ({
         shotsFired: fps.shotsFired,
         shotsHit: fps.shotsHit,
@@ -5418,7 +5451,7 @@
           return;
         }
         if (body.lightBulb) {
-          if (sfx) sfx.playGlassShatter();
+          if (sfx) sfx.playGlassShatter(p);
           for (let k = 0; k < 8; k++) {
             const sm = new THREE.Mesh(sparkGeo, sharedSparkWhite);
             sm.position.copy(p); scene.add(sm);
@@ -5426,7 +5459,8 @@
           }
           return;
         }
-        playSurfaceImpactSfx(body.matType || 'wood');
+        if (sfx && sfx.playCrateBreak && (!body.matType || body.matType === 'wood')) sfx.playCrateBreak(p);
+        else playSurfaceImpactSfx(body.matType || 'wood', p);
         const debMat = body.matType === 'metal' ? sharedDebrisMetal : sharedDebrisWood;
         for (let k = 0; k < 10; k++) {
           const deb = new THREE.Mesh(dropGeo, debMat);

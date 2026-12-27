@@ -1839,6 +1839,7 @@
         getArenaSystem: () => arenaSystem,
         getAudioCtx: () => { initAudio(); return audio.ctx; },
         isSoundOn: () => state.soundOn,
+        getSfx: () => (fpsSystem && fpsSystem.getSoundEngine ? fpsSystem.getSoundEngine() : null),
         onExplosion: (pos, radius, chain) => fpsSystem.spawnVolumetricExplosion(pos, radius, chain),
         onDamagePlayer: (dmg, tSec) => fpsSystem.damagePlayer(dmg, tSec),
         onAwardPoints: (pts) => { player.points += pts; syncEconomyUI(); },
@@ -2177,6 +2178,7 @@
       function initAudio() {
         if (audio.ready) {
           if (audio.ctx.state === 'suspended') audio.ctx.resume();
+          if (fpsSystem && fpsSystem.preloadAudio) fpsSystem.preloadAudio();
           return;
         }
         const AC = window.AudioContext || window.webkitAudioContext;
@@ -2186,47 +2188,16 @@
         audio.master.gain.value = state.soundOn ? 0.35 : 0;
         audio.master.connect(audio.ctx.destination);
 
-        const engFilter = audio.ctx.createBiquadFilter();
-        engFilter.type = 'lowpass';
-        engFilter.frequency.value = 340;
-        audio.engGain = audio.ctx.createGain();
-        audio.engGain.gain.value = 0;
-
-        audio.engOsc1 = audio.ctx.createOscillator();
-        audio.engOsc1.type = 'sawtooth';
-        audio.engOsc1.frequency.value = 55;
-        audio.engOsc2 = audio.ctx.createOscillator();
-        audio.engOsc2.type = 'triangle';
-        audio.engOsc2.frequency.value = 110;
-
-        audio.engOsc1.connect(engFilter);
-        audio.engOsc2.connect(engFilter);
-        engFilter.connect(audio.engGain);
-        audio.engGain.connect(audio.master);
-        audio.engOsc1.start();
-        audio.engOsc2.start();
-
-        const buf = audio.ctx.createBuffer(1, audio.ctx.sampleRate * 2, audio.ctx.sampleRate);
-        const data = buf.getChannelData(0);
-        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-
-        const skidSrc = audio.ctx.createBufferSource();
-        skidSrc.buffer = buf; skidSrc.loop = true;
-        const skidFilter = audio.ctx.createBiquadFilter();
-        skidFilter.type = 'bandpass'; skidFilter.frequency.value = 1350; skidFilter.Q.value = 5.5;
-        audio.skidGain = audio.ctx.createGain(); audio.skidGain.gain.value = 0;
-        skidSrc.connect(skidFilter); skidFilter.connect(audio.skidGain); audio.skidGain.connect(audio.master);
-        skidSrc.start();
-
-        const boostSrc = audio.ctx.createBufferSource();
-        boostSrc.buffer = buf; boostSrc.loop = true;
-        const boostFilter = audio.ctx.createBiquadFilter();
-        boostFilter.type = 'bandpass'; boostFilter.frequency.value = 420; boostFilter.Q.value = 1.2;
-        audio.boostGain = audio.ctx.createGain(); audio.boostGain.gain.value = 0;
-        boostSrc.connect(boostFilter); boostFilter.connect(audio.boostGain); audio.boostGain.connect(audio.master);
-        boostSrc.start();
+        // Pure FPS build: zero dead background car oscillators/noise loops (safe no-op stubs only)
+        const noopParam = { value: 0, setTargetAtTime() {} };
+        audio.engOsc1 = { type: 'sawtooth', frequency: noopParam };
+        audio.engOsc2 = { type: 'triangle', frequency: noopParam };
+        audio.engGain = { gain: noopParam };
+        audio.skidGain = { gain: noopParam };
+        audio.boostGain = { gain: noopParam };
 
         audio.ready = true;
+        if (fpsSystem && fpsSystem.preloadAudio) fpsSystem.preloadAudio();
       }
 
       function playSFX(type) {
@@ -4523,6 +4494,8 @@
           const b = document.getElementById('btn-sound-toggle');
           if (b) b.textContent = state.soundOn ? 'SFX ON' : 'SFX OFF';
           if (audio.ready) audio.master.gain.value = state.soundOn ? 0.35 : 0;
+          const _s = fpsSystem && fpsSystem.getSoundEngine ? fpsSystem.getSoundEngine() : null;
+          if (_s && _s.updateListener) _s.updateListener();
           saveProfile();
           syncPauseSettingsUI();
         });
@@ -4582,7 +4555,20 @@
         state.soundOn = !state.soundOn;
         document.getElementById('btn-sound-toggle').textContent = state.soundOn ? 'SFX ON' : 'SFX OFF';
         if (audio.ready) audio.master.gain.value = state.soundOn ? 0.35 : 0;
+        const _s = fpsSystem && fpsSystem.getSoundEngine ? fpsSystem.getSoundEngine() : null;
+        if (_s && _s.updateListener) _s.updateListener();
         saveProfile();
+      });
+
+      // Delegated real tactical UI click feedback on menu/lobby/HUD buttons!
+      document.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+        if (!btn) return;
+        if (btn.id && (btn.id.startsWith('mfps-') || btn.id === 'btn-close-armory' || btn.id === 'btn-pause-resume')) return;
+        if (btn.classList && (btn.classList.contains('arm-card') || btn.classList.contains('gs-part-card') || btn.classList.contains('util-buy-card'))) return;
+        initAudio();
+        const _s = fpsSystem && fpsSystem.getSoundEngine ? fpsSystem.getSoundEngine() : null;
+        if (_s && _s.playUiClick) _s.playUiClick();
       });
 
       // =========================================================
@@ -6246,6 +6232,8 @@
           state.soundOn = data.sound_on;
           document.getElementById('btn-sound-toggle').textContent = state.soundOn ? 'SFX ON' : 'SFX OFF';
           if (audio.ready) audio.master.gain.value = state.soundOn ? 0.35 : 0;
+          const _s = fpsSystem && fpsSystem.getSoundEngine ? fpsSystem.getSoundEngine() : null;
+          if (_s && _s.updateListener) _s.updateListener();
         }
         const mapKey = 'city';
         if (mapKey !== state.presetKey) loadPreset(mapKey, true);
@@ -7224,6 +7212,20 @@
         if (gameScreen === 'race') {
           // Pause world simulation cleanly while in [ESC] Tactical Pause OR [B] Armory Workbench!
           const uiPaused = (fpsSystem && (fpsSystem.fps.armoryOpen || fpsSystem.fps.paused));
+          const _sfx = (fpsSystem && fpsSystem.getSoundEngine) ? fpsSystem.getSoundEngine() : null;
+          if (_sfx && _sfx.updateAudioMix) {
+            const dir = combatDirector ? combatDirector.director : null;
+            const isBoss = !!(dir && dir.bossSpawned && !dir.bossKilled && dir.matchState === 'playing');
+            const inten = dir ? Math.min(1, ((dir.wantedLevel - 1) / 4) + (dir.feverTimer > 0 ? 0.25 : 0)) : 0.4;
+            _sfx.updateAudioMix({
+              inMatch: !dir || dir.matchState === 'playing',
+              isSector8: activeArenaImpl === sector8Arena,
+              isBoss,
+              intensity: inten,
+              paused: !!uiPaused,
+              bulletTime: !!(fpsSystem && fpsSystem.fps.bulletTimeActive)
+            });
+          }
           if (uiPaused) {
             postFX.render(scene, camera);
             return;
@@ -7316,6 +7318,8 @@
         if (fireflyPoints) {
           fireflyPoints.position.y = Math.sin(now * 0.0018) * 1.4;
         }
+        const _sfxOut = (fpsSystem && fpsSystem.getSoundEngine) ? fpsSystem.getSoundEngine() : null;
+        if (_sfxOut && _sfxOut.updateAudioMix) _sfxOut.updateAudioMix({ inMatch: false });
         postFX.speedFactor = 0.0;
         postFX.boostFactor = 0.0;
 
