@@ -9,13 +9,31 @@
   'use strict';
 
   const MODEL_MANIFEST = {
-    // Wave 1: 5 Photorealistic PBR Hero Weapons (inhabitants/sint-3d CC-BY-4.0)
-    // Verified binary bounds: all 5 have length along Z with muzzle at +Z -> rotY: Math.PI aligns muzzle to -Z!
-    w0: { url: 'assets/models/w_pistol.glb',   rotY: Math.PI, vmLen: 0.29, vmOff: [0, 0.002, -0.05], dropLen: 0.36, shopLen: 0.34, shopRot: [0.06, -Math.PI * 0.5 + 0.32, 0] },
-    w1: { url: 'assets/models/w_ar.glb',       rotY: Math.PI, vmLen: 0.80, vmOff: [0, 0.010, -0.15], dropLen: 0.96, shopLen: 0.62, shopRot: [0.05, -Math.PI * 0.5 + 0.26, 0] },
-    w2: { url: 'assets/models/w_shotgun.glb',  rotY: Math.PI, vmLen: 0.88, vmOff: [0, 0.014, -0.19], dropLen: 1.02, shopLen: 0.64, shopRot: [0.05, -Math.PI * 0.5 + 0.26, 0] },
-    w3: { url: 'assets/models/w_sniper.glb',   rotY: Math.PI, vmLen: 1.04, vmOff: [0, 0.012, -0.22], dropLen: 1.18, shopLen: 0.68, shopRot: [0.05, -Math.PI * 0.5 + 0.24, 0] },
-    w4: { url: 'assets/models/w_rpg.glb',      rotY: Math.PI, vmLen: 1.02, vmOff: [0, 0.024, -0.18], dropLen: 1.12, shopLen: 0.66, shopRot: [0.05, -Math.PI * 0.5 + 0.24, 0] },
+    // Wave 1: 4 Studio Hard-Surface Multi-Mesh CC0 PBR Firearms (3DModelsCC0 / BoQsc CC0-1.0)
+    // Verified binary bounds: all 4 point straight down -Z (rotY: 0); vmOff calibrated to exact top-rail height!
+    w0: {
+      url: 'assets/models/w_pistol.glb', rotY: 0, sideRotY: -Math.PI * 0.5,
+      vmLen: 0.27, vmOff: [0, -0.032, -0.075], dropLen: 0.34,
+      shopLen: 0.36, shopRot: [0.08, -Math.PI * 0.5 + 0.34, 0]
+    },
+    w1: {
+      url: 'assets/models/w_ar.glb', rotY: 0, sideRotY: -Math.PI * 0.5,
+      vmLen: 0.80, vmOff: [0, -0.006, -0.28], dropLen: 0.96,
+      shopLen: 0.66, shopRot: [0.06, -Math.PI * 0.5 + 0.28, 0],
+      opticHideNodes: ['Sight', 'Sight_2', 'Switch1', 'Switch2']
+    },
+    w2: {
+      url: 'assets/models/w_shotgun.glb', rotY: 0, sideRotY: -Math.PI * 0.5,
+      vmLen: 0.88, vmOff: [0, -0.003, -0.30], dropLen: 1.02,
+      shopLen: 0.68, shopRot: [0.06, -Math.PI * 0.5 + 0.26, 0]
+    },
+    w3: {
+      url: 'assets/models/w_sniper.glb', rotY: 0, sideRotY: -Math.PI * 0.5,
+      vmLen: 1.06, vmOff: [0, 0.036, -0.36], dropLen: 1.18,
+      shopLen: 0.72, shopRot: [0.06, -Math.PI * 0.5 + 0.24, 0],
+      opticHideNodes: ['Scope']
+    },
+    // Note: w4 (RPG-7) uses our crisp multi-part hard-surface machined PBR launcher in weapons-hd.js!
 
     // Wave 1B: 4 Photorealistic PBR Tactical Gear & Utilities
     u_frag:   { url: 'assets/models/u_frag.glb',   rotY: 0.3,  shopLen: 0.26, shopRot: [0.14, 0.45, -0.08] },
@@ -155,8 +173,8 @@
   function preloadAll() {
     if (preloadStarted) return;
     preloadStarted = true;
-    // Wave 1: 5 Hero Weapons + 4 Tactical Gear/Utilities load immediately!
-    const wave1 = ['w0', 'w1', 'w2', 'w3', 'w4', 'u_frag', 'u_recon', 'g_medkit', 'g_armor'];
+    // Wave 1: 4 Studio Hard-Surface PBR Weapons + 4 Tactical Gear/Utilities load immediately!
+    const wave1 = ['w0', 'w1', 'w2', 'w3', 'u_frag', 'u_recon', 'g_medkit', 'g_armor'];
     const wave2 = Object.keys(MODEL_MANIFEST).filter(k => !wave1.includes(k));
     wave1.forEach(k => loadKey(k));
     setTimeout(() => wave2.forEach(k => loadKey(k)), 220);
@@ -206,6 +224,12 @@
 
     wrapper.add(inner);
     wrapper.userData.assetKey = key;
+    if (spec.opticHideNodes && spec.opticHideNodes.length) {
+      const hideSet = new Set(spec.opticHideNodes);
+      const opticNodes = [];
+      clone.traverse(o => { if (o.name && hideSet.has(o.name)) opticNodes.push(o); });
+      wrapper.userData.opticHideNodes = opticNodes;
+    }
     return wrapper;
   }
 

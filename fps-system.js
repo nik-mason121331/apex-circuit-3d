@@ -2608,11 +2608,13 @@
       if (meta.id === 3 && (eq.optic === 'reddot' || eq.optic === 'holo')) adsFov = 42;
       const opticCfg = weaponsHD.getOpticAdsConfig
         ? weaponsHD.getOpticAdsConfig(meta, eq)
-        : { adsOffset: meta.adsOffset, aimY: -meta.adsOffset.y, hasScopeOverlay: meta.id === 3 || eq.optic === 'acog4x' || eq.optic === 'scope8x' || eq.optic === 'scope16x', scopeLabel: '' };
+        : { adsOffset: meta.adsOffset, aimY: -meta.adsOffset.y, hasScopeOverlay: meta.id === 3 || eq.optic === 'acog4x' || eq.optic === 'scope8x' || eq.optic === 'scope16x', opticMode: 'iron', hideViewmodel: meta.id === 3, scopeLabel: '' };
       return {
         recoilMult, spreadMult, reloadMult, adsFov, adsSpeedMult, suppressed,
         adsOffset: opticCfg.adsOffset,
         hasScopeOverlay: !!opticCfg.hasScopeOverlay,
+        opticMode: opticCfg.opticMode || 'iron',
+        hideViewmodel: opticCfg.hideViewmodel !== undefined ? !!opticCfg.hideViewmodel : !!opticCfg.hasScopeOverlay,
         scopeLabel: opticCfg.scopeLabel || '',
         magSize: Math.max(meta.magSize, Math.round(meta.magSize * magMult)),
         reloadSec: meta.reloadSec * reloadMult
@@ -3421,7 +3423,7 @@
       camera.rotation.order = 'XYZ'; camera.near = 0.5; camera.fov = 60; camera.updateProjectionMatrix();
 
       const hud = document.getElementById('fps-hud'); if (hud) hud.classList.remove('visible');
-      const scope = document.getElementById('fps-sniper-scope'); if (scope) scope.classList.remove('active');
+      const scope = document.getElementById('fps-sniper-scope'); if (scope) { scope.classList.remove('active', 'optic-open'); scope.style.opacity = '0'; }
       closeArmory();
       if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
     }
@@ -3592,65 +3594,39 @@
         cardsHtml += `
           <button type="button" class="gs-drawer-item detach" style="--i:${animIdx++}" data-action="detach">
             <span class="gs-di-x">✕</span>
-            <div class="gs-di-info"><strong>현재 파츠 장착 해제</strong><small>${SLOT_LABELS[slot]} 슬롯 비우기</small></div>
+            <div class="gs-di-info"><strong>장착 해제</strong></div>
           </button>
         `;
       }
-      if (ownedCompat.length === 0) {
+      ownedCompat.forEach(p => {
+        const cnt = getPartOwnedCount(p.id);
+        const isEq = curMountedId === p.id;
+        const img = getImg(`p_${p.id}`);
         cardsHtml += `
-          <div class="gs-drawer-empty" style="--i:${animIdx++}">
-            <div>보유한 <b>${SLOT_LABELS[slot]}</b> 파츠가 없습니다.</div>
-            <button type="button" class="gs-go-shop-btn" data-action="go-parts">[2] 파츠 구매로 이동 →</button>
-          </div>
+          <button type="button" class="gs-drawer-item${isEq ? ' mounted' : ''}" style="--i:${animIdx++}" data-part="${p.id}">
+            <div class="gs-di-thumb">${img ? `<img src="${img}" alt="${p.name}">` : ''}</div>
+            <div class="gs-di-info"><strong>${p.name}</strong></div>
+            <span class="gs-di-cnt">${isEq ? '장착됨' : `×${cnt}`}</span>
+          </button>
         `;
-      } else {
-        ownedCompat.forEach(p => {
-          const cnt = getPartOwnedCount(p.id);
-          const isEq = curMountedId === p.id;
-          const img = getImg(`p_${p.id}`);
-          cardsHtml += `
-            <button type="button" class="gs-drawer-item${isEq ? ' mounted' : ''}" style="--i:${animIdx++}" data-part="${p.id}">
-              <div class="gs-di-thumb">${img ? `<img src="${img}" alt="${p.name}">` : ''}</div>
-              <div class="gs-di-info">
-                <strong>${p.name}</strong>
-                <small>${p.summary || SLOT_LABELS[slot]}</small>
-              </div>
-              <span class="gs-di-cnt">${isEq ? '장착됨' : `×${cnt}`}</span>
-            </button>
-          `;
-        });
+      });
+
+      if (!cardsHtml) {
+        drawer.classList.remove('open');
+        drawer.innerHTML = '';
+        return;
       }
 
-      drawer.innerHTML = `
-        <div class="gs-drawer-head">
-          <div>
-            <span class="gs-dh-tag">MOUNT POINT // ${slot.toUpperCase()}</span>
-            <h3>${SLOT_LABELS[slot]} 부착물 선택</h3>
-          </div>
-          <button type="button" class="gs-drawer-close" data-action="close">✕</button>
-        </div>
-        <div class="gs-drawer-list">${cardsHtml}</div>
-      `;
+      drawer.innerHTML = `<div class="gs-drawer-list">${cardsHtml}</div>`;
       drawer.classList.remove('open');
       // Force reflow so staggered "좌라락" slide-in replays cleanly when switching slots!
       void drawer.offsetWidth;
       drawer.classList.add('open');
 
-      drawer.querySelectorAll('[data-action="close"]').forEach(b => b.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        fps.gunsmithZoomSlot = null;
-        syncGunsmithDynamicParts(ws, wId);
-      }));
       drawer.querySelectorAll('[data-action="detach"]').forEach(b => b.addEventListener('click', (ev) => {
         ev.stopPropagation();
         detachSlotOnWeapon(wId, slot);
         syncGunsmithDynamicParts(ws, wId, slot);
-      }));
-      drawer.querySelectorAll('[data-action="go-parts"]').forEach(b => b.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        fps.gunsmithZoomSlot = null;
-        fps.shopTab = 'parts';
-        renderArmoryGrid();
       }));
       drawer.querySelectorAll('[data-part]').forEach(b => b.addEventListener('click', (ev) => {
         ev.stopPropagation();
@@ -3664,32 +3640,15 @@
     function syncGunsmithDynamicParts(ws, wId, flashSlot = null) {
       if (!ws) return;
       const getImg = (k) => (weaponsHD.getShopPreview ? weaponsHD.getShopPreview(k) : '');
-      const wmCur = weaponsHD.WEAPON_CATALOG[wId];
       const eq = fps.equippedAttachments[wId] || {};
-      const mods = getWeaponMods(wId);
       const cat = weaponsHD.ATTACHMENT_CATALOG || [];
 
-      // 1) Update Weapon Side-Profile Image (in case real PBR GLB finished async render!)
+      // 1) Update Weapon Side-Profile Image
       const sideImg = ws.querySelector('#gs-side-img');
       const sideUrl = getImg(`side_w${wId}`) || getImg(`w${wId}`);
       if (sideImg && sideUrl && sideImg.src !== sideUrl) sideImg.src = sideUrl;
 
-      // 2) Update Live Telemetry Bar
-      const statsEl = ws.querySelector('#gs-live-stats');
-      if (statsEl) {
-        const recRed = Math.round((1 - mods.recoilMult) * 100);
-        const accBoost = Math.round((1 - mods.spreadMult) * 100);
-        const relRed = Math.round((1 - mods.reloadSec / wmCur.reloadSec) * 100);
-        statsEl.innerHTML = `
-          <span>탄창 <b class="${mods.magSize > wmCur.magSize ? 'boosted' : ''}">${mods.magSize}발</b></span>
-          <span>장전 <b class="${relRed > 0 ? 'boosted' : ''}">${mods.reloadSec.toFixed(2)}s</b></span>
-          <span>반동 <b class="${recRed > 0 ? 'boosted' : ''}">${recRed > 0 ? '-' + recRed + '%' : '기본'}</b></span>
-          <span>집탄 <b class="${accBoost > 0 ? 'boosted' : ''}">${accBoost > 0 ? '+' + accBoost + '%' : '기본'}</b></span>
-          ${mods.suppressed ? '<span><b class="boosted">소음기 ON</b></span>' : ''}
-        `;
-      }
-
-      // 3) Update 5 Hotspots on Side-Profile (RED if player owns compatible part(s) for that slot!)
+      // 2) Update 5 Mount Hotspots (RED ONLY where player owns compatible part(s); minimal mounted name only if attached!)
       SLOT_ORDER.forEach(slot => {
         const hs = ws.querySelector(`.gs-hotspot[data-slot="${slot}"]`);
         if (!hs) return;
@@ -3700,60 +3659,49 @@
         hs.classList.toggle('has-available', hasAvail);
         hs.classList.toggle('is-mounted', !!mountedObj);
         hs.classList.toggle('is-selected', fps.gunsmithZoomSlot === slot);
+        hs.style.display = (hasAvail || mountedObj) ? '' : 'none';
         if (flashSlot === slot) {
           hs.classList.remove('lock-flash');
           void hs.offsetWidth;
           hs.classList.add('lock-flash');
         }
-        const lbl = hs.querySelector('.gs-hs-val');
-        if (lbl) lbl.textContent = mountedObj ? mountedObj.name : (hasAvail ? `${ownedForSlot.length}종 장착가능` : '비어있음');
+        const tag = hs.querySelector('.gs-hs-tag');
+        if (tag) {
+          if (mountedObj) {
+            tag.textContent = mountedObj.name;
+            tag.style.display = '';
+          } else {
+            tag.textContent = '';
+            tag.style.display = 'none';
+          }
+        }
       });
 
-      // 4) Update Smooth Zoom & Cascading Side Drawer
+      // 3) Update Smooth Zoom & Cascading Side Drawer
       applyGunsmithZoom(ws, wId);
       renderGunsmithSlotDrawer(ws, wId);
 
-      // 5) Update Right-Side Owned Parts Inventory (Kind + Exact Count + Drag-to-Attach!)
+      // 4) Update Right-Side Owned Parts (ONLY Purchased Part Types + Exact Count + Drag-to-Attach!)
       const invList = ws.querySelector('#gs-inv-list');
-      const invMeta = ws.querySelector('#gs-inv-meta');
       if (invList) {
         const ownedList = cat.filter(p => getPartOwnedCount(p.id) > 0);
-        const totalUnits = ownedList.reduce((acc, p) => acc + getPartOwnedCount(p.id), 0);
-        if (invMeta) invMeta.textContent = `${ownedList.length}종 · 총 ${totalUnits}개`;
-
         if (ownedList.length === 0) {
-          invList.innerHTML = `
-            <div class="gs-inv-empty">
-              <div class="gs-ie-icon">⚠</div>
-              <div>구매한 총기 파츠가 없습니다.</div>
-              <small>전투로 포인트를 모아 <b>[2] 파츠 구매</b>에서 파츠를 구입하세요.</small>
-              <button type="button" class="gs-go-shop-btn" id="gs-inv-go-buy">[2] 파츠 구매로 이동 →</button>
-            </div>
-          `;
-          const gb = invList.querySelector('#gs-inv-go-buy');
-          if (gb) gb.addEventListener('click', () => { fps.shopTab = 'parts'; renderArmoryGrid(); });
+          invList.innerHTML = '';
         } else {
           invList.innerHTML = ownedList.map(p => {
             const cnt = getPartOwnedCount(p.id);
-            const used = getPartUsedCount(p.id);
             const isEqHere = eq[p.slot] === p.id;
             const img = getImg(`p_${p.id}`);
             return `
               <div class="gs-inv-card${isEqHere ? ' mounted' : ''}" data-part="${p.id}" data-slot="${p.slot}">
                 <div class="gs-ic-thumb">${img ? `<img src="${img}" alt="${p.name}" draggable="false">` : ''}</div>
-                <div class="gs-ic-body">
-                  <div class="gs-ic-top">
-                    <span class="gs-ic-slot">${SLOT_LABELS[p.slot]}</span>
-                    <span class="gs-ic-count">×${cnt}</span>
-                  </div>
-                  <div class="gs-ic-name">${p.name}</div>
-                  <div class="gs-ic-sub">${isEqHere ? '현재 총기 장착 중' : (used > 0 ? `다른 총기 장착 (${used}/${cnt})` : '드래그하여 총기에 부착')}</div>
-                </div>
+                <div class="gs-ic-name">${p.name}</div>
+                <span class="gs-ic-count">×${cnt}</span>
               </div>
             `;
           }).join('');
 
-          // Attach Smooth Pointer Drag-and-Drop (Works seamlessly on mouse, trackpad & touch!)
+          // Attach Smooth Pointer Drag-and-Drop (mouse, trackpad & touch)
           invList.querySelectorAll('.gs-inv-card').forEach(card => {
             card.addEventListener('pointerdown', (e) => {
               if (e.button && e.button !== 0) return;
@@ -3773,12 +3721,11 @@
                   const ghost = document.createElement('div');
                   ghost.id = 'gs-drag-ghost';
                   const img = getImg(`p_${pid}`);
-                  ghost.innerHTML = `${img ? `<img src="${img}" alt="">` : ''}<div><b>${pObj.name}</b><small>${SLOT_LABELS[slot]} 위치에 놓기</small></div>`;
+                  ghost.innerHTML = `${img ? `<img src="${img}" alt="">` : ''}<b>${pObj.name}</b>`;
                   document.body.appendChild(ghost);
                   gsDrag.ghost = ghost;
-                  // Highlight matching hotspot on weapon side-profile!
                   ws.querySelectorAll('.gs-hotspot').forEach(hs => {
-                    if (hs.dataset.slot === slot) hs.classList.add('drop-target');
+                    if (hs.dataset.slot === slot) { hs.style.display = ''; hs.classList.add('drop-target'); }
                     else hs.classList.add('drop-dim');
                   });
                 }
@@ -3807,7 +3754,6 @@
                     const near = Math.hypot(ue.clientX - (r.left + r.width * 0.5), ue.clientY - (r.top + r.height * 0.5)) < 96;
                     if (near) droppedOk = true;
                   }
-                  // Also allow dropping anywhere inside the center stage if already zoomed into that slot or dropped near center!
                   if (!droppedOk && stageEl) {
                     const sr = stageEl.getBoundingClientRect();
                     const inStage = ue.clientX >= sr.left && ue.clientX <= sr.right && ue.clientY >= sr.top && ue.clientY <= sr.bottom;
@@ -3816,13 +3762,12 @@
                 }
                 cleanupGsDrag();
                 if (wasDragging) {
-                  if (droppedOk) {
-                    if (equipPartOnWeapon(wId, pid)) {
-                      syncGunsmithDynamicParts(ws, wId, slot);
-                    }
+                  if (droppedOk && equipPartOnWeapon(wId, pid)) {
+                    syncGunsmithDynamicParts(ws, wId, slot);
+                  } else {
+                    syncGunsmithDynamicParts(ws, wId);
                   }
                 } else {
-                  // Short click on right inventory card -> smoothly zoom straight into that part's mount slot!
                   fps.gunsmithZoomSlot = slot;
                   syncGunsmithDynamicParts(ws, wId);
                 }
@@ -3849,19 +3794,19 @@
       // Rebuild stage skeleton only when switching weapon or entering attach tab (preserves smooth CSS zoom transitions!)
       if (gsBuiltWId !== wId || !ws.querySelector('#gs-zoom-layer')) {
         gsBuiltWId = wId;
-        const wBtnsHtml = ownedWeaponList.map(oid => {
+        const wBtnsHtml = ownedWeaponList.length > 1 ? ownedWeaponList.map(oid => {
           const wm = weaponsHD.WEAPON_CATALOG[oid];
           const img = getImg(`w${oid}`);
           return `<button type="button" class="gunsmith-wbtn${oid === wId ? ' active' : ''}" data-wid="${oid}">${img ? `<img src="${img}" alt="${wm.name}">` : ''}<span>${wm.name}</span></button>`;
-        }).join('');
+        }).join('') : '';
 
         const hotspotsHtml = SLOT_ORDER.map(slot => {
           const pt = anchors[slot] || { x: 50, y: 50 };
           return `
-            <button type="button" class="gs-hotspot" data-slot="${slot}" style="left:${pt.x}%; top:${pt.y}%;">
+            <button type="button" class="gs-hotspot" data-slot="${slot}" style="left:${pt.x}%; top:${pt.y}%;" aria-label="${SLOT_LABELS[slot]}">
               <span class="gs-hs-ring"></span>
               <span class="gs-hs-core"></span>
-              <span class="gs-hs-tag"><b>${SLOT_LABELS[slot]}</b><i class="gs-hs-val">비어있음</i></span>
+              <span class="gs-hs-tag" style="display:none;"></span>
             </button>
           `;
         }).join('');
@@ -3870,17 +3815,10 @@
         const sideUrl = getImg(`side_w${wId}`) || getImg(`w${wId}`);
 
         ws.innerHTML = `
-          <div class="gs-topbar">
-            <div class="bench-weapons">${wBtnsHtml}</div>
-            <div id="gs-live-stats" class="bench-live-stats"></div>
-          </div>
+          ${wBtnsHtml ? `<div class="gs-topbar"><div class="bench-weapons">${wBtnsHtml}</div></div>` : ''}
           <div class="gs-body">
             <div id="gs-center-stage" class="gs-center-stage">
-              <div class="gs-stage-hud-tl">
-                <span class="gs-st-code">PROFILE // ${wmCur.name}</span>
-                <span class="gs-st-hint">빨강 부위 클릭: 줌인 부착 · 우측 파츠 드래그: 직접 장착</span>
-              </div>
-              <button type="button" id="gs-zoom-reset" class="gs-zoom-reset" style="display:none;">◀ 전체 보기</button>
+              <button type="button" id="gs-zoom-reset" class="gs-zoom-reset" style="display:none;">◀</button>
               <div id="gs-zoom-layer" class="gs-zoom-layer">
                 <img id="gs-side-img" class="gs-side-img" src="${sideUrl}" alt="${wmCur.name}" draggable="false">
                 ${hotspotsHtml}
@@ -3888,13 +3826,6 @@
               <div id="gs-slot-drawer" class="gs-slot-drawer"></div>
             </div>
             <aside class="gs-right-inv">
-              <div class="gs-inv-head">
-                <div>
-                  <span class="gs-ih-tag">OWNED PARTS LOCKER</span>
-                  <h3>보유 파츠 보관함</h3>
-                </div>
-                <span id="gs-inv-meta" class="gs-inv-meta">0종 · 0개</span>
-              </div>
               <div id="gs-inv-list" class="gs-inv-list"></div>
             </aside>
           </div>
@@ -3974,6 +3905,9 @@
       }
 
       if (bench) bench.style.display = 'none';
+      const armEl = document.getElementById('fps-armory');
+      if (armEl) armEl.classList.toggle('is-attach-tab', fps.shopTab === 'attach');
+
       if (fps.shopTab === 'attach') {
         grid.style.display = 'none';
         if (attachWs) {
@@ -5563,7 +5497,7 @@
       camera.rotation.z = (fps.slideTimer > 0 ? 0.065 : 0) + fps.camRoll + sp.roll * 0.14 + deathProgress * 0.62;
 
       const curMods = getWeaponMods(fps.weaponIdx);
-      const isSniperScopePre = !!(currentVM && curMods.hasScopeOverlay && fps.adsBlend > 0.78);
+      const isSniperScopePre = !!(currentVM && curMods.hasScopeOverlay && curMods.hideViewmodel && fps.adsBlend > 0.72);
       const camDropY = isDyingCam ? (deathProgress * (fps.eyeHeight - 0.34)) : 0;
       if (fps.thirdPerson && !isSniperScopePre && !isDyingCam) {
         const backDist = 3.2 - fps.adsBlend * 1.35;
@@ -5623,57 +5557,90 @@
       const baseFov = fps.baseFov || 68;
       const desiredFov = baseFov + (curMods.adsFov - baseFov) * fps.adsBlend + fps.fovKick * (1 - fps.adsBlend * 0.45);
       if (Math.abs(camera.fov - desiredFov) > 0.05) { camera.fov = desiredFov; camera.updateProjectionMatrix(); }
-      const isSniperScope = !!(currentVM && curMods.hasScopeOverlay && fps.adsBlend > 0.78 && !isDyingCam);
+      const opticMode = curMods.opticMode || 'iron';
+      const isOpenOptic = (opticMode === 'reddot' || opticMode === 'holo');
+      const opticThreshold = isOpenOptic ? 0.56 : 0.72;
+      const isOpticOverlay = !!(currentVM && curMods.hasScopeOverlay && fps.adsBlend > opticThreshold && !isDyingCam && !fps.thirdPerson);
+      const hideVMForScope = !!(isOpticOverlay && curMods.hideViewmodel);
       const scopeEl = document.getElementById('fps-sniper-scope');
       if (scopeEl) {
-        scopeEl.classList.toggle('active', isSniperScope);
-        if (isSniperScope) {
+        scopeEl.classList.toggle('active', isOpticOverlay);
+        scopeEl.classList.toggle('optic-open', isOpenOptic);
+        if (isOpticOverlay) {
+          const blendAlpha = Math.max(0, Math.min(1, (fps.adsBlend - opticThreshold) / (1.0 - opticThreshold)));
+          scopeEl.style.opacity = blendAlpha.toFixed(2);
           const magEl = document.getElementById('scope-mag');
           if (magEl && curMods.scopeLabel) magEl.textContent = curMods.scopeLabel;
-          const isAcog = !!(curMods.scopeLabel && curMods.scopeLabel.indexOf('4×') >= 0);
-          const milG = document.getElementById('scope-reticle-mildot');
-          const acogG = document.getElementById('scope-reticle-acog');
-          if (milG) milG.style.display = isAcog ? 'none' : '';
-          if (acogG) acogG.style.display = isAcog ? '' : 'none';
+          const hudBot = document.getElementById('scope-hud-bottom');
+          if (hudBot) hudBot.style.display = isOpenOptic ? 'none' : '';
+          const maskG   = document.getElementById('scope-mask-magnified');
+          const rdG     = document.getElementById('scope-optic-reddot');
+          const holoG   = document.getElementById('scope-optic-holo');
+          const acogG   = document.getElementById('scope-reticle-acog');
+          const milG    = document.getElementById('scope-reticle-mildot');
+          const horusG  = document.getElementById('scope-reticle-horus');
+          const pgo7G   = document.getElementById('scope-reticle-pgo7');
+          if (maskG)  maskG.style.display  = isOpenOptic ? 'none' : '';
+          if (rdG)    rdG.style.display    = (opticMode === 'reddot')   ? '' : 'none';
+          if (holoG)  holoG.style.display  = (opticMode === 'holo')     ? '' : 'none';
+          if (acogG)  acogG.style.display  = (opticMode === 'acog4x')   ? '' : 'none';
+          if (milG)   milG.style.display   = (opticMode === 'scope8x')  ? '' : 'none';
+          if (horusG) horusG.style.display = (opticMode === 'scope16x') ? '' : 'none';
+          if (pgo7G)  pgo7G.style.display  = (opticMode === 'rpg_pgo7') ? '' : 'none';
           const svgEl = document.getElementById('scope-svg');
           if (svgEl) {
-            const bx = Math.sin(tSec * 1.45) * 2.2;
-            const by = Math.cos(tSec * 1.15) * 2.8;
+            const swayAmp = isOpenOptic ? 0.65 : 2.1;
+            const bx = Math.sin(tSec * 1.45) * swayAmp;
+            const by = Math.cos(tSec * 1.15) * (swayAmp * 1.2) - sp.pitch * (isOpenOptic ? 140 : 75);
             svgEl.style.transform = `translate(${bx.toFixed(1)}px, ${by.toFixed(1)}px)`;
           }
-          fps.lrfAcc += rawDt;
-          if (fps.lrfAcc >= 0.065) {
-            fps.lrfAcc = 0;
-            const rangeEl = document.getElementById('scope-range');
-            if (rangeEl) {
-              _hitRay.setFromCamera(new THREE.Vector2(0, 0), camera);
-              _hitRay.far = 320;
-              const bossM = combatDirector ? combatDirector.getBossHitMeshes() : [];
-              const eH = enemyHitMeshes.length ? _hitRay.intersectObjects(enemyHitMeshes, false).find(h => h.object.userData.enemyRef && h.object.userData.enemyRef.alive) : null;
-              const bH = bossM.length ? _hitRay.intersectObjects(bossM, false)[0] : null;
-              const wH = envTargets.length ? _hitRay.intersectObjects(envTargets, false)[0] : null;
-              const lockedHit = (eH && (!wH || eH.distance <= wH.distance)) ? eH : ((bH && (!wH || bH.distance <= wH.distance)) ? bH : null);
-              if (lockedHit) {
-                rangeEl.textContent = `TARGET ${lockedHit.distance.toFixed(1)}m`;
-                rangeEl.classList.add('locked');
-              } else if (wH) {
-                rangeEl.textContent = `LRF ${wH.distance.toFixed(1)}m`;
-                rangeEl.classList.remove('locked');
-              } else {
-                rangeEl.textContent = 'LRF >320m';
-                rangeEl.classList.remove('locked');
+          if (!isOpenOptic) {
+            fps.lrfAcc += rawDt;
+            if (fps.lrfAcc >= 0.065) {
+              fps.lrfAcc = 0;
+              const rangeEl = document.getElementById('scope-range');
+              if (rangeEl) {
+                _hitRay.setFromCamera(new THREE.Vector2(0, 0), camera);
+                _hitRay.far = 360;
+                const bossM = combatDirector ? combatDirector.getBossHitMeshes() : [];
+                const eH = enemyHitMeshes.length ? _hitRay.intersectObjects(enemyHitMeshes, false).find(h => h.object.userData.enemyRef && h.object.userData.enemyRef.alive) : null;
+                const bH = bossM.length ? _hitRay.intersectObjects(bossM, false)[0] : null;
+                const wH = envTargets.length ? _hitRay.intersectObjects(envTargets, false)[0] : null;
+                const lockedHit = (eH && (!wH || eH.distance <= wH.distance)) ? eH : ((bH && (!wH || bH.distance <= wH.distance)) ? bH : null);
+                if (lockedHit) {
+                  rangeEl.textContent = `TARGET ${lockedHit.distance.toFixed(1)}m`;
+                  rangeEl.classList.add('locked');
+                } else if (wH) {
+                  rangeEl.textContent = `LRF ${wH.distance.toFixed(1)}m`;
+                  rangeEl.classList.remove('locked');
+                } else {
+                  rangeEl.textContent = 'LRF >360m';
+                  rangeEl.classList.remove('locked');
+                }
               }
             }
           }
+        } else {
+          scopeEl.style.opacity = '0';
+        }
+      }
+      // Hide 3D rail reddot/holo mesh while looking straight through open-peripheral optical ADS housing (zero double-dot!)
+      if (currentVM && currentVM.attachments3D) {
+        const eqOpt = (fps.equippedAttachments[fps.weaponIdx] || {}).optic;
+        if (eqOpt === 'reddot' && currentVM.attachments3D.reddot) {
+          currentVM.attachments3D.reddot.visible = !(isOpticOverlay && opticMode === 'reddot');
+        }
+        if (eqOpt === 'holo' && currentVM.attachments3D.holo) {
+          currentVM.attachments3D.holo.visible = !(isOpticOverlay && opticMode === 'holo');
         }
       }
       const chEl = document.getElementById('fps-crosshair');
       if (chEl) {
-        if (isSniperScope || isDyingCam) chEl.style.opacity = '0';
+        if (isOpticOverlay || isDyingCam) chEl.style.opacity = '0';
         else if (!fps.thirdPerson) chEl.style.opacity = String(Math.max(0, Math.min(1, 1 - (fps.adsBlend - 0.18) * 2.1)));
         else chEl.style.opacity = '1';
       }
-      vmPivot.visible = fps.active && !isSniperScope && !fps.thirdPerson && !isDyingCam;
+      vmPivot.visible = fps.active && !hideVMForScope && !fps.thirdPerson && !isDyingCam;
 
       // Subtle Deploy Draw Lift (0.65s weapon draw when dropping into combat!)
       const depDrop = fps.deployDrawTimer > 0 ? Math.pow(fps.deployDrawTimer / 0.65, 2) * 0.24 : 0;
@@ -5696,7 +5663,7 @@
       const hipX = 0.22, hipY = -0.20, hipZ = -0.44;
       vmSway.position.set(
         hipX + (adsOff.x - hipX) * fps.adsBlend + bobX + swX,
-        hipY + (adsOff.y - hipY) * fps.adsBlend - bobY + swY - relPose.dropY - sp.z * 0.06,
+        hipY + (adsOff.y - hipY) * fps.adsBlend - bobY + swY - relPose.dropY - sp.z * (fps.ads ? 0.024 : 0.055),
         hipZ + (adsOff.z - hipZ) * fps.adsBlend + Math.max(-0.04, Math.min(0.24, sp.z * 0.92))
       );
       // Tactical Timers: Recon Wallhack, Flash Whiteout, Directional Damage Arc, Kill Streak & Knife Slash!

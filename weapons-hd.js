@@ -293,7 +293,7 @@
         fireMode: 'semi', reloadStyle: 'pistol_mag', shellType: 'brass',
         rpm: 440, magSize: 15, startReserve: 45, maxReserve: 240, reloadSec: 1.55, damage: 38, pellets: 1,
         price: 0, ammoPrice: 35, ammoPack: 45,
-        spread: 0.0055, adsSpread: 0.0002, adsFov: 52, adsOffset: { x: 0.0, y: -0.076, z: -0.32 },
+        spread: 0.0055, adsSpread: 0.0002, adsFov: 52, adsOffset: { x: 0.0, y: -0.088, z: -0.32 },
         recoilKick: 0.036, recoilPitch: 0.012,
         muzzleColor: 0xffb84d, tracerColor: 0xffe49e, sfxType: 'pistol', explosionRadius: 0,
         rarityColor: 0x94a3b8, dropWeight: 0,
@@ -305,7 +305,7 @@
         fireMode: 'auto', reloadStyle: 'rifle_mag', shellType: 'brass',
         rpm: 780, magSize: 30, startReserve: 60, maxReserve: 240, reloadSec: 1.85, damage: 36, pellets: 1,
         price: 240, ammoPrice: 35, ammoPack: 45,
-        spread: 0.006, adsSpread: 0.00025, adsFov: 44, adsOffset: { x: 0.0, y: -0.114, z: -0.30 },
+        spread: 0.006, adsSpread: 0.00025, adsFov: 44, adsOffset: { x: 0.0, y: -0.128, z: -0.28 },
         recoilKick: 0.038, recoilPitch: 0.012,
         muzzleColor: 0xffb347, tracerColor: 0xffe49e, sfxType: 'ar', explosionRadius: 0,
         rarityColor: 0x38bdf8, dropWeight: 42,
@@ -317,7 +317,7 @@
         fireMode: 'semi', reloadStyle: 'shotgun_pump', shellType: 'shotgun_red',
         rpm: 84, magSize: 8, startReserve: 16, maxReserve: 64, reloadSec: 2.35, damage: 22, pellets: 8,
         price: 320, ammoPrice: 45, ammoPack: 12,
-        spread: 0.034, adsSpread: 0.016, adsFov: 50, adsOffset: { x: 0.0, y: -0.095, z: -0.32 },
+        spread: 0.034, adsSpread: 0.016, adsFov: 50, adsOffset: { x: 0.0, y: -0.106, z: -0.30 },
         recoilKick: 0.115, recoilPitch: 0.044,
         muzzleColor: 0xff8c2b, tracerColor: 0xffd27a, sfxType: 'shotgun', explosionRadius: 0,
         rarityColor: 0xf97316, dropWeight: 32,
@@ -329,7 +329,7 @@
         fireMode: 'semi', reloadStyle: 'sniper_bolt', shellType: 'brass_heavy',
         rpm: 72, magSize: 10, startReserve: 8, maxReserve: 36, reloadSec: 2.75, damage: 195, pellets: 1,
         price: 520, ammoPrice: 70, ammoPack: 6,
-        spread: 0.012, adsSpread: 0.0, adsFov: 18, adsOffset: { x: 0.0, y: -0.137, z: -0.26 },
+        spread: 0.012, adsSpread: 0.0, adsFov: 18, adsOffset: { x: 0.0, y: -0.148, z: -0.26 },
         recoilKick: 0.18, recoilPitch: 0.068,
         muzzleColor: 0xff942e, tracerColor: 0xffe799, sfxType: 'barrett', explosionRadius: 0,
         rarityColor: 0xc084fc, dropWeight: 18,
@@ -341,7 +341,7 @@
         fireMode: 'projectile', reloadStyle: 'rpg_warhead', shellType: 'none',
         rpm: 38, magSize: 1, startReserve: 4, maxReserve: 36, reloadSec: 2.35, damage: 280, pellets: 1,
         price: 720, ammoPrice: 70, ammoPack: 6,
-        spread: 0.003, adsSpread: 0.0, adsFov: 46, adsOffset: { x: 0.0, y: -0.128, z: -0.34 },
+        spread: 0.003, adsSpread: 0.0, adsFov: 36, adsOffset: { x: 0.0, y: -0.146, z: -0.32 },
         recoilKick: 0.19, recoilPitch: 0.062,
         muzzleColor: 0xff6b22, tracerColor: 0xff8833, sfxType: 'launcher', explosionRadius: 16,
         rarityColor: 0xfacc15, dropWeight: 8,
@@ -786,40 +786,52 @@
         // =====================================================================
         // 05: RPG-7V2 TACTICAL LAUNCHER (Flared Venturi + Heat-Shield Bands + PGO-7 Scope + Sculpted PG-7V Warhead)
         // =====================================================================
-        // Main Launch Tube + Flared Venturi Rear Exhaust Cone + Expansion Chamber
-        addCyl(root, 0.044, 0.044, 0.88, 22, MAT.steelDark, 0, 0.046, -0.14);
-        addCyl(root, 0.056, 0.045, 0.14, 20, MAT.gunmetal, 0, 0.046, -0.02);
-        addCyl(root, 0.072, 0.044, 0.15, 20, MAT.gunmetal, 0, 0.046, 0.34); // Flared Venturi exhaust!
-        // Walnut Heat-Shield Wrap + 3 Machined Steel Retaining Clamps
-        addCyl(root, 0.054, 0.054, 0.32, 20, MAT.walnut, 0, 0.046, -0.16);
-        [-0.30, -0.16, -0.02].forEach(bz => addCyl(root, 0.057, 0.057, 0.016, 20, MAT.steelBrsh, 0, 0.046, bz));
-        // Front Muzzle Reinforcing Collar
-        addCyl(root, 0.051, 0.051, 0.038, 20, MAT.steelBrsh, 0, 0.046, -0.56);
+        // Main Launch Tube + Flared Venturi Rear Exhaust Cone + Expansion Chamber + Blast Collar
+        addCyl(root, 0.044, 0.044, 0.88, 24, MAT.steelDark, 0, 0.046, -0.14);
+        addCyl(root, 0.056, 0.045, 0.14, 22, MAT.gunmetal, 0, 0.046, -0.02);
+        addCyl(root, 0.072, 0.044, 0.15, 22, MAT.gunmetal, 0, 0.046, 0.34); // Flared Venturi exhaust!
+        addCyl(root, 0.077, 0.075, 0.020, 22, MAT.steelBrsh, 0, 0.046, 0.415); // Rear machined exhaust flange!
+        addCyl(root, 0.059, 0.059, 0.016, 20, MAT.steelDark, 0, 0.046, 0.12);
+        // Walnut Heat-Shield Wrap + 3 Machined Steel Retaining Clamps + Tension Bolts
+        addCyl(root, 0.054, 0.054, 0.32, 22, MAT.walnut, 0, 0.046, -0.16);
+        [-0.30, -0.16, -0.02].forEach(bz => {
+          addCyl(root, 0.057, 0.057, 0.016, 22, MAT.steelBrsh, 0, 0.046, bz);
+          addBox(root, 0.018, 0.022, 0.016, MAT.steelDark, 0, 0.104, bz);
+        });
+        // Front Muzzle Reinforcing Collar + Locking Notch
+        addCyl(root, 0.051, 0.051, 0.038, 22, MAT.steelBrsh, 0, 0.046, -0.56);
+        addCyl(root, 0.055, 0.055, 0.012, 22, MAT.steelDark, 0, 0.046, -0.578);
 
-        // Dual Ergonomic Grips (Front Firing Grip w/ Trigger Guard + Rear Support Grip)
+        // Dual Ergonomic Grips (Front Firing Grip w/ Trigger Guard + Cocking Hammer + Rear Support Grip)
         addExtrudedProfile(root, [
           [-0.36, 0.004], [-0.30, 0.004], [-0.28, -0.108], [-0.33, -0.112]
         ], 0.028, MAT.walnut, 0.003);
         addBox(root, 0.012, 0.005, 0.052, MAT.steelDark, 0, -0.036, -0.38);
+        addBox(root, 0.006, 0.022, 0.008, MAT.chrome, 0, -0.016, -0.365, 0.35, 0, 0);
         addExtrudedProfile(root, [
           [-0.14, 0.004], [-0.09, 0.004], [-0.07, -0.096], [-0.12, -0.100]
         ], 0.026, MAT.walnut, 0.003);
 
-        // Folding Ladder Iron Sight + Side-Mounted PGO-7 Optical Scope!
+        // Folding Ladder Iron Sight + Side-Mounted PGO-7 Optical Scope w/ Rubber Eyecup!
         addBox(defaultOptic, 0.014, 0.068, 0.014, MAT.steelDark, 0, 0.112, -0.50);
         addBox(defaultOptic, 0.024, 0.006, 0.008, MAT.tritium, 0, 0.128, -0.50);
         addBox(root, 0.026, 0.036, 0.022, MAT.steelDark, -0.046, 0.082, -0.22);
-        addCyl(root, 0.018, 0.016, 0.15, 16, MAT.gunmetal, -0.056, 0.108, -0.22);
-        addCyl(root, 0.015, 0.015, 0.004, 14, MAT.lensBlue, -0.056, 0.108, -0.145);
+        addCyl(root, 0.018, 0.016, 0.15, 18, MAT.gunmetal, -0.056, 0.108, -0.22);
+        addCyl(root, 0.021, 0.017, 0.048, 16, MAT.gripRub, -0.056, 0.108, -0.125); // Rubber eyecup!
+        addCyl(root, 0.015, 0.015, 0.004, 14, MAT.opticGlass, -0.056, 0.108, -0.295);
 
-        // Sculpted PG-7V Anti-Tank Warhead (Nose Piezo Fuse + Conical Olive Body + Yellow Stencil Band + Fins!)
+        // Sculpted PG-7V Anti-Tank Warhead (Nose Piezo Fuse + Conical Olive Body + Yellow Stencil Band + Stabilizer Tail!)
         const warhead = new THREE.Group();
         warhead.position.set(0, 0.046, -0.66);
-        addCyl(warhead, 0.016, 0.078, 0.21, 20, MAT.olive, 0, 0, -0.05);
-        addCyl(warhead, 0.079, 0.079, 0.022, 20, MAT.brass, 0, 0,  0.048); // Explosive warning band!
-        addCyl(warhead, 0.078, 0.034, 0.12, 20, MAT.olive, 0, 0,  0.11);
-        addCyl(warhead, 0.020, 0.016, 0.042, 14, MAT.steelBrsh, 0, 0, -0.17); // Piezo nose fuse!
-        addCyl(warhead, 0.010, 0.014, 0.018, 12, MAT.chrome, 0, 0, -0.198);
+        addCyl(warhead, 0.016, 0.078, 0.21, 22, MAT.olive, 0, 0, -0.05);
+        addCyl(warhead, 0.079, 0.079, 0.022, 22, MAT.brass, 0, 0,  0.048); // Explosive warning band!
+        addCyl(warhead, 0.078, 0.034, 0.12, 22, MAT.olive, 0, 0,  0.11);
+        addCyl(warhead, 0.020, 0.016, 0.042, 16, MAT.steelBrsh, 0, 0, -0.17); // Piezo nose fuse!
+        addCyl(warhead, 0.010, 0.014, 0.018, 14, MAT.chrome, 0, 0, -0.198);
+        for (let fi = 0; fi < 4; fi++) {
+          const fa = (fi / 4) * Math.PI * 2;
+          addBox(warhead, 0.004, 0.028, 0.075, MAT.steelDark, Math.cos(fa) * 0.042, Math.sin(fa) * 0.042, 0.12, 0, 0, fa);
+        }
         root.add(warhead);
         anim.warhead = warhead;
 
@@ -1030,46 +1042,65 @@
       const opticId = (attState && attState.optic) || null;
       const railY = getOpticRailY(meta.id);
       if (opticId === 'reddot') {
-        const dotY = railY + 0.024;
-        const z = meta.id === 0 ? -0.26 : (meta.id === 3 ? -0.24 : -0.28);
-        return { adsOffset: { x: 0.0, y: -dotY, z }, aimY: dotY, hasScopeOverlay: false, scopeLabel: '' };
+        // Seat weapon cleanly below open-peripheral Trijicon RMR Red-Dot optical view (ZERO raised gun!)
+        const dotY = railY + 0.036;
+        const z = meta.id === 0 ? -0.28 : (meta.id === 3 ? -0.26 : -0.30);
+        return { adsOffset: { x: 0.0, y: -dotY, z }, aimY: dotY, hasScopeOverlay: true, opticMode: 'reddot', hideViewmodel: false, scopeLabel: '1× RED DOT' };
       }
       if (opticId === 'holo') {
-        const dotY = railY + 0.031;
-        const z = meta.id === 0 ? -0.26 : -0.28;
-        return { adsOffset: { x: 0.0, y: -dotY, z }, aimY: dotY, hasScopeOverlay: false, scopeLabel: '' };
+        // Seat weapon cleanly below open-peripheral EOTech EXPS3 Holographic optical view (ZERO raised gun!)
+        const dotY = railY + 0.042;
+        const z = meta.id === 0 ? -0.28 : -0.30;
+        return { adsOffset: { x: 0.0, y: -dotY, z }, aimY: dotY, hasScopeOverlay: true, opticMode: 'holo', hideViewmodel: false, scopeLabel: '1.2× EOTECH HOLO' };
       }
       if (opticId === 'acog4x') {
-        const axisY = railY + 0.034;
-        return { adsOffset: { x: 0.0, y: -axisY, z: -0.24 }, aimY: axisY, hasScopeOverlay: true, scopeLabel: '4× ACOG' };
+        const axisY = railY + 0.036;
+        return { adsOffset: { x: 0.0, y: -axisY, z: -0.24 }, aimY: axisY, hasScopeOverlay: true, opticMode: 'acog4x', hideViewmodel: true, scopeLabel: '4× ACOG TA31' };
       }
       if (opticId === 'scope8x') {
-        const axisY = railY + 0.039;
-        return { adsOffset: { x: 0.0, y: -axisY, z: -0.24 }, aimY: axisY, hasScopeOverlay: true, scopeLabel: '8× TACTICAL' };
+        const axisY = railY + 0.040;
+        return { adsOffset: { x: 0.0, y: -axisY, z: -0.24 }, aimY: axisY, hasScopeOverlay: true, opticMode: 'scope8x', hideViewmodel: true, scopeLabel: '8× TACTICAL' };
       }
       if (opticId === 'scope16x') {
-        const axisY = railY + 0.042;
-        return { adsOffset: { x: 0.0, y: -axisY, z: -0.22 }, aimY: axisY, hasScopeOverlay: true, scopeLabel: '16× PRECISION' };
+        const axisY = railY + 0.044;
+        return { adsOffset: { x: 0.0, y: -axisY, z: -0.22 }, aimY: axisY, hasScopeOverlay: true, opticMode: 'scope16x', hideViewmodel: true, scopeLabel: '16× HORUS' };
       }
-      // Default built-in sight (M9A3 iron, M4A1 EOTech holo, M870 ghost-ring, Barrett 8x sniper, RPG ladder)
+      // Default built-in sight: Sniper = 8× Tactical Scope, RPG-7 = PGO-7 Ballistic Optic, Pistol/AR/Shotgun = Lowered Zero-Obstruction Iron Sights!
+      if (meta.id === 3) {
+        return {
+          adsOffset: { x: meta.adsOffset.x, y: meta.adsOffset.y, z: meta.adsOffset.z },
+          aimY: -meta.adsOffset.y,
+          hasScopeOverlay: true, opticMode: 'scope8x', hideViewmodel: true, scopeLabel: '8× SNIPER'
+        };
+      }
+      if (meta.id === 4) {
+        return {
+          adsOffset: { x: meta.adsOffset.x, y: meta.adsOffset.y, z: meta.adsOffset.z },
+          aimY: -meta.adsOffset.y,
+          hasScopeOverlay: true, opticMode: 'rpg_pgo7', hideViewmodel: true, scopeLabel: '2.7× PGO-7'
+        };
+      }
       return {
         adsOffset: { x: meta.adsOffset.x, y: meta.adsOffset.y, z: meta.adsOffset.z },
         aimY: -meta.adsOffset.y,
-        hasScopeOverlay: meta.id === 3,
-        scopeLabel: meta.id === 3 ? '8× BARRETT' : ''
+        hasScopeOverlay: false, opticMode: 'iron', hideViewmodel: false, scopeLabel: ''
       };
     }
 
     function applyAttachmentsToModel(vm, attState) {
       if (!vm || !vm.attachments3D) return;
+      vm._lastAttState = attState || {};
       const activeIds = new Set(Object.values(attState || {}).filter(Boolean));
       Object.keys(vm.attachments3D).forEach(k => {
         vm.attachments3D[k].visible = activeIds.has(k);
       });
-      // Hide built-in optic (EOTech holo, iron sights, Barrett 8x scope) whenever an external optic is mounted!
+      // Hide built-in optic (procedural + CC0 GLB iron sights / default sniper scope) whenever an external optic is mounted!
       const hasCustomOptic = !!(attState && attState.optic);
       if (vm.defaultOptic) vm.defaultOptic.visible = !hasCustomOptic;
       if (vm.anim && vm.anim.slideOptic) vm.anim.slideOptic.visible = !hasCustomOptic;
+      if (vm.glbOpticHideNodes && vm.glbOpticHideNodes.length) {
+        vm.glbOpticHideNodes.forEach(n => { n.visible = !hasCustomOptic; });
+      }
     }
 
     const modelCache = new Map();
@@ -1091,8 +1122,10 @@
         model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.renderOrder = 10; } });
       }
       vm.glbMount.add(model);
+      vm.glbOpticHideNodes = model.userData.opticHideNodes || [];
       (vm.procMeshes || []).forEach(m => { m.visible = false; });
       vm.glbMounted = true;
+      if (vm._lastAttState) applyAttachmentsToModel(vm, vm._lastAttState);
       return true;
     }
 
@@ -1379,7 +1412,7 @@
           const spec = A3D.MANIFEST[wKey];
           const glb = A3D.cloneNormalized(wKey, {
             targetLen: id === 0 ? 0.44 : 0.78,
-            rotY: Math.PI * 0.5 // +Z muzzle -> +X (RIGHT), -Z stock -> -X (LEFT)
+            rotY: spec.sideRotY !== undefined ? spec.sideRotY : -Math.PI * 0.5 // -Z muzzle -> +X (RIGHT), +Z stock -> -X (LEFT)
           });
           if (glb) {
             const dist = id === 0 ? 0.72 : 1.06;
