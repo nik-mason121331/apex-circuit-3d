@@ -4098,17 +4098,44 @@
     /* =========================================================
        v18.0 AAA TACTICAL UI REDESIGN: MAP SCALE SELECTOR & IMAGE-CLICK SHOP
        ========================================================= */
-    .map-size-bar {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
-      padding: 6px; border-radius: 16px;
-      background: rgba(11, 16, 28, 0.82);
-      border: 1px solid rgba(56, 189, 248, 0.28);
+    .map-mode-panel {
+      display: flex; flex-direction: column; gap: 7px;
+      padding: 8px; border-radius: 16px;
+      background: rgba(10, 15, 28, 0.86);
+      border: 1px solid rgba(56, 189, 248, 0.30);
       margin-bottom: 4px;
     }
+    .map-kind-bar {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    }
+    .map-kind-btn, .map-len-btn {
+      padding: 9px 10px; border-radius: 10px; border: 1px solid transparent;
+      background: rgba(255,255,255,0.03); color: #94a3b8;
+      font-family: 'GmarketSans', 'Orbitron', sans-serif; font-size: 12px; font-weight: 800;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .map-kind-btn:hover, .map-len-btn:hover { color: #f8fafc; background: rgba(255,255,255,0.08); }
+    .map-kind-btn.active {
+      background: linear-gradient(135deg, #0ea5e9, #38bdf8);
+      color: #05101c; border-color: transparent;
+      box-shadow: 0 4px 16px rgba(56, 189, 248, 0.35);
+    }
+    .map-len-btn.active {
+      background: linear-gradient(135deg, rgba(250, 204, 21, 0.25), rgba(56, 189, 248, 0.22));
+      border-color: rgba(250, 204, 21, 0.72);
+      color: #ffffff;
+    }
+    .map-size-bar {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      padding: 0; border-radius: 0; background: transparent; border: none; margin-bottom: 0;
+    }
+    .map-size-bar.sector8-sizes {
+      grid-template-columns: 1fr 1fr;
+    }
     .map-size-btn {
-      padding: 10px 12px; border-radius: 11px; border: 1px solid transparent;
-      background: transparent; color: #94a3b8;
-      font-family: 'GmarketSans', 'Orbitron', sans-serif; font-size: 13px; font-weight: 800;
+      padding: 9px 10px; border-radius: 10px; border: 1px solid transparent;
+      background: rgba(255,255,255,0.03); color: #94a3b8;
+      font-family: 'GmarketSans', 'Orbitron', sans-serif; font-size: 12px; font-weight: 800;
       cursor: pointer; transition: all 0.16s ease;
     }
     .map-size-btn:hover { color: #f8fafc; background: rgba(255,255,255,0.06); }

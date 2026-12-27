@@ -21,8 +21,8 @@
     <div class="ver-ring"></div>
     <div class="ver-badge-core">
       <span class="ver-tag">APEX STRIKE FPS</span>
-      <span class="ver-num">v19.0</span>
-      <span class="ver-sub">APEX 3D PHYSICS · EXACT HITBOXES</span>
+      <span class="ver-num">v20.0</span>
+      <span class="ver-sub">SECTOR-8 FACILITY · 8 THEMED ROOMS · 100~500 ENEMIES</span>
     </div>
   </div>
 
@@ -68,9 +68,21 @@
       </div>
 
       <nav class="title-menu" aria-label="메인 메뉴">
-        <div class="map-size-bar" role="group" aria-label="맵 크기 선택">
-          <button type="button" class="map-size-btn active" data-scale="2">2× 대형 맵 (1.44km)</button>
-          <button type="button" class="map-size-btn" data-scale="4">4× 초대형 맵 (2.88km)</button>
+        <div class="map-mode-panel" role="group" aria-label="맵 종류 및 크기 선택">
+          <div class="map-kind-bar">
+            <button type="button" class="map-kind-btn active" data-kind="urban">도시 배틀로얄</button>
+            <button type="button" class="map-kind-btn" data-kind="sector8">8섹터 컴플렉스 (8방)</button>
+          </div>
+          <div class="map-size-bar" id="size-bar-urban">
+            <button type="button" class="map-size-btn active" data-scale="2">2× 대형 (200명)</button>
+            <button type="button" class="map-size-btn" data-scale="4">4× 초대형 (400명)</button>
+          </div>
+          <div class="map-size-bar sector8-sizes" id="size-bar-sector8" style="display:none;">
+            <button type="button" class="map-len-btn" data-len="200">300×200 · 100명</button>
+            <button type="button" class="map-len-btn active" data-len="400">300×400 · 250명</button>
+            <button type="button" class="map-len-btn" data-len="600">300×600 · 380명</button>
+            <button type="button" class="map-len-btn" data-len="800">300×800 · 500명</button>
+          </div>
         </div>
         <button id="btn-title-start" class="title-menu-btn primary">
           <span class="tmb-idx">01</span>
@@ -885,6 +897,7 @@
   <script src="landmarks-hd.js"></script>
   <script src="physics-engine.js"></script>
   <script src="arena-map.js"></script>
+  <script src="sector8-map.js"></script>
   <script src="weapons-hd.js"></script>
   <script src="combat-director.js"></script>
   <script src="fps-system.js"></script>

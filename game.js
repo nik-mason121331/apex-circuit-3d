@@ -1730,7 +1730,15 @@
         registerSharedMats,
         buildingMats: worldHD.MATS.buildings
       });
-      arenaSystem = window.ApexArena.createArenaSystem();
+      const urbanArena = window.ApexArena.createArenaSystem();
+      const sector8Arena = window.ApexSector8 ? window.ApexSector8.createSector8System() : null;
+      let activeArenaImpl = urbanArena;
+      arenaSystem = new Proxy({}, {
+        get(_, prop) {
+          const val = activeArenaImpl[prop];
+          return typeof val === 'function' ? val.bind(activeArenaImpl) : val;
+        }
+      });
       const physicsWorld = window.ApexPhysics ? window.ApexPhysics.createPhysicsWorld({
         scene,
         arenaSystem,
@@ -3336,12 +3344,58 @@
       function rebuildMinimapCache() {
         const W = mmBgCanvas.width, H = mmBgCanvas.height;
         mmBgCtx.clearRect(0, 0, W, H);
-        const R = arenaSystem ? arenaSystem.ARENA_RADIUS : 220;
         const pad = 14;
+        mmMetrics.dirty = false;
+
+        if (arenaSystem && arenaSystem.isSector8 && arenaSystem.getBounds) {
+          // Rectangular 8-Room Facility Tactical Floorplan Minimap (300m x 200/400/600/800m!)
+          const bnd = arenaSystem.getBounds();
+          const scale = Math.min((W - pad * 2) / bnd.width, (H - pad * 2) / bnd.length);
+          const drawW = bnd.width * scale, drawH = bnd.length * scale;
+          const ox = (W - drawW) * 0.5, oz = (H - drawH) * 0.5;
+          mmMetrics.minX = bnd.minX; mmMetrics.minZ = bnd.minZ;
+          mmMetrics.scale = scale; mmMetrics.ox = ox; mmMetrics.oz = oz;
+
+          // Facility Outer Perimeter & 8 Room Grid Lines + Room Codes (01..08)
+          mmBgCtx.strokeStyle = 'rgba(0, 245, 212, 0.85)';
+          mmBgCtx.lineWidth = 2.0;
+          mmBgCtx.strokeRect(ox, oz, drawW, drawH);
+
+          if (arenaSystem.getRooms) {
+            mmBgCtx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+            mmBgCtx.lineWidth = 1.2;
+            mmBgCtx.font = 'bold 10px Orbitron, sans-serif';
+            mmBgCtx.textAlign = 'center';
+            mmBgCtx.textBaseline = 'middle';
+            arenaSystem.getRooms().forEach(rm => {
+              const rx = ox + (rm.x0 - bnd.minX) * scale;
+              const rz = oz + (rm.z0 - bnd.minZ) * scale;
+              const rw = (rm.x1 - rm.x0) * scale;
+              const rh = (rm.z1 - rm.z0) * scale;
+              mmBgCtx.strokeRect(rx, rz, rw, rh);
+              mmBgCtx.fillStyle = 'rgba(226, 232, 240, 0.45)';
+              mmBgCtx.fillText(rm.code, rx + rw * 0.5, rz + rh * 0.5);
+            });
+          }
+
+          arenaSystem.getCoverBoxes().forEach(b => {
+            if (b.broken) return;
+            const bx = ox + (b.cx - bnd.minX) * scale;
+            const bz = oz + (b.cz - bnd.minZ) * scale;
+            mmBgCtx.save();
+            mmBgCtx.translate(bx, bz);
+            mmBgCtx.rotate(-b.yaw);
+            mmBgCtx.fillStyle = b.isGlass ? 'rgba(56, 189, 248, 0.55)' : (b.destructible ? 'rgba(250, 204, 21, 0.50)' : 'rgba(226, 232, 240, 0.40)');
+            mmBgCtx.fillRect(-b.hx * scale, -b.hz * scale, Math.max(1.5, b.hx * 2 * scale), Math.max(1.5, b.hz * 2 * scale));
+            mmBgCtx.restore();
+          });
+          return;
+        }
+
+        const R = arenaSystem ? arenaSystem.ARENA_RADIUS : 220;
         const scale = (W - pad * 2) / (R * 2);
         mmMetrics.minX = -R; mmMetrics.minZ = -R;
         mmMetrics.scale = scale; mmMetrics.ox = pad; mmMetrics.oz = pad;
-        mmMetrics.dirty = false;
 
         // Zero-Background Transparent Circular Perimeter Ring (NO dark opaque fill!)
         mmBgCtx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
@@ -3377,8 +3431,8 @@
         const toX = x => mmMetrics.ox + (x - mmMetrics.minX) * mmMetrics.scale;
         const toZ = z => mmMetrics.oz + (z - mmMetrics.minZ) * mmMetrics.scale;
 
-        // Draw Battle Royale Blue Zone Safe Circle on Tactical Radar!
-        if (arenaSystem && arenaSystem.getBlueZone) {
+        // Draw Battle Royale Blue Zone Safe Circle on Tactical Radar (Urban Warzone only!)
+        if (arenaSystem && arenaSystem.getBlueZone && !arenaSystem.isSector8) {
           const bz = arenaSystem.getBlueZone();
           mmCtx.strokeStyle = '#38bdf8';
           mmCtx.lineWidth = 2.2;
@@ -4199,14 +4253,24 @@
           if (fpsSystem) {
             // Slower, rewarding tactical economy: start with 60P (earn M4A1/parts through combat!)
             if ((player.points || 0) < 60) { player.points = 60; saveProfile(); }
+            activeArenaImpl = (state.mapKind === 'sector8' && sector8Arena) ? sector8Arena : urbanArena;
             if (arenaSystem) {
-              arenaSystem.buildArena({ arenaGroup, scale: state.mapScale || 2, physicsWorld });
+              if (activeArenaImpl === sector8Arena) {
+                sector8Arena.buildArena({ arenaGroup, length: state.sector8Len || 400, physicsWorld });
+              } else {
+                urbanArena.buildArena({ arenaGroup, scale: state.mapScale || 2, physicsWorld });
+              }
               mmMetrics.dirty = true;
             }
             fpsSystem.resetRunState();
-            // Spawn on the outer perimeter edge (comfortably inside initial Blue Zone) facing INWARD toward the city!
-            const outerR = arenaSystem ? (arenaSystem.ARENA_RADIUS - 56) : 664;
-            fpsSystem.enterFPS(new THREE.Vector3(0, 0, outerR), Math.PI, 0);
+            if (activeArenaImpl === sector8Arena && sector8Arena.getPlayerSpawn) {
+              const sp = sector8Arena.getPlayerSpawn();
+              fpsSystem.enterFPS(new THREE.Vector3(sp.x, sp.y, sp.z), sp.heading, 0);
+            } else {
+              // Spawn on the outer perimeter edge (comfortably inside initial Blue Zone) facing INWARD toward the city!
+              const outerR = arenaSystem ? (arenaSystem.ARENA_RADIUS - 56) : 664;
+              fpsSystem.enterFPS(new THREE.Vector3(0, 0, outerR), Math.PI, 0);
+            }
           }
           if (combatDirector) combatDirector.startMatch();
           raceCountdown = 0;
@@ -6615,14 +6679,35 @@
         showToast('로그아웃했습니다.');
       });
 
-      // Map Scale Selector (2x = 1.44km | 4x = 2.88km)
+      // Map Kind & Size Selector: Urban Warzone (2x/4x) vs Sector-8 Complex (300m x 200/400/600/800m, 100~500 enemies!)
+      state.mapKind = 'urban';
       state.mapScale = 2;
+      state.sector8Len = 400;
+      const urbanSizeBar = document.getElementById('size-bar-urban');
+      const sector8SizeBar = document.getElementById('size-bar-sector8');
+      document.querySelectorAll('.map-kind-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const kind = btn.dataset.kind === 'sector8' ? 'sector8' : 'urban';
+          state.mapKind = kind;
+          document.querySelectorAll('.map-kind-btn').forEach(b => b.classList.toggle('active', b.dataset.kind === kind));
+          if (urbanSizeBar) urbanSizeBar.style.display = kind === 'urban' ? 'grid' : 'none';
+          if (sector8SizeBar) sector8SizeBar.style.display = kind === 'sector8' ? 'grid' : 'none';
+        });
+      });
       document.querySelectorAll('.map-size-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           const sc = Number(btn.dataset.scale) === 4 ? 4 : 2;
           state.mapScale = sc;
           document.querySelectorAll('.map-size-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.scale) === sc));
-          if (arenaSystem && arenaSystem.setMapScale) arenaSystem.setMapScale(sc);
+          if (urbanArena && urbanArena.setMapScale) urbanArena.setMapScale(sc);
+        });
+      });
+      document.querySelectorAll('.map-len-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const len = Number(btn.dataset.len) || 400;
+          state.sector8Len = len;
+          document.querySelectorAll('.map-len-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.len) === len));
+          if (sector8Arena && sector8Arena.setLength) sector8Arena.setLength(len);
         });
       });
 

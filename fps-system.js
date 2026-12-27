@@ -637,7 +637,8 @@
     scene.add(enemyGroup);
     const enemies = [];       // Active 22-slot 3D articulated rig pool streamed around the player!
     const worldBots = [];     // Full 200 (2x) / 400 (4x) real Battle Royale combatants tracked across entire map!
-    const MAX_ACTIVE_3D_BOTS = 22;
+    const MAX_ACTIVE_3D_BOTS = 24;
+    let totalSector8Bots = 250;
     let streamBotAcc = 0;
     let zoneBotAcc = 0;
     const enemyHitMeshes = [];
@@ -907,10 +908,54 @@
 
     function populateWorldBots() {
       worldBots.length = 0;
+      const roles = ['assault', 'assault', 'assault', 'rusher', 'rusher', 'sniper', 'heavy'];
+      let seed = 1337;
+      const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+      // SECTOR-8 FACILITY MODE: Distribute 100 ~ 500 Real Enemies evenly across all 8 themed rooms!
+      if (arenaSystem && arenaSystem.isSector8) {
+        const totalBots = arenaSystem.getEnemyTargetCount ? arenaSystem.getEnemyTargetCount() : 250;
+        totalSector8Bots = totalBots;
+        const spots = arenaSystem.getSpawnSpots ? arenaSystem.getSpawnSpots() : [];
+        const rooms = arenaSystem.getRooms ? arenaSystem.getRooms() : [];
+        const pSpawn = arenaSystem.getPlayerSpawn ? arenaSystem.getPlayerSpawn() : { x: -125, z: 180 };
+
+        // 1) Seed every curated tactical spot (catwalks, train interiors, cubicles, towers, container decks!)
+        for (let i = 0; i < spots.length && worldBots.length < totalBots; i++) {
+          const sp = spots[i];
+          if (Math.hypot(sp.x - pSpawn.x, sp.z - pSpawn.z) < 22) continue;
+          const st = ROLE_STATS[sp.role] || ROLE_STATS.assault;
+          worldBots.push({
+            id: worldBots.length, x: sp.x, y: sp.y, z: sp.z, role: sp.role, roomId: sp.roomId ?? 0,
+            hp: st.hp, maxHp: st.hp, alive: true, stunTimer: 0, garrisonIdx: sp.y > 0.5 ? 1 : -1,
+            boundSlot: null
+          });
+        }
+        // 2) Fill remaining up to 100/250/380/500 evenly across all 8 rooms!
+        while (worldBots.length < totalBots && rooms.length > 0) {
+          const idx = worldBots.length;
+          const rm = rooms[idx % rooms.length];
+          const role = roles[idx % roles.length];
+          const st = ROLE_STATS[role];
+          let x = rm.x0 + 8 + rand() * Math.max(10, (rm.x1 - rm.x0) - 16);
+          let z = rm.z0 + 8 + rand() * Math.max(10, (rm.z1 - rm.z0) - 16);
+          if (Math.hypot(x - pSpawn.x, z - pSpawn.z) < 22) {
+            x = rm.cx + 24; z = rm.cz;
+          }
+          const p = new THREE.Vector3(x, 1.72, z);
+          arenaSystem.resolveCircleCollision(p, 0.75, false);
+          worldBots.push({
+            id: idx, x: p.x, y: 0, z: p.z, role, roomId: rm.id,
+            hp: st.hp, maxHp: st.hp, alive: true, stunTimer: 0, garrisonIdx: -1,
+            boundSlot: null
+          });
+        }
+        return;
+      }
+
       const scale = (arenaSystem && arenaSystem.getMapScale) ? arenaSystem.getMapScale() : 2;
       const R = arenaSystem ? arenaSystem.ARENA_RADIUS : 720;
       const totalBots = scale === 4 ? 400 : 200; // 200 on 2x small map, 400 on 4x mega map!
-      const roles = ['assault', 'assault', 'assault', 'rusher', 'rusher', 'sniper', 'heavy'];
 
       // 1) Seed all hardcoded fun hotspots first!
       for (let i = 0; i < ENEMY_HOTSPOTS.length && worldBots.length < totalBots; i++) {
@@ -924,16 +969,13 @@
         });
       }
 
-      // 2) Populate remaining combatants across outer avenues, compounds, bunkers & city rings (so player hits action immediately from outer spawn!)
-      let seed = 1337;
-      const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+      // 2) Populate remaining combatants across outer avenues, compounds, bunkers & city rings
       while (worldBots.length < totalBots) {
         const idx = worldBots.length;
         const role = roles[idx % roles.length];
         const st = ROLE_STATS[role];
         let x = 0, z = 0;
         if (idx % 5 === 0) {
-          // Cluster around a hardcoded hotspot so every compound has a real squad!
           const hs = ENEMY_HOTSPOTS[Math.floor(rand() * ENEMY_HOTSPOTS.length)];
           if (Math.hypot(hs.x, hs.z) < R - 30) {
             const a = rand() * Math.PI * 2, d = 6 + rand() * 22;
@@ -943,12 +985,10 @@
             x = Math.cos(a) * r; z = Math.sin(a) * r;
           }
         } else {
-          // Uniform area distribution across the entire circular city (sqrt(rand) avoids clumping only at center!)
           const a = rand() * Math.PI * 2;
           const r = 24 + Math.sqrt(rand()) * (R - 56);
           x = Math.cos(a) * r; z = Math.sin(a) * r;
         }
-        // Keep exact player outer spawn pocket (0, R-56) clear by 26m so you don't get insta-shot on frame 1!
         if (Math.hypot(x, z - (R - 56)) < 26) z -= 36;
         worldBots.push({
           id: idx, x, y: 0, z, role,
@@ -1252,21 +1292,22 @@
       enemies.length = 0; enemyHitMeshes.length = 0;
       groundDrops.length = 0; supplyDrops.length = 0; nearestDrop = null;
 
-      // 1) Interactive Targets around Arena
-      for (let i = -2; i <= 2; i++) addTarget('bullseye', i * 4.5, 0, -44, 0);
-      for (let i = -1; i <= 1; i++) addTarget('steel', i * 6.0, 0, -54, 0);
-      addTarget('barrel', -13, 0, -48, 0); addTarget('barrel', 13, 0, -48, 0);
-      addTarget('moving', 0, 0, -68, 0, { speed: 1.7 });
-      // Strategic Explosive Fuel Barrels near Building Entrances & Streets for Chain Multikills!
-      [[14, 22, 'barrel', 0], [-14, -22, 'barrel', 0], [28, -16, 'barrel', 0], [-22, 33, 'barrel', 0],
-       [42, 52, 'barrel', 0], [52, 14, 'steel', -Math.PI / 2], [-52, -14, 'steel', Math.PI / 2],
-       [0, 56, 'moving', Math.PI], [82, 82, 'barrel', 0], [-82, 82, 'barrel', 0]].forEach(([x, z, t, yaw]) => addTarget(t, x, 0, z, yaw));
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        addTarget('drone', Math.cos(a) * 78, 8.2 + (i % 2) * 2.5, Math.sin(a) * 78, -a, { speed: 1.2 + (i % 3) * 0.2 });
+      // 1) Interactive Targets around Arena (Urban Warzone only — Sector-8 has its own 8 bespoke rooms!)
+      if (!arenaSystem || !arenaSystem.isSector8) {
+        for (let i = -2; i <= 2; i++) addTarget('bullseye', i * 4.5, 0, -44, 0);
+        for (let i = -1; i <= 1; i++) addTarget('steel', i * 6.0, 0, -54, 0);
+        addTarget('barrel', -13, 0, -48, 0); addTarget('barrel', 13, 0, -48, 0);
+        addTarget('moving', 0, 0, -68, 0, { speed: 1.7 });
+        [[14, 22, 'barrel', 0], [-14, -22, 'barrel', 0], [28, -16, 'barrel', 0], [-22, 33, 'barrel', 0],
+         [42, 52, 'barrel', 0], [52, 14, 'steel', -Math.PI / 2], [-52, -14, 'steel', Math.PI / 2],
+         [0, 56, 'moving', Math.PI], [82, 82, 'barrel', 0], [-82, 82, 'barrel', 0]].forEach(([x, z, t, yaw]) => addTarget(t, x, 0, z, yaw));
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          addTarget('drone', Math.cos(a) * 78, 8.2 + (i % 2) * 2.5, Math.sin(a) * 78, -a, { speed: 1.2 + (i % 3) * 0.2 });
+        }
       }
 
-      // 2) Populate 200 (2x) / 400 (4x) Real Battle Royale Combatants + 22 Active 3D Rig Streaming Pool!
+      // 2) Populate 100~500 (Sector-8) or 200/400 (Urban) Real Combatants + 24 Active 3D Rig Streaming Pool!
       breachOp.siteIdx = 0;
       breachOp.progress = 0;
       populateWorldBots();
@@ -1274,7 +1315,8 @@
       for (let i = 0; i < MAX_ACTIVE_3D_BOTS; i++) {
         createPooledRigSlot(poolRoles[i % poolRoles.length]);
       }
-      setupBreachBeacon();
+      if (!arenaSystem || !arenaSystem.isSector8) setupBreachBeacon();
+      else if (breachOp.beaconGrp) breachOp.beaconGrp.visible = false;
 
       // 3) Weapons & Ammo are 100% purchased via [B] Armory Points Shop (No free map weapon drops!)
       // 4) 6 Tactical Medkit / Armor Crates around Cover (HP & Armor ONLY — Ammo must be bought with Points!)
@@ -1819,6 +1861,13 @@
         pushKillFeed(`${wName} ${isHead ? '✦ 헤드샷 ' : ''}▸ ${bot.roleLabel || '적'} +${pts}P${streakTag}`, isHead ? 'head' : '');
 
         if (combatDirector) combatDirector.registerKill({ isHead, isRoadkill });
+
+        // Sector-8 Facility Victory: All 100~500 enemies eliminated -> MISSION CLEARED!
+        if (arenaSystem && arenaSystem.isSector8 && !fps.pvpDuelMode && getAliveWorldBotCount() === 0) {
+          if (sfx) sfx.playObjectiveClear();
+          pushKillFeed('★ 8섹터 전 구역 섬멸 완료!', 'head');
+          if (combatDirector && combatDirector.endMatch) setTimeout(() => combatDirector.endMatch('victory'), 1100);
+        }
       } else {
         spawnDamageNumber(popPt, finalDmg, isHead, false);
         if (isHead) fps.hitStopTimer = Math.max(fps.hitStopTimer, 0.016);
@@ -3034,10 +3083,18 @@
         if (rd.life <= 0) { scene.remove(rd.mesh); rd.mesh.material.dispose(); reconDomes.splice(i, 1); }
       }
 
-      // 1B-3) Live Building Breach & Clear Operation Progress!
+      // 1B-3) Objective Bar: Sector-8 Extermination Progress OR Urban Building Breach Progress!
       const objBarEl = document.getElementById('fps-objective-bar');
       if (objBarEl) objBarEl.style.display = (fps.active && !fps.pvpDuelMode) ? 'flex' : 'none';
-      if (fps.active && !fps.pvpDuelMode) {
+      if (fps.active && !fps.pvpDuelMode && arenaSystem && arenaSystem.isSector8) {
+        const aliveNow = getAliveWorldBotCount();
+        const curRm = arenaSystem.getRoomAt ? arenaSystem.getRoomAt(fps.pos.x, fps.pos.z) : { code: '01', name: '컨테이너 야드' };
+        const pct = totalSector8Bots > 0 ? Math.min(100, ((totalSector8Bots - aliveNow) / totalSector8Bots) * 100) : 0;
+        const objTitleEl = document.getElementById('fps-obj-title');
+        const objFillEl = document.getElementById('fps-obj-fill');
+        if (objTitleEl) objTitleEl.textContent = `[${curRm.code}] ${curRm.name} · 전멸 목표 ${totalSector8Bots - aliveNow} / ${totalSector8Bots} (잔여 ${aliveNow}명)`;
+        if (objFillEl) objFillEl.style.width = `${pct.toFixed(1)}%`;
+      } else if (fps.active && !fps.pvpDuelMode) {
         const site = BREACH_SITES[breachOp.siteIdx % BREACH_SITES.length];
         if (breachOp.ringMesh) breachOp.ringMesh.rotation.z = tSec * 1.4;
         const distObj = Math.hypot(fps.pos.x - site.x, fps.pos.z - site.z);
@@ -3503,12 +3560,17 @@
         if (zVig) zVig.classList.toggle('active', bz.outside);
         const zHud = document.getElementById('fps-zone-status');
         if (zHud) {
-          const sec = Math.ceil(bz.timer);
-          zHud.textContent = bz.outside
-            ? `자기장 밖! (${Math.round(bz.radius)}m)`
-            : (bz.maxShrunk ? `최종 자기장 (${Math.round(bz.radius)}m) · 보스전`
-              : (bz.shrinking ? `자기장 ${bz.phase}단계 축소 중 ${Math.round(bz.radius)}m` : `자기장 ${bz.phase}단계 ${Math.round(bz.radius)}m · ${sec}s`));
-          zHud.style.color = bz.outside ? '#f87171' : (bz.maxShrunk ? '#facc15' : (bz.shrinking ? '#38bdf8' : '#e2e8f0'));
+          if (bz.disabled) {
+            zHud.textContent = `8섹터 섬멸전 (${arenaSystem.MAP_WIDTH}×${arenaSystem.MAP_LENGTH}m)`;
+            zHud.style.color = '#00f5d4';
+          } else {
+            const sec = Math.ceil(bz.timer);
+            zHud.textContent = bz.outside
+              ? `자기장 밖! (${Math.round(bz.radius)}m)`
+              : (bz.maxShrunk ? `최종 자기장 (${Math.round(bz.radius)}m) · 보스전`
+                : (bz.shrinking ? `자기장 ${bz.phase}단계 축소 중 ${Math.round(bz.radius)}m` : `자기장 ${bz.phase}단계 ${Math.round(bz.radius)}m · ${sec}s`));
+            zHud.style.color = bz.outside ? '#f87171' : (bz.maxShrunk ? '#facc15' : (bz.shrinking ? '#38bdf8' : '#e2e8f0'));
+          }
         }
       }
 
@@ -3657,23 +3719,50 @@
         -swX * 1.8 + relPose.tiltZ + kP * 0.65
       );
 
-      // Update Projected Recon Wallhack Tags, Enemy Floating HP Bars & Enemy Grenade Warnings!
+      // Update Projected Enemy Tracker / Recon Wallhack Tags, Floating HP Bars & Enemy Grenade Warnings!
+      // On Sector-8 Facility, ALL enemies are ALWAYS visible through walls so you can hunt all 100~500 cleanly!
       const reconLayer = document.getElementById('fps-recon-layer');
       if (reconLayer) {
         let html = '';
         const w = window.innerWidth, h = window.innerHeight;
+        const alwaysTrack = !!(arenaSystem && arenaSystem.isSector8);
+        let trackedOnScreen = 0;
         for (let i = 0; i < (fps.pvpDuelMode ? 0 : enemies.length); i++) {
           const en = enemies[i];
           if (!en.alive) continue;
-          const showTag = fps.reconTimer > 0 || en.stunTimer > 0 || en.hp < en.maxHp;
+          const showTag = alwaysTrack || fps.reconTimer > 0 || en.stunTimer > 0 || en.hp < en.maxHp;
           if (!showTag) continue;
-          _projV.set(en.pos.x, en.pos.y + 2.08, en.pos.z).project(camera);
-          if (_projV.z > 1 || _projV.x < -1.05 || _projV.x > 1.05 || _projV.y < -1.05 || _projV.y > 1.05) continue;
+          _projV.set(en.pos.x, en.pos.y + 2.15, en.pos.z).project(camera);
+          if (_projV.z > 1 || _projV.x < -1.04 || _projV.x > 1.04 || _projV.y < -1.04 || _projV.y > 1.04) continue;
           const sx = (_projV.x * 0.5 + 0.5) * w, sy = (-_projV.y * 0.5 + 0.5) * h;
           const pct = Math.max(0, Math.min(100, (en.hp / en.maxHp) * 100));
           const dist = Math.round(en.pos.distanceTo(fps.pos));
-          const lbl = en.stunTimer > 0 ? '✦ 섬광 실명' : (fps.reconTimer > 0 ? `${en.roleLabel} ${dist}m` : '');
+          const lbl = en.stunTimer > 0 ? '✦ 섬광 실명' : ((alwaysTrack || fps.reconTimer > 0) ? `${en.roleLabel} ${dist}m` : '');
           html += `<div class="recon-tag" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px;">${lbl ? `<span class="recon-lbl${en.stunTimer > 0 ? ' stun' : ''}">${lbl}</span>` : ''}<div class="recon-hp-track"><div class="recon-hp-fill" style="width:${pct.toFixed(0)}%;"></div></div></div>`;
+          trackedOnScreen++;
+        }
+        // On Sector-8, also show crisp room waypoint beacon for nearest room with remaining enemies if few are nearby!
+        if (alwaysTrack && trackedOnScreen < 3 && arenaSystem.getRooms) {
+          const rooms = arenaSystem.getRooms();
+          const counts = new Array(rooms.length).fill(0);
+          for (let i = 0; i < worldBots.length; i++) {
+            const vb = worldBots[i];
+            if (vb.alive && vb.roomId >= 0 && vb.roomId < counts.length) counts[vb.roomId]++;
+          }
+          let bestRm = null, bestD = Infinity;
+          rooms.forEach((rm, idx) => {
+            if (counts[idx] <= 0) return;
+            const d = Math.hypot(rm.cx - fps.pos.x, rm.cz - fps.pos.z);
+            if (d < bestD) { bestD = d; bestRm = { rm, cnt: counts[idx], d }; }
+          });
+          if (bestRm) {
+            _projV.set(bestRm.rm.cx, 3.2, bestRm.rm.cz).project(camera);
+            if (_projV.z <= 1) {
+              const sx = Math.max(70, Math.min(w - 70, (_projV.x * 0.5 + 0.5) * w));
+              const sy = Math.max(95, Math.min(h - 90, (-_projV.y * 0.5 + 0.5) * h));
+              html += `<div class="recon-tag" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px;"><span class="recon-lbl stun">▸ [${bestRm.rm.code}] ${bestRm.rm.name} (적 ${bestRm.cnt} · ${Math.round(bestRm.d)}m)</span></div>`;
+            }
+          }
         }
         for (let i = 0; i < activeGrenades.length; i++) {
           const gr = activeGrenades[i];
@@ -3752,7 +3841,7 @@
       triggerKnifeSlash,
       buyUtility,
       spawnBossReinforcements,
-      getObjectiveSite: () => (fps.pvpDuelMode ? null : BREACH_SITES[breachOp.siteIdx % BREACH_SITES.length]),
+      getObjectiveSite: () => ((fps.pvpDuelMode || (arenaSystem && arenaSystem.isSector8)) ? null : BREACH_SITES[breachOp.siteIdx % BREACH_SITES.length]),
       toggleThirdPerson,
       setMultiplayerMode,
       updateRivalNetState,
