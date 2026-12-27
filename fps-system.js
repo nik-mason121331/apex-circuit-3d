@@ -1894,7 +1894,7 @@
       smokePuffs.push({ mesh: m, vel, startScale, endScale, life, maxLife: life, startOp: opacity });
     }
 
-    function spawnVolumetricExplosion(pos, radius, triggerChain = true) {
+    function spawnVolumetricExplosion(pos, radius, triggerChain = true, opts = {}) {
       const distToCam = pos.distanceTo(camera.position);
       fps.camShake = Math.min(0.45, fps.camShake + Math.max(0.04, (1.0 - distToCam / 95) * 0.38));
       blastLight.position.set(pos.x, pos.y + 2.2, pos.z); blastLight.intensity = 18.0; blastLightTimer = 0.28;
@@ -1933,19 +1933,25 @@
         scene.add(cr); bulletHoles.push(cr); if (bulletHoles.length > 84) scene.remove(bulletHoles.shift());
       }
 
+      const fromEnemy = !!(opts && opts.fromEnemy);
+      const skipEnemies = !!(opts && opts.skipEnemies) || fromEnemy;
+
       if (physicsWorld && physicsWorld.applyExplosionImpulse) {
-        physicsWorld.applyExplosionImpulse(pos, radius * 1.2, 290, 195);
+        // Enemy grenades push physics props visually but pass 0 barrel-chain damage so enemies NEVER blow themselves up!
+        physicsWorld.applyExplosionImpulse(pos, radius * 1.2, 290, fromEnemy ? 0 : 195);
       }
-      if (arenaSystem && arenaSystem.breachWallsInRadius) {
+      if (!fromEnemy && arenaSystem && arenaSystem.breachWallsInRadius) {
         const breached = arenaSystem.breachWallsInRadius(pos, Math.max(6.5, radius * 0.65));
         if (breached && breached.length) {
           pushKillFeed('★ 비밀 우회로 균열 벽 폭파 개통!', 'head');
         }
       }
 
-      if (triggerChain) {
+      if (triggerChain && !fromEnemy) {
         targets.forEach(t => { if (t.knocked) return; const wp = new THREE.Vector3(); t.hitMesh.getWorldPosition(wp); if (wp.distanceTo(pos) <= radius) damageTarget(t, 190, wp, false); });
-        enemies.forEach(e => { if (!e.alive) return; if (e.pos.distanceTo(pos) <= radius) damageEnemy(e, 240, false, pos); });
+        if (!skipEnemies) {
+          enemies.forEach(e => { if (!e.alive) return; if (e.pos.distanceTo(pos) <= radius) damageEnemy(e, 240, false, pos); });
+        }
         if (combatDirector) {
           const re = combatDirector.getRadarEntities();
           re.pursuitCars.forEach(pc => { if (pc.alive && pc.pos.distanceTo(pos) <= radius + 2) combatDirector.damagePursuitCar(pc, 220, pos); });
@@ -3730,13 +3736,15 @@
           scene.remove(g.mesh);
           activeGrenades.splice(i, 1);
           if (g.type === 'frag' || g.type === 'enemy_frag') {
+            const isEnemyG = g.type === 'enemy_frag';
             shatterNearbyGlass(g.pos, 12);
-            spawnVolumetricExplosion(g.pos, 11.5, true);
+            // Enemy grenades NEVER damage enemies or trigger friendly-fire barrel chains!
+            spawnVolumetricExplosion(g.pos, 11.5, !isEnemyG, { fromEnemy: isEnemyG, skipEnemies: true });
             if (g.type === 'frag') {
               enemies.forEach(en => {
                 if (!en.alive) return;
                 const d = en.pos.distanceTo(g.pos);
-                if (d <= 11.5) damageEnemy(en, Math.round(190 * (1 - d / 14)), false, en.pos, false, en.pos.clone().sub(g.pos).normalize(), 15, '세열 수류탄');
+                if (d <= 11.5) damageEnemy(en, Math.round(220 * (1 - d / 14)), false, en.pos, false, en.pos.clone().sub(g.pos).normalize(), 16, '세열 수류탄');
               });
               if (fps.pvpDuelMode && mpRival.active && mpRival.alive) {
                 const rd = mpRival.pos.distanceTo(g.pos);
