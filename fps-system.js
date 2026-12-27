@@ -92,6 +92,8 @@
       camRoll: 0,
       crosshairBloom: 0,
       killFlash: 0,
+      impactFX: 0,
+      killPulseFX: 0,
       // 2nd-Order Spring-Damper Mechanical Recoil Engine (Works crisply in BOTH Hipfire & ADS!)
       vmSpring: { z: 0, zV: 0, pitch: 0, pitchV: 0, roll: 0, rollV: 0, camP: 0, camPV: 0 },
 
@@ -1624,7 +1626,9 @@
       const sy = (-_projV.y * 0.5 + 0.5) * window.innerHeight + (Math.random() - 0.5) * 12;
       const el = document.createElement('div');
       el.className = 'dmg-float' + (isHead ? ' crit' : '') + (isKill ? ' kill' : '');
-      el.textContent = isHead ? `${Math.round(dmg)}!` : `${Math.round(dmg)}`;
+      el.textContent = isKill
+        ? (isHead ? `☠ ${Math.round(dmg)}!` : `☠ ${Math.round(dmg)}`)
+        : (isHead ? `✦ ${Math.round(dmg)}!` : `${Math.round(dmg)}`);
       el.style.left = `${sx.toFixed(1)}px`;
       el.style.top = `${sy.toFixed(1)}px`;
       layer.appendChild(el);
@@ -2037,6 +2041,7 @@
     const impactFlashes = [];
     const tracerBeamGeo = new THREE.CylinderGeometry(1, 0.55, 1, 5); tracerBeamGeo.rotateX(Math.PI / 2);
     const impactFlashGeo = new THREE.OctahedronGeometry(0.28, 0);
+    const impactRingGeo = new THREE.RingGeometry(0.16, 0.34, 24);
     const impactLight = new THREE.PointLight(0xffcf66, 0, 14);
     scene.add(impactLight);
     let impactLightTimer = 0;
@@ -2059,23 +2064,37 @@
       activeTracers.push({ mesh: m, life: 0.075, maxLife: 0.075 });
     }
 
-    function spawnImpactFlash(pt, isHead = false) {
+    function spawnImpactFlash(pt, isHead = false, isKill = false) {
+      // Giant high-visibility 3D starburst core + dual shockwave ring right on target impact point!
       const mat = new THREE.MeshBasicMaterial({
-        color: isHead ? 0xfef08a : 0xffaa44,
-        transparent: true, opacity: 0.96,
+        color: isHead ? 0xfef08a : (isKill ? 0xff4d4d : 0xffbb55),
+        transparent: true, opacity: 1.0,
         blending: THREE.AdditiveBlending, depthWrite: false
       });
       const m = new THREE.Mesh(impactFlashGeo, mat);
       m.position.copy(pt);
       m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
-      const s0 = isHead ? 1.55 : 1.0;
+      const s0 = isKill ? (isHead ? 3.2 : 2.5) : (isHead ? 2.4 : 1.55);
       m.scale.setScalar(s0);
       scene.add(m);
-      impactFlashes.push({ mesh: m, life: 0.095, maxLife: 0.095, s0 });
+      impactFlashes.push({ mesh: m, life: isKill ? 0.14 : 0.11, maxLife: isKill ? 0.14 : 0.11, s0 });
+      // Crisp expanding camera-facing 3D impact shock ring on EVERY hit!
+      const ring = new THREE.Mesh(
+        impactRingGeo,
+        new THREE.MeshBasicMaterial({
+          color: isHead ? 0xfacc15 : (isKill ? 0xff2a3c : 0xffffff),
+          transparent: true, opacity: 0.96, depthWrite: false, side: THREE.DoubleSide
+        })
+      );
+      ring.position.copy(pt);
+      ring.lookAt(camera.position);
+      scene.add(ring);
+      shockRings.push({ mesh: ring, life: isKill ? 0.30 : 0.22, maxLife: isKill ? 0.30 : 0.22, growSpeed: isKill ? 7.8 : (isHead ? 6.2 : 4.2) });
+
       impactLight.position.copy(pt);
-      impactLight.color.setHex(isHead ? 0xfacc15 : 0xff9933);
-      impactLight.intensity = isHead ? 10.0 : 6.0;
-      impactLightTimer = 0.07;
+      impactLight.color.setHex(isHead ? 0xfacc15 : (isKill ? 0xff3b30 : 0xffaa33));
+      impactLight.intensity = isKill ? 18.0 : (isHead ? 14.0 : 9.0);
+      impactLightTimer = 0.095;
     }
 
     function flashHitMarker(mode = 'hit') {
@@ -2104,40 +2123,45 @@
     }
 
     function spawnImpactBurst(pos, hitDir, isHead, isKill) {
-      // High-visibility directional blood mist + blazing Kevlar armor sparks!
-      const bloodN = isKill ? 16 : (isHead ? 12 : 8);
-      const sparkN = isHead ? 10 : 5;
+      // MASSIVE, UNMISTAKABLE directional crimson blood plume + blazing Kevlar spark shower!
+      const bloodN = isKill ? 24 : (isHead ? 18 : 12);
+      const sparkN = isKill ? 16 : (isHead ? 14 : 8);
       const baseDir = hitDir ? hitDir.clone().normalize() : new THREE.Vector3(0, 0.3, 1);
       for (let i = 0; i < bloodN; i++) {
-        const col = i % 3 === 0 ? 0xdc2626 : 0x991b1b;
+        const col = i % 3 === 0 ? 0xff1e2d : (i % 3 === 1 ? 0xdc2626 : 0x7f1d1d);
         const m = new THREE.Mesh(dropGeo, new THREE.MeshBasicMaterial({ color: col }));
-        m.scale.setScalar((isKill ? 1.45 : 1.05) * (0.65 + Math.random() * 0.75));
+        m.scale.setScalar((isKill ? 2.15 : 1.55) * (0.7 + Math.random() * 0.9));
         m.position.copy(pos);
-        // Spray both forward (exit splatter) and back toward impact side!
-        const spraySign = i < bloodN * 0.65 ? 1 : -0.45;
+        const spraySign = i < bloodN * 0.70 ? 1 : -0.5;
         const vel = new THREE.Vector3(
-          baseDir.x * spraySign * (5 + Math.random() * 7) + (Math.random() - 0.5) * 5.2,
-          2.2 + Math.random() * 5.4,
-          baseDir.z * spraySign * (5 + Math.random() * 7) + (Math.random() - 0.5) * 5.2
+          baseDir.x * spraySign * (7 + Math.random() * 9.5) + (Math.random() - 0.5) * 6.5,
+          2.8 + Math.random() * 6.5,
+          baseDir.z * spraySign * (7 + Math.random() * 9.5) + (Math.random() - 0.5) * 6.5
         );
         scene.add(m);
-        shrapnel.push({ mesh: m, vel, life: 0.42 + Math.random() * 0.28 });
+        shrapnel.push({ mesh: m, vel, life: 0.52 + Math.random() * 0.34 });
       }
       for (let i = 0; i < sparkN; i++) {
-        const sm = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: isHead ? 0xfef08a : 0xffb347 }));
+        const sm = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: isHead ? 0xffffff : 0xffd166 }));
+        sm.scale.set(1.6, 1.6, 2.6);
         sm.position.copy(pos);
         const ang = Math.random() * Math.PI * 2;
-        const spd = 6 + Math.random() * 11;
+        const spd = 8 + Math.random() * 14;
         scene.add(sm);
-        shrapnel.push({ mesh: sm, vel: new THREE.Vector3(Math.cos(ang) * spd, 3 + Math.random() * 7, Math.sin(ang) * spd), life: 0.26 + Math.random() * 0.22 });
+        shrapnel.push({ mesh: sm, vel: new THREE.Vector3(Math.cos(ang) * spd, 4 + Math.random() * 8.5, Math.sin(ang) * spd), life: 0.34 + Math.random() * 0.25 });
       }
-      if (isHead) {
-        // Sharp golden headshot shock ring right at the impact point!
-        const ring = new THREE.Mesh(rippleGeo, new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }));
-        ring.position.copy(pos);
-        scene.add(ring);
-        shockRings.push({ mesh: ring, life: 0.24, maxLife: 0.24, growSpeed: 4.8 });
-      }
+      // Additive full-body impact aura flash right on the enemy so hits glow unmistakably at 80m!
+      const aura = new THREE.Mesh(
+        impactFlashGeo,
+        new THREE.MeshBasicMaterial({
+          color: isHead ? 0xfacc15 : (isKill ? 0xff2a3c : 0xffffff),
+          transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false
+        })
+      );
+      aura.position.copy(pos);
+      aura.scale.set(isKill ? 2.4 : 1.6, isKill ? 3.4 : 2.2, isKill ? 2.4 : 1.6);
+      scene.add(aura);
+      impactFlashes.push({ mesh: aura, life: 0.10, maxLife: 0.10, s0: isKill ? 2.4 : 1.6 });
     }
 
     function spawnFlyingHelmet(pos, hitDir, isGold = false) {
@@ -2245,10 +2269,12 @@
         }
         if (bot.laserBeam) bot.laserBeam.visible = false;
         fps.kills++; fps.sessionHits++;
-        fps.hitStopTimer = isRoadkill ? 0.022 : (isHead ? 0.044 : 0.032);
-        fps.killFlash = isHead ? 0.90 : 0.58;
-        fps.fovKick = Math.min(14, fps.fovKick + (isHead ? 3.8 : 2.4));
-        fps.camShake = Math.min(0.26, fps.camShake + (isHead ? 0.065 : 0.038));
+        fps.hitStopTimer = isRoadkill ? 0.028 : (isHead ? 0.068 : 0.048);
+        fps.killFlash = isHead ? 1.0 : 0.78;
+        fps.impactFX = Math.min(1.0, fps.impactFX + (isHead ? 0.95 : 0.70));
+        fps.killPulseFX = isHead ? 1.0 : 0.80;
+        fps.fovKick = Math.min(18, fps.fovKick + (isHead ? 6.2 : 4.2));
+        fps.camShake = Math.min(0.36, fps.camShake + (isHead ? 0.11 : 0.072));
         fps.btEnergy = Math.min(fps.maxBtEnergy, fps.btEnergy + 18);
 
         // Escalating Valorant-style multi-kill streak audio + crisp center kill emblem!
@@ -2308,9 +2334,10 @@
         }
       } else {
         spawnDamageNumber(popPt, finalDmg, isHead, false);
-        fps.fovKick = Math.min(12, fps.fovKick + (isHead ? 1.6 : 0.55));
-        fps.camShake = Math.min(0.24, fps.camShake + (isHead ? 0.042 : 0.018));
-        if (isHead) fps.hitStopTimer = Math.max(fps.hitStopTimer, 0.022);
+        fps.impactFX = Math.min(1.0, fps.impactFX + (isHead ? 0.80 : 0.42));
+        fps.fovKick = Math.min(16, fps.fovKick + (isHead ? 3.2 : 1.35));
+        fps.camShake = Math.min(0.30, fps.camShake + (isHead ? 0.075 : 0.034));
+        if (isHead) fps.hitStopTimer = Math.max(fps.hitStopTimer, 0.030);
         playHitSfx(isHead ? 'headshot' : 'hit');
         flashHitMarker(isHead ? 'head' : 'hit');
       }
@@ -2557,7 +2584,7 @@
     }
 
     function getTimeScale() {
-      if (fps.hitStopTimer > 0) return 0.06;
+      if (fps.hitStopTimer > 0) return 0.02;
       if (fps.active && fps.bulletTimeActive) return 0.28;
       return 1.0;
     }
@@ -2626,6 +2653,7 @@
       while (activeTracers.length) scene.remove(activeTracers.pop().mesh);
       while (impactFlashes.length) scene.remove(impactFlashes.pop().mesh);
       fps.camRoll = 0; fps.crosshairBloom = 0; fps.killFlash = 0;
+      fps.impactFX = 0; fps.killPulseFX = 0;
       fps.vmSpring = { z: 0, zV: 0, pitch: 0, pitchV: 0, roll: 0, rollV: 0, camP: 0, camPV: 0 };
       const kf = document.getElementById('fps-killfeed'); if (kf) kf.innerHTML = '';
       const rl = document.getElementById('fps-recon-layer'); if (rl) rl.innerHTML = '';
@@ -2732,7 +2760,7 @@
       let penLeft = penetration || 0;
       let prcLeft = pierceLeft || 0;
       let ricLeft = ricochetsLeft || 0;
-      const tracerRad = sfxType === 'barrett' ? 0.032 : (sfxType === 'shotgun' ? 0.015 : 0.020);
+      const tracerRad = sfxType === 'barrett' ? 0.052 : (sfxType === 'shotgun' ? 0.024 : 0.030);
       const hitBotsThisRay = new Set();
 
       for (let hop = 0; hop < 4; hop++) {
@@ -2790,7 +2818,8 @@
           hitBotsThisRay.add(botRef);
           const isHead = !!h.object.userData.isHead;
           const zone = h.object.userData.hitZone || 'chest';
-          spawnImpactFlash(h.point, isHead);
+          const willKill = botRef.hp - Math.round(curDmg * (isHead ? 2.5 : 1.0)) <= 0;
+          spawnImpactFlash(h.point, isHead, willKill);
           damageEnemy(botRef, curDmg, isHead, h.point, false, curDir, knockForce, '', zone);
           if (prcLeft > 0) {
             prcLeft--;
@@ -2953,29 +2982,30 @@
       const recKick = meta.recoilKick * mods.recoilMult;
       const recPitch = meta.recoilPitch * mods.recoilMult;
 
-      // 2ND-ORDER SPRING-DAMPER MECHANICAL RECOIL IMPULSE (Snappy heavy steel kick in BOTH Hipfire & ADS!)
+      // HIGH-IMPACT 2ND-ORDER SPRING-DAMPER MECHANICAL RECOIL IMPULSE (UNMISTAKABLE STEEL KICK!)
       const spProf = {
-        pistol:   { zV: 1.55, pV: 1.75, rV: 0.75, camV: 0.42, fov: 1.8, bloom: 6.5, shake: 0.045 },
-        ar:       { zV: 1.75, pV: 1.95, rV: 0.95, camV: 0.52, fov: 2.4, bloom: 8.0, shake: 0.055 },
-        shotgun:  { zV: 3.60, pV: 4.20, rV: 1.85, camV: 1.35, fov: 6.2, bloom: 18.0, shake: 0.145 },
-        barrett:  { zV: 4.40, pV: 4.80, rV: 2.10, camV: 1.65, fov: 7.5, bloom: 20.0, shake: 0.175 },
-        launcher: { zV: 4.00, pV: 3.80, rV: 1.60, camV: 1.40, fov: 6.5, bloom: 16.0, shake: 0.155 }
-      }[meta.sfxType] || { zV: 1.7, pV: 1.9, rV: 0.9, camV: 0.5, fov: 2.2, bloom: 7.5, shake: 0.05 };
-      const adsScale = fps.ads ? 0.68 : 1.0;
+        pistol:   { zV: 2.65, pV: 2.95, rV: 1.35, camV: 0.78, fov: 3.2, bloom: 9.5,  shake: 0.085, imp: 0.34 },
+        ar:       { zV: 2.95, pV: 3.25, rV: 1.65, camV: 0.92, fov: 4.0, bloom: 11.5, shake: 0.098, imp: 0.42 },
+        shotgun:  { zV: 5.80, pV: 6.40, rV: 2.90, camV: 2.35, fov: 9.8, bloom: 24.0, shake: 0.240, imp: 0.82 },
+        barrett:  { zV: 6.80, pV: 7.20, rV: 3.30, camV: 2.75, fov: 12.0,bloom: 26.0, shake: 0.285, imp: 0.92 },
+        launcher: { zV: 6.20, pV: 5.80, rV: 2.60, camV: 2.40, fov: 10.5,bloom: 22.0, shake: 0.255, imp: 0.85 }
+      }[meta.sfxType] || { zV: 2.8, pV: 3.1, rV: 1.5, camV: 0.85, fov: 3.8, bloom: 10.5, shake: 0.09, imp: 0.38 };
+      const adsScale = fps.ads ? 0.72 : 1.0;
       const rM = mods.recoilMult;
       fps.vmSpring.zV     += spProf.zV * rM * adsScale;
       fps.vmSpring.pitchV += spProf.pV * rM * adsScale;
       fps.vmSpring.rollV  += (Math.random() < 0.5 ? -1 : 1) * spProf.rV * rM * adsScale;
-      fps.vmSpring.camPV  += spProf.camV * rM * (fps.ads ? 0.55 : 1.0);
+      fps.vmSpring.camPV  += spProf.camV * rM * (fps.ads ? 0.62 : 1.0);
+      fps.impactFX = Math.min(1.0, fps.impactFX + spProf.imp * (mods.suppressed ? 0.5 : 1.0));
 
-      fps.recoilKick = Math.min(0.28, fps.recoilKick + recKick * 1.25);
-      fps.recoilPitch = Math.min(0.15, fps.recoilPitch + recPitch * 1.15);
-      fps.pitch = Math.min(1.38, fps.pitch + recPitch * (fps.ads ? 0.34 : 0.72));
-      fps.camShake = Math.min(0.30, fps.camShake + spProf.shake * rM);
-      fps.camRoll += (Math.random() < 0.5 ? -1 : 1) * spProf.rV * 0.022 * rM;
-      fps.fovKick = Math.min(15, fps.fovKick + spProf.fov * (fps.ads ? 0.65 : 1.0));
-      fps.crosshairBloom = Math.min(26, fps.crosshairBloom + spProf.bloom);
-      fps.flashTimer = mods.suppressed ? 0.022 : 0.068;
+      fps.recoilKick = Math.min(0.32, fps.recoilKick + recKick * 1.45);
+      fps.recoilPitch = Math.min(0.18, fps.recoilPitch + recPitch * 1.35);
+      fps.pitch = Math.min(1.38, fps.pitch + recPitch * (fps.ads ? 0.36 : 0.78));
+      fps.camShake = Math.min(0.36, fps.camShake + spProf.shake * rM);
+      fps.camRoll += (Math.random() < 0.5 ? -1 : 1) * spProf.rV * 0.026 * rM;
+      fps.fovKick = Math.min(18, fps.fovKick + spProf.fov * (fps.ads ? 0.68 : 1.0));
+      fps.crosshairBloom = Math.min(30, fps.crosshairBloom + spProf.bloom);
+      fps.flashTimer = mods.suppressed ? 0.024 : 0.082;
 
       if (meta.reloadStyle === 'shotgun_pump') fps.pumpCycleTimer = 0.42;
       if (meta.reloadStyle === 'rpg_warhead' && currentVM.anim.warhead) currentVM.anim.warhead.visible = false;
@@ -4512,10 +4542,12 @@
       }
       if (hitMarkerTimer > 0) { hitMarkerTimer -= rawDt; if (hitMarkerTimer <= 0) { const hm = document.getElementById('fps-hitmarker'); if (hm) hm.classList.remove('show', 'gold', 'kill', 'pop'); } }
       if (fps.killFlash > 0) {
-        fps.killFlash = Math.max(0, fps.killFlash - rawDt * 4.2);
+        fps.killFlash = Math.max(0, fps.killFlash - rawDt * 3.8);
         const kfEl = document.getElementById('fps-kill-flash');
         if (kfEl) kfEl.style.opacity = String(fps.killFlash.toFixed(2));
       }
+      if (fps.impactFX > 0) fps.impactFX = Math.max(0, fps.impactFX - rawDt * 7.5);
+      if (fps.killPulseFX > 0) fps.killPulseFX = Math.max(0, fps.killPulseFX - rawDt * 4.8);
       if (fps.crosshairBloom > 0) {
         fps.crosshairBloom = Math.max(0, fps.crosshairBloom - rawDt * 48);
         const ch = document.getElementById('fps-crosshair');
@@ -4994,6 +5026,7 @@
       getPlayerNetState,
       getRivalRadarPos: () => (mpRival.active && mpRival.alive ? mpRival.pos : null),
       getAdsBlend: () => fps.adsBlend,
+      getImpactFX: () => ({ impact: fps.impactFX, killPulse: fps.killPulseFX }),
       buildShootingTargets,
       spawnAirdropWeapons,
       resetRunState,

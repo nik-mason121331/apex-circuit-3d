@@ -7082,7 +7082,14 @@
               fogDensity: scene.fog.density
             });
           }
-          if (fpsSystem) fpsSystem.updateFPS(simDt, tSec, keys, null, rawDt);
+          if (fpsSystem) {
+            fpsSystem.updateFPS(simDt, tSec, keys, null, rawDt);
+            if (fpsSystem.getImpactFX) {
+              const ifx = fpsSystem.getImpactFX();
+              postFX.impact = ifx.impact;
+              postFX.killPulse = ifx.killPulse;
+            }
+          }
           if (physicsWorld && fpsSystem) {
             const spd = keys.drift ? 14.5 : 9.4;
             const pvx = ((keys.right ? 1 : 0) - (keys.left ? 1 : 0)) * spd;

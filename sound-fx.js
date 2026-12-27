@@ -11,20 +11,29 @@
     const curveCache = new Map();
     const busMap = new WeakMap();
 
-    // Studio Master Bus: DynamicsCompressor + Punch Gain -> lets gunshots & hit sounds slam HARD without clipping!
+    // Studio Master Bus: Low-Shelf +6.5dB Punch EQ -> DynamicsCompressor -> Destination (massive punch on any speakers!)
     function getMasterBus(ctx) {
       let bus = busMap.get(ctx);
       if (bus) return bus;
       try {
         const comp = ctx.createDynamicsCompressor ? ctx.createDynamicsCompressor() : null;
         if (comp) {
-          if (comp.threshold) comp.threshold.value = -10;
-          if (comp.knee) comp.knee.value = 12;
-          if (comp.ratio) comp.ratio.value = 6;
-          if (comp.attack) comp.attack.value = 0.002;
-          if (comp.release) comp.release.value = 0.09;
+          if (comp.threshold) comp.threshold.value = -12;
+          if (comp.knee) comp.knee.value = 10;
+          if (comp.ratio) comp.ratio.value = 7;
+          if (comp.attack) comp.attack.value = 0.0015;
+          if (comp.release) comp.release.value = 0.08;
           comp.connect(ctx.destination);
-          bus = comp;
+          if (ctx.createBiquadFilter) {
+            const bassBoost = ctx.createBiquadFilter();
+            bassBoost.type = 'lowshelf';
+            if (bassBoost.frequency) bassBoost.frequency.value = 145;
+            if (bassBoost.gain) bassBoost.gain.value = 6.5;
+            bassBoost.connect(comp);
+            bus = bassBoost;
+          } else {
+            bus = comp;
+          }
         } else {
           bus = ctx.destination;
         }

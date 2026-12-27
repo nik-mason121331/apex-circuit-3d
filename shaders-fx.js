@@ -1691,7 +1691,9 @@
           `
         });
 
-        // Pass 3: Filmic ACES Composite + Dual Bloom + Speed Radial Chromatic Aberration + Color Grade + Vignette + Dither
+        // Pass 3: Filmic ACES Composite + Dual Bloom + GPU Combat Impact Chromatic Warp & Exposure Punch!
+        this.impact = 0.0;
+        this.killPulse = 0.0;
         this.compMat = new THREE.ShaderMaterial({
           uniforms: {
             tScene: { value: null },
@@ -1701,6 +1703,8 @@
             uExposure: { value: this.exposure },
             uSpeed: { value: 0.0 },
             uBoost: { value: 0.0 },
+            uImpact: { value: 0.0 },
+            uKillPulse: { value: 0.0 },
             uDusk: { value: 0.0 },
             uGarage: { value: 0.0 }
           },
@@ -1714,6 +1718,8 @@
             uniform float uExposure;
             uniform float uSpeed;
             uniform float uBoost;
+            uniform float uImpact;
+            uniform float uKillPulse;
             uniform float uDusk;
             uniform float uGarage;
             varying vec2 vUv;
@@ -1731,44 +1737,54 @@
               vec2 center = vUv - 0.5;
               float dist = length(center);
 
-              // Subtle speed & nitro peripheral chromatic aberration + light radial motion streak
-              float caAmt = (uSpeed * 0.0014 + uBoost * 0.0042) * smoothstep(0.18, 0.72, dist) * (1.0 - uGarage);
+              // GPU Radial Lens Shockwave Zoom-Punch on Gunshot / Headshot / Kill (keeps center sight razor-sharp!)
+              float impWarp = (uImpact * 0.022 + uKillPulse * 0.036) * smoothstep(0.14, 0.72, dist) * (1.0 - uGarage);
+              vec2 uvW = vUv - center * impWarp;
+
+              // Peripheral Chromatic Aberration Lens Split on Speed, Nitro & Combat Impacts!
+              float caAmt = (uSpeed * 0.0014 + uBoost * 0.0042 + uImpact * 0.012 + uKillPulse * 0.020) * smoothstep(0.15, 0.72, dist) * (1.0 - uGarage);
               vec2 dir = center * caAmt;
               vec3 sceneCol;
               if (caAmt > 0.00015) {
-                sceneCol.r = texture2D(tScene, vUv + dir).r;
-                sceneCol.g = texture2D(tScene, vUv).g;
-                sceneCol.b = texture2D(tScene, vUv - dir).b;
-                // Subtle 2-tap peripheral radial motion blur during nitro boost
-                if (uBoost > 0.1) {
-                  vec2 mDir = center * uBoost * 0.011 * smoothstep(0.24, 0.75, dist);
-                  vec3 blurTap = 0.5 * (texture2D(tScene, vUv - mDir).rgb + texture2D(tScene, vUv - mDir * 2.0).rgb);
-                  sceneCol = mix(sceneCol, blurTap, uBoost * 0.28);
+                sceneCol.r = texture2D(tScene, uvW + dir).r;
+                sceneCol.g = texture2D(tScene, uvW).g;
+                sceneCol.b = texture2D(tScene, uvW - dir).b;
+                // Peripheral radial motion streak on nitro OR heavy kill shockwave!
+                float blurAmt = max(uBoost, uKillPulse * 0.85);
+                if (blurAmt > 0.08) {
+                  vec2 mDir = center * blurAmt * 0.014 * smoothstep(0.22, 0.75, dist);
+                  vec3 blurTap = 0.5 * (texture2D(tScene, uvW - mDir).rgb + texture2D(tScene, uvW - mDir * 2.0).rgb);
+                  sceneCol = mix(sceneCol, blurTap, blurAmt * 0.30);
                 }
               } else {
-                sceneCol = texture2D(tScene, vUv).rgb;
+                sceneCol = texture2D(tScene, uvW).rgb;
               }
 
-              vec3 bTight = texture2D(tBloomTight, vUv).rgb;
-              vec3 bWide  = texture2D(tBloomWide, vUv).rgb;
-              float bScale = uBloomStrength * (1.0 + uBoost * 0.28 - uGarage * 0.25);
+              vec3 bTight = texture2D(tBloomTight, uvW).rgb;
+              vec3 bWide  = texture2D(tBloomWide, uvW).rgb;
+              float bScale = uBloomStrength * (1.0 + uBoost * 0.28 + uImpact * 0.55 + uKillPulse * 0.90 - uGarage * 0.25);
               vec3 hdr = sceneCol + (bTight * 0.55 + bWide * 0.65) * bScale;
 
-              // Filmic exposure + ACES tone mapping
-              vec3 col = acesFilm(hdr * uExposure);
+              // Filmic exposure + Muzzle/Kill Sensor Exposure Punch!
+              float dynExp = uExposure * (1.0 + uImpact * 0.20 + uKillPulse * 0.38);
+              vec3 col = acesFilm(hdr * dynExp);
 
-              // Subtle GTA-6-inspired cinema color grading (cool shadows, lush warm/cyan highlights)
+              // Subtle GTA-6-inspired cinema color grading + UltraKill High-Contrast Kill Pop!
               float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
               vec3 shadowTint = mix(vec3(0.95, 0.98, 1.05), vec3(1.03, 0.95, 1.04), uDusk);
               vec3 hiTint     = mix(vec3(1.02, 1.01, 0.98), vec3(1.06, 0.99, 0.93), uDusk);
               col *= mix(shadowTint, hiTint, smoothstep(0.12, 0.78, lum));
+              if (uKillPulse > 0.02) {
+                col = mix(col, smoothstep(0.04, 0.96, col) * vec3(1.08, 1.03, 0.96), uKillPulse * 0.45);
+              }
 
               // Gentle vibrance boost without clipping skin/paint
-              col = mix(vec3(lum), col, 1.12);
+              col = mix(vec3(lum), col, 1.12 + uKillPulse * 0.22);
 
-              // Filmic lens vignette
-              float vig = 1.0 - smoothstep(0.46, 0.98, dist) * (0.28 + uBoost * 0.12);
+              // Filmic lens vignette + crisp golden/crimson impact edge pulse
+              float vig = 1.0 - smoothstep(0.46, 0.98, dist) * (0.28 + uBoost * 0.12 + uImpact * 0.14);
               col *= vig;
+              col += vec3(0.32, 0.18, 0.04) * uKillPulse * smoothstep(0.38, 0.92, dist);
 
               // Convert linear -> sRGB
               col = pow(max(col, vec3(0.0)), vec3(1.0 / 2.2));
@@ -1886,6 +1902,8 @@
       this.compMat.uniforms.uExposure.value = this.exposure;
       this.compMat.uniforms.uSpeed.value = this.speedFactor * zoomSharp;
       this.compMat.uniforms.uBoost.value = this.boostFactor * zoomSharp;
+      this.compMat.uniforms.uImpact.value = this.impact || 0.0;
+      this.compMat.uniforms.uKillPulse.value = this.killPulse || 0.0;
       this.compMat.uniforms.uDusk.value = this.duskFactor;
       this.compMat.uniforms.uGarage.value = this.garageMode;
 
