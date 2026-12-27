@@ -89,6 +89,9 @@
       swayX: 0,
       swayY: 0,
       camShake: 0,
+      camRoll: 0,
+      crosshairBloom: 0,
+      killFlash: 0,
 
       // Combat vitals & Survival Medkits ([H] to Heal!)
       hp: 100,
@@ -1052,11 +1055,12 @@
       enemyGroup.add(rig.root);
       const st = ROLE_STATS[role] || ROLE_STATS.assault;
       const bot = {
-        rig, role, roleLabel: st.label, root: rig.root, bodyMesh: rig.bodyMesh, torsoMat: rig.torsoMat, headMesh: rig.headMesh,
+        rig, role, rigRole: role, roleLabel: st.label, root: rig.root, bodyMesh: rig.bodyMesh, torsoMat: rig.torsoMat, headMesh: rig.headMesh,
         flashMesh: rig.flashMesh, laserBeam: rig.laserBeam, stridePhase: Math.random() * 6.28, moveSpd: 0, recoilAnim: 0,
         aimCharge: 0, baseSpd: st.spd, attackRange: st.range, bulletDmg: st.dmg, bounty: st.pts,
         hp: st.hp, maxHp: st.hp, alive: false, dying: false, respawnTimer: 0, fallTimer: 0,
-        hitFlash: 0, stunTimer: 0, crouchTimer: 0, fragCd: 7 + Math.random() * 8, garrisonIdx: -1,
+        hitFlash: 0, flinchTimer: 0, flinchSide: 1, headFlinch: 0,
+        stunTimer: 0, crouchTimer: 0, fragCd: 7 + Math.random() * 8, garrisonIdx: -1,
         vBot: null,
         knockVel: new THREE.Vector3(),
         ragVel: new THREE.Vector3(),
@@ -1095,7 +1099,10 @@
       slot.dying = false;
       slot.fallTimer = 0;
       slot.hitFlash = 0;
+      slot.flinchTimer = 0;
+      slot.headFlinch = 0;
       slot.aimCharge = 0;
+      if (slot.rig && slot.rig.helmetGroup) slot.rig.helmetGroup.visible = true;
       slot.fireCd = 0.65 + Math.random() * 0.9;
       slot.knockVel.set(0, 0, 0);
       slot.pos.set(vb.x, vb.y, vb.z);
@@ -1311,9 +1318,13 @@
         }
       }
       candidates.sort((a, b) => a.dSq - b.dSq);
-      const bindN = Math.min(freeSlots.length, candidates.length);
-      for (let i = 0; i < bindN; i++) {
-        bindVirtualBotToSlot(freeSlots[i], candidates[i].vb);
+      // Match each virtual bot to a free 3D rig of its EXACT archetype role (Assault/Rusher/Sniper/Heavy)!
+      for (let i = 0; i < candidates.length && freeSlots.length > 0; i++) {
+        const vb = candidates[i].vb;
+        let slotIdx = freeSlots.findIndex(sl => sl.rigRole === vb.role);
+        if (slotIdx < 0) slotIdx = 0;
+        const chosenSlot = freeSlots.splice(slotIdx, 1)[0];
+        bindVirtualBotToSlot(chosenSlot, vb);
       }
     }
 
@@ -2015,13 +2026,88 @@
     }
 
     /* -----------------------------------------------------------------------
-       5. DAMAGE, SCORING, HITMARKERS, PLAYER HP & CAR ROADKILLS
+       5. VISCERAL AAA HIT-FEEL: 4-PRONG HITMARKERS, BLOOD/SPARK SPRAY,
+          HELMET POP-OFF, ENEMY FLINCH STAGGER & KILL BANNERS!
        ----------------------------------------------------------------------- */
     let hitMarkerTimer = 0;
-    function flashHitMarker(isGold) {
-      hitMarkerTimer = 0.16;
+    const flyingHelmets = [];
+    const helmetPopGeo = new THREE.SphereGeometry(0.155, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58);
+    const helmetPopMat = new THREE.MeshStandardMaterial({ color: 0x202630, roughness: 0.42, metalness: 0.62 });
+    const helmetGoldMat = new THREE.MeshStandardMaterial({ color: 0xd99b26, roughness: 0.30, metalness: 0.85 });
+
+    function flashHitMarker(mode = 'hit') {
+      const m = (mode === true) ? 'gold' : (mode === false ? 'hit' : mode);
+      const isKill = (m === 'kill' || m === 'headkill');
+      const isGold = (m === 'gold' || m === 'head' || m === 'headkill');
+      hitMarkerTimer = isKill ? 0.28 : (isGold ? 0.22 : 0.16);
       const hm = document.getElementById('fps-hitmarker');
-      if (hm) { hm.classList.add('show'); hm.classList.toggle('gold', !!isGold); }
+      if (hm) {
+        hm.classList.remove('show', 'gold', 'kill', 'pop');
+        void hm.offsetWidth; // Retrigger crisp punch pop animation on every single bullet!
+        hm.classList.add('show', 'pop');
+        if (isGold) hm.classList.add('gold');
+        if (isKill) hm.classList.add('kill');
+      }
+    }
+
+    function popKillBanner(text, isGold = false) {
+      const el = document.getElementById('fps-streak-banner');
+      if (!el) return;
+      el.textContent = text;
+      el.style.color = isGold ? '#facc15' : '#ff4d5a';
+      el.classList.remove('pop');
+      void el.offsetWidth;
+      el.classList.add('pop');
+    }
+
+    function spawnImpactBurst(pos, hitDir, isHead, isKill) {
+      // High-visibility directional blood mist + blazing Kevlar armor sparks!
+      const bloodN = isKill ? 16 : (isHead ? 12 : 8);
+      const sparkN = isHead ? 10 : 5;
+      const baseDir = hitDir ? hitDir.clone().normalize() : new THREE.Vector3(0, 0.3, 1);
+      for (let i = 0; i < bloodN; i++) {
+        const col = i % 3 === 0 ? 0xdc2626 : 0x991b1b;
+        const m = new THREE.Mesh(dropGeo, new THREE.MeshBasicMaterial({ color: col }));
+        m.scale.setScalar((isKill ? 1.45 : 1.05) * (0.65 + Math.random() * 0.75));
+        m.position.copy(pos);
+        // Spray both forward (exit splatter) and back toward impact side!
+        const spraySign = i < bloodN * 0.65 ? 1 : -0.45;
+        const vel = new THREE.Vector3(
+          baseDir.x * spraySign * (5 + Math.random() * 7) + (Math.random() - 0.5) * 5.2,
+          2.2 + Math.random() * 5.4,
+          baseDir.z * spraySign * (5 + Math.random() * 7) + (Math.random() - 0.5) * 5.2
+        );
+        scene.add(m);
+        shrapnel.push({ mesh: m, vel, life: 0.42 + Math.random() * 0.28 });
+      }
+      for (let i = 0; i < sparkN; i++) {
+        const sm = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: isHead ? 0xfef08a : 0xffb347 }));
+        sm.position.copy(pos);
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 6 + Math.random() * 11;
+        scene.add(sm);
+        shrapnel.push({ mesh: sm, vel: new THREE.Vector3(Math.cos(ang) * spd, 3 + Math.random() * 7, Math.sin(ang) * spd), life: 0.26 + Math.random() * 0.22 });
+      }
+      if (isHead) {
+        // Sharp golden headshot shock ring right at the impact point!
+        const ring = new THREE.Mesh(rippleGeo, new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }));
+        ring.position.copy(pos);
+        scene.add(ring);
+        shockRings.push({ mesh: ring, life: 0.24, maxLife: 0.24, growSpeed: 4.8 });
+      }
+    }
+
+    function spawnFlyingHelmet(pos, hitDir, isGold = false) {
+      const m = new THREE.Mesh(helmetPopGeo, isGold ? helmetGoldMat : helmetPopMat);
+      m.position.set(pos.x, pos.y + 1.72, pos.z);
+      const d = hitDir ? hitDir.clone().normalize() : new THREE.Vector3(0, 0, 1);
+      const vel = new THREE.Vector3(d.x * 5.5 + (Math.random() - 0.5) * 3.0, 6.8 + Math.random() * 2.5, d.z * 5.5 + (Math.random() - 0.5) * 3.0);
+      scene.add(m);
+      flyingHelmets.push({
+        mesh: m, vel,
+        rotVel: new THREE.Vector3(14 + Math.random() * 10, 10 + Math.random() * 10, 12 + Math.random() * 8),
+        life: 2.2
+      });
     }
 
     function damagePlayer(amount, tSec, attackerPos = null) {
@@ -2076,28 +2162,38 @@
       const finalDmg = Math.round(dmg * zoneMult * reconBonus);
       bot.hp -= finalDmg;
 
-      // Punchy Hit-Flash + Physical Knockback + Floating 3D-Projected Damage Number!
-      bot.hitFlash = 0.13;
-      if (bot.torsoMat) { bot.torsoMat.emissive.setHex(isHead ? 0xfacc15 : 0xffffff); bot.torsoMat.emissiveIntensity = 2.8; }
+      // VISCERAL HIT-FLINCH + PHYSICAL STAGGER + BLOOD/KEVLAR SPARK BURST!
+      bot.hitFlash = 0.14;
+      bot.flinchTimer = isHead ? 0.34 : 0.24;
+      bot.headFlinch = isHead ? 1.0 : 0.35;
+      bot.flinchSide = Math.random() < 0.5 ? -1 : 1;
+      if (bot.torsoMat) { bot.torsoMat.emissive.setHex(isHead ? 0xfacc15 : 0xff6655); bot.torsoMat.emissiveIntensity = 3.2; }
       if (hitDir) {
         bot.knockVel.x += hitDir.x * knockForce;
         bot.knockVel.z += hitDir.z * knockForce;
       }
       const popPt = hitPoint ? hitPoint.clone() : new THREE.Vector3(bot.pos.x, bot.pos.y + (isHead ? 1.65 : 1.15), bot.pos.z);
+      spawnImpactBurst(popPt, hitDir, isHead, bot.hp <= 0);
 
       if (bot.hp <= 0) {
         bot.alive = false;
         bot.dying = true;
         bot.fallTimer = 2.6;
-        // True Physics Ragdoll Launch Velocity & Spin from Killing Ballistic Momentum!
-        const launch = Math.min(20, Math.max(4.5, knockForce * 1.15));
-        if (hitDir) {
-          bot.ragVel.set(hitDir.x * launch, Math.min(8.5, 2.4 + launch * 0.32), hitDir.z * launch);
-        } else {
-          bot.ragVel.set((Math.random() - 0.5) * 4, 3.2, (Math.random() - 0.5) * 4);
+        // POP HELMET FLYING OFF ON HEADSHOT KILL!!
+        if (isHead && bot.rig && bot.rig.helmetGroup) {
+          bot.rig.helmetGroup.visible = false;
+          spawnFlyingHelmet(bot.pos, hitDir, bot.isHvt || bot.role === 'heavy');
+          if (sfx && sfx.playHelmetPop) sfx.playHelmetPop();
         }
-        bot.ragAngX = -(4.8 + launch * 0.25);
-        bot.ragAngZ = (Math.random() - 0.5) * 3.5;
+        // True Physics Ragdoll Launch Velocity & Spin from Killing Ballistic Momentum!
+        const launch = Math.min(22, Math.max(5.5, knockForce * 1.28));
+        if (hitDir) {
+          bot.ragVel.set(hitDir.x * launch, Math.min(9.0, 2.8 + launch * 0.34), hitDir.z * launch);
+        } else {
+          bot.ragVel.set((Math.random() - 0.5) * 4, 3.5, (Math.random() - 0.5) * 4);
+        }
+        bot.ragAngX = -(5.2 + launch * 0.28);
+        bot.ragAngZ = (Math.random() - 0.5) * 4.0;
         if (bot.vBot) {
           bot.vBot.alive = false;
           bot.vBot.hp = 0;
@@ -2106,10 +2202,13 @@
         }
         if (bot.laserBeam) bot.laserBeam.visible = false;
         fps.kills++; fps.sessionHits++;
-        fps.hitStopTimer = isRoadkill ? 0.018 : 0.028;
+        fps.hitStopTimer = isRoadkill ? 0.022 : (isHead ? 0.044 : 0.032);
+        fps.killFlash = isHead ? 0.90 : 0.58;
+        fps.fovKick = Math.min(14, fps.fovKick + (isHead ? 3.8 : 2.4));
+        fps.camShake = Math.min(0.26, fps.camShake + (isHead ? 0.065 : 0.038));
         fps.btEnergy = Math.min(fps.maxBtEnergy, fps.btEnergy + 18);
 
-        // Escalating Valorant-style multi-kill streak audio!
+        // Escalating Valorant-style multi-kill streak audio + crisp center kill emblem!
         fps.killStreakCount = fps.killStreakTimer > 0 ? fps.killStreakCount + 1 : 1;
         fps.killStreakTimer = 5.5;
 
@@ -2124,7 +2223,12 @@
         if (sfx && sfx.playKillStreak) sfx.playKillStreak(fps.killStreakCount, isHead);
         else if (sfx) sfx.playHit(isHead ? 'headshot' : 'kill');
         else playKillChimeSfx(isHead);
-        flashHitMarker(true);
+        flashHitMarker(isHead ? 'headkill' : 'kill');
+        if (fps.killStreakCount >= 5) popKillBanner('★ ACE! ★', true);
+        else if (fps.killStreakCount === 4) popKillBanner('QUADRA KILL!', true);
+        else if (fps.killStreakCount === 3) popKillBanner('TRIPLE KILL!', true);
+        else if (fps.killStreakCount === 2) popKillBanner('DOUBLE KILL!', isHead);
+        else if (isHead) popKillBanner('✦ HEADSHOT!', true);
         spawnSupplyCrate(bot.pos.x, bot.pos.z, true);
 
         const wName = sourceName || (currentVM ? currentVM.meta.catLabel : '사격');
@@ -2161,9 +2265,11 @@
         }
       } else {
         spawnDamageNumber(popPt, finalDmg, isHead, false);
-        if (isHead) fps.hitStopTimer = Math.max(fps.hitStopTimer, 0.016);
+        fps.fovKick = Math.min(12, fps.fovKick + (isHead ? 1.6 : 0.55));
+        fps.camShake = Math.min(0.24, fps.camShake + (isHead ? 0.042 : 0.018));
+        if (isHead) fps.hitStopTimer = Math.max(fps.hitStopTimer, 0.022);
         playHitSfx(isHead ? 'headshot' : 'hit');
-        flashHitMarker(isHead);
+        flashHitMarker(isHead ? 'head' : 'hit');
       }
       updateFPSHud();
     }
@@ -2290,10 +2396,7 @@
       const wId = fps.weaponIdx;
       const mods = getWeaponMods(wId);
       if (fps.mags[wId] >= mods.magSize) return;
-      if (getWeaponReserve(wId) <= 0) {
-        if (sfx) sfx.playDryFire();
-        return;
-      }
+      // Free Unlimited Tactical Reserve Ammo (No annoying ammo buying — just crisp mag reload choreography!)
       fps.reloading = true;
       fps.reloadTimer = mods.reloadSec;
       fps.reloadStageFired = 0;
@@ -2476,6 +2579,8 @@
       while (plantedC4s.length) scene.remove(plantedC4s.pop().mesh);
       while (smokeClouds.length) scene.remove(smokeClouds.pop().group);
       while (reconDomes.length) scene.remove(reconDomes.pop().mesh);
+      while (flyingHelmets.length) scene.remove(flyingHelmets.pop().mesh);
+      fps.camRoll = 0; fps.crosshairBloom = 0; fps.killFlash = 0;
       const kf = document.getElementById('fps-killfeed'); if (kf) kf.innerHTML = '';
       const rl = document.getElementById('fps-recon-layer'); if (rl) rl.innerHTML = '';
       const fl = document.getElementById('fps-flash-overlay'); if (fl) fl.style.opacity = '0';
@@ -2573,11 +2678,17 @@
       fps.fireCooldown = 60 / meta.rpm;
       const recKick = meta.recoilKick * mods.recoilMult;
       const recPitch = meta.recoilPitch * mods.recoilMult;
-      fps.recoilKick = Math.min(0.22, fps.recoilKick + recKick);
-      fps.recoilPitch = Math.min(0.12, fps.recoilPitch + recPitch);
-      fps.pitch = Math.min(1.38, fps.pitch + recPitch * (fps.ads ? 0.38 : 0.85));
-      fps.camShake = Math.min(0.16, fps.camShake + recPitch * 0.65);
-      fps.flashTimer = mods.suppressed ? 0.015 : 0.042;
+      const fovPunchMap = { pistol: 1.15, ar: 1.65, shotgun: 4.8, barrett: 6.0, launcher: 5.2 };
+      const rollPunchMap = { pistol: 0.012, ar: 0.016, shotgun: 0.044, barrett: 0.052, launcher: 0.046 };
+      const bloomMap = { pistol: 5.5, ar: 6.5, shotgun: 16.0, barrett: 18.0, launcher: 15.0 };
+      fps.recoilKick = Math.min(0.28, fps.recoilKick + recKick * 1.25);
+      fps.recoilPitch = Math.min(0.15, fps.recoilPitch + recPitch * 1.15);
+      fps.pitch = Math.min(1.38, fps.pitch + recPitch * (fps.ads ? 0.36 : 0.85));
+      fps.camShake = Math.min(0.26, fps.camShake + recPitch * 1.35 + (meta.sfxType === 'shotgun' || meta.sfxType === 'barrett' ? 0.06 : 0.015));
+      fps.camRoll += (Math.random() < 0.5 ? -1 : 1) * (rollPunchMap[meta.sfxType] || 0.016) * mods.recoilMult * (fps.ads ? 0.55 : 1.0);
+      fps.fovKick = Math.min(14, fps.fovKick + (fovPunchMap[meta.sfxType] || 1.5) * (fps.ads ? 0.45 : 1.0));
+      fps.crosshairBloom = Math.min(24, fps.crosshairBloom + (bloomMap[meta.sfxType] || 6.5));
+      fps.flashTimer = mods.suppressed ? 0.018 : 0.048;
 
       if (meta.reloadStyle === 'shotgun_pump') fps.pumpCycleTimer = 0.42;
       if (meta.reloadStyle === 'rpg_warhead' && currentVM.anim.warhead) currentVM.anim.warhead.visible = false;
@@ -2663,7 +2774,7 @@
         onPlayerFired(muzzleWorld, convergePoint.clone().sub(muzzleWorld).normalize(), meta.sfxType);
       }
 
-      if (fps.mags[wId] <= 0 && getWeaponReserve(wId) > 0) startReload();
+      if (fps.mags[wId] <= 0) startReload();
       updateFPSHud();
     }
 
@@ -2818,15 +2929,16 @@
       if (ptsBadge) ptsBadge.textContent = `${curPts.toLocaleString()} P`;
       if (!grid) return;
 
-      // Sleek 4-Tab Bar: [무기 (5)] | [탄약 · 장비 (5)] | [파츠 장착 (18)] | [유틸리티 (2)]
+      // Clean 3-Tab Image-Click Shop (NO paid ammo! Free unlimited tactical reload!):
+      // [무기 (5)] | [파츠 장착 (18)] | [장비 · 유틸 (4)]
+      if (fps.shopTab === 'ammo' || fps.shopTab === 'utils') fps.shopTab = 'gear';
       if (tabs) {
         tabs.style.display = 'flex';
         tabs.className = 'armory-mode-tabs';
         tabs.innerHTML = `
           <button type="button" class="armory-mode-tab ${fps.shopTab === 'weapons' ? 'active' : ''}" data-tab="weapons">무기 (5)</button>
-          <button type="button" class="armory-mode-tab ${fps.shopTab === 'ammo' ? 'active' : ''}" data-tab="ammo">탄약 · 장비 (5)</button>
           <button type="button" class="armory-mode-tab ${fps.shopTab === 'parts' ? 'active' : ''}" data-tab="parts">파츠 장착 (18)</button>
-          <button type="button" class="armory-mode-tab ${fps.shopTab === 'utils' ? 'active' : ''}" data-tab="utils">유틸리티 (2)</button>
+          <button type="button" class="armory-mode-tab ${fps.shopTab === 'gear' ? 'active' : ''}" data-tab="gear">장비 · 유틸 (4)</button>
         `;
         tabs.querySelectorAll('button').forEach(b => {
           b.addEventListener('click', () => { fps.shopTab = b.dataset.tab; renderArmoryGrid(); });
@@ -2863,7 +2975,7 @@
             imgKey: `w${w.id}`,
             name: w.name,
             badge: equipped ? '장착 중' : (owned ? '보유' : ''),
-            priceTag: owned ? `${fps.mags[w.id]} / ${getWeaponReserve(w.id)}` : `${w.price} P`,
+            priceTag: owned ? `${fps.mags[w.id]} / ∞` : `${w.price} P`,
             active: equipped,
             locked: !owned,
             dim: !owned && !canBuy,
@@ -2876,21 +2988,7 @@
         return;
       }
 
-      if (fps.shopTab === 'ammo') {
-        (weaponsHD.AMMO_CATALOG || []).forEach(am => {
-          const cur = fps.ammoPools[am.id] || 0;
-          const full = cur >= am.max;
-          grid.appendChild(makeTile({
-            imgKey: `a_${am.id}`,
-            name: am.name,
-            badge: `${cur} / ${am.max}`,
-            priceTag: full ? '최대' : `+${am.pack} · ${am.price} P`,
-            active: false,
-            locked: false,
-            dim: full || curPts < am.price,
-            onClick: () => buyAmmoPool(am.id)
-          }));
-        });
+      if (fps.shopTab === 'gear') {
         grid.appendChild(makeTile({
           imgKey: 'g_medkit',
           name: '구급상자 [H]',
@@ -2911,10 +3009,6 @@
           dim: curPts < 55 || fps.armor >= fps.maxArmor,
           onClick: () => buyArmor()
         }));
-        return;
-      }
-
-      if (fps.shopTab === 'utils') {
         UTIL_CATALOG.forEach(u => {
           const cnt = fps.utilities[u.id] || 0;
           const full = cnt >= u.max;
@@ -2998,7 +3092,7 @@
       if (nameEl) nameEl.textContent = m.name;
       if (catEl)  catEl.textContent  = fps.reloading ? '재장전' : (fps.thirdPerson ? '3인칭 [P]' : '1인칭 [P]');
       if (ammoEl) ammoEl.textContent = fps.reloading ? '--' : String(fps.mags[wId]);
-      if (maxEl)  maxEl.textContent  = `/ ${getWeaponReserve(wId)}`;
+      if (maxEl)  maxEl.textContent  = '/ ∞';
       if (scoreEl) scoreEl.textContent = fps.pvpDuelMode
         ? `킬 ${fps.kills} · ${curPts.toLocaleString()} P`
         : `생존 적 ${getAliveWorldBotCount()} · 킬 ${fps.kills} · ${curPts.toLocaleString()} P`;
@@ -3288,10 +3382,16 @@
             }
           }
         }
+        if (e.flinchTimer > 0) e.flinchTimer = Math.max(0, e.flinchTimer - dt);
+        if (e.headFlinch > 0) e.headFlinch = Math.max(0, e.headFlinch - dt * 3.8);
         e.stridePhase += dt * (curSpd > 0.2 ? curSpd * 1.9 : 1.1);
         if (window.ApexHumanRig && e.rig) {
           const botPose = isCrouchPeek ? 'crouch' : (curSpd > 5.8 ? 'run' : (curSpd > 0.35 ? 'walk' : (isAiming ? 'aim' : 'idle')));
-          window.ApexHumanRig.animateHumanRig(e.rig, e.stridePhase, { pose: botPose, speed: curSpd, aim: isAiming, crouch: isCrouchPeek, recoil: e.recoilAnim });
+          const flStr = e.flinchTimer > 0 ? Math.min(1, e.flinchTimer / 0.24) : 0;
+          window.ApexHumanRig.animateHumanRig(e.rig, e.stridePhase, {
+            pose: botPose, speed: curSpd, aim: isAiming, crouch: isCrouchPeek, recoil: e.recoilAnim,
+            flinch: flStr, flinchSide: e.flinchSide || 1, headFlinch: e.headFlinch || 0
+          });
         }
         e.root.position.copy(e.pos);
       }
@@ -3560,12 +3660,11 @@
               v.claimed = true; v.active = false; v.group.visible = false;
               fps.hp = Math.min(fps.maxHp, fps.hp + 65);
               fps.armor = fps.maxArmor;
-              fps.ammoPools.light = Math.min(240, (fps.ammoPools.light || 0) + 40);
-              fps.ammoPools.shell = Math.min(64,  (fps.ammoPools.shell || 0) + 10);
-              fps.ammoPools.heavy = Math.min(40,  (fps.ammoPools.heavy || 0) + 5);
-              fps.utilities.frag = Math.min(5, (fps.utilities.frag || 0) + 1);
+              fps.medkits++;
+              fps.utilities.frag = Math.min(5, (fps.utilities.frag || 0) + 2);
+              fps.utilities.recon = Math.min(4, (fps.utilities.recon || 0) + 1);
               if (sfx) sfx.playHeal();
-              pushKillFeed('✚ 보급 금고 획득! HP/방탄/전 탄약/수류탄 보충!', 'obj');
+              pushKillFeed('✚ 보급 금고 획득! HP·방탄·구급상자·수류탄·정찰 보충!', 'obj');
               updateFPSHud();
             } else if (Math.hypot(fps.pos.x - v.hackPad.x, fps.pos.z - v.hackPad.z) < 1.85) {
               v.claimed = true; v.active = false; v.group.visible = false;
@@ -3807,11 +3906,10 @@
         }
         sp.root.rotation.y = tSec * 1.1 + i;
         if (fps.active && Math.hypot(fps.pos.x - sp.pos.x, fps.pos.z - sp.pos.z) < 2.2) {
-          // Medkit / Armor Crate ONLY (Ammo must be purchased with Points in [B] Armory!)
           fps.hp = Math.min(fps.maxHp, fps.hp + 35);
           fps.armor = Math.min(fps.maxArmor, fps.armor + 25);
           playReloadStageSfx(2);
-          if (showToast) showToast('구급 상자 획득! HP +35 · 방탄복 +25 회복! (탄약은 [B] 상점 구매)');
+          pushKillFeed('✚ 구급 보급 획득! HP +35 · 방탄 +25', 'obj');
           updateFPSHud();
           if (sp.temporary) { dropGroup.remove(sp.root); supplyDrops.splice(i, 1); }
           else { sp.active = false; sp.root.visible = false; sp.respawnTimer = 28.0; }
@@ -4092,6 +4190,17 @@
         sc.mesh.rotation.x += sc.rotVel.x * dt; sc.mesh.rotation.y += sc.rotVel.y * dt; sc.mesh.rotation.z += sc.rotVel.z * dt;
         if (sc.life <= 0) { scene.remove(sc.mesh); shellCasings.splice(i, 1); }
       }
+      // Step Popped-Off Headshot Helmets Spinning Through the Air!
+      for (let i = flyingHelmets.length - 1; i >= 0; i--) {
+        const fh = flyingHelmets[i]; fh.life -= dt; fh.vel.y -= 18.0 * dt; fh.mesh.position.addScaledVector(fh.vel, dt);
+        const fY = arenaSystem ? arenaSystem.getFloorHeightAt(fh.mesh.position.x, fh.mesh.position.z, fh.mesh.position.y).y : 0;
+        if (fh.mesh.position.y <= fY + 0.14) {
+          fh.mesh.position.y = fY + 0.14;
+          fh.vel.y *= -0.42; fh.vel.x *= 0.62; fh.vel.z *= 0.62; fh.rotVel.multiplyScalar(0.58);
+        }
+        fh.mesh.rotation.x += fh.rotVel.x * dt; fh.mesh.rotation.y += fh.rotVel.y * dt; fh.mesh.rotation.z += fh.rotVel.z * dt;
+        if (fh.life <= 0) { scene.remove(fh.mesh); flyingHelmets.splice(i, 1); }
+      }
 
       if (!fps.active) return;
 
@@ -4106,7 +4215,28 @@
         fps.armor = Math.min(fps.maxArmor, fps.armor + 9 * dt);
         updateFPSHud();
       }
-      if (hitMarkerTimer > 0) { hitMarkerTimer -= dt; if (hitMarkerTimer <= 0) { const hm = document.getElementById('fps-hitmarker'); if (hm) hm.classList.remove('show'); } }
+      if (hitMarkerTimer > 0) { hitMarkerTimer -= rawDt; if (hitMarkerTimer <= 0) { const hm = document.getElementById('fps-hitmarker'); if (hm) hm.classList.remove('show', 'gold', 'kill', 'pop'); } }
+      if (fps.killFlash > 0) {
+        fps.killFlash = Math.max(0, fps.killFlash - rawDt * 4.2);
+        const kfEl = document.getElementById('fps-kill-flash');
+        if (kfEl) kfEl.style.opacity = String(fps.killFlash.toFixed(2));
+      }
+      if (fps.crosshairBloom > 0) {
+        fps.crosshairBloom = Math.max(0, fps.crosshairBloom - rawDt * 48);
+        const ch = document.getElementById('fps-crosshair');
+        if (ch) {
+          const ex = Math.round(fps.crosshairBloom);
+          const sz = 28 + ex * 2;
+          ch.style.width = `${sz}px`; ch.style.height = `${sz}px`;
+          const ct = ch.querySelector('.ch-t'), cb = ch.querySelector('.ch-b'), cl = ch.querySelector('.ch-l'), cr = ch.querySelector('.ch-r'), cd = ch.querySelector('.ch-dot');
+          const mid = sz * 0.5;
+          if (ct) ct.style.left = `${mid - 1}px`;
+          if (cb) cb.style.left = `${mid - 1}px`;
+          if (cl) cl.style.top  = `${mid - 1}px`;
+          if (cr) cr.style.top  = `${mid - 1}px`;
+          if (cd) { cd.style.left = `${mid - 1.5}px`; cd.style.top = `${mid - 1.5}px`; }
+        }
+      }
       if (fps.comboTimer > 0) { fps.comboTimer -= dt; if (fps.comboTimer <= 0) { fps.combo = 0; updateFPSHud(); } }
 
       // 5) 1st-Person Hyper-Movement (Runs at crisp playerDt so Bullet-Time feels godlike!)
@@ -4274,13 +4404,14 @@
         }
       }
 
-      fps.camShake = Math.max(0, fps.camShake - rawDt * 1.15);
-      const shakeX = (Math.random() - 0.5) * fps.camShake * 0.42;
-      const shakeY = (Math.random() - 0.5) * fps.camShake * 0.42;
+      fps.camShake = Math.max(0, fps.camShake - rawDt * 1.45);
+      fps.camRoll += (0 - fps.camRoll) * Math.min(1, rawDt * 16);
+      const shakeX = (Math.random() - 0.5) * fps.camShake * 0.52;
+      const shakeY = (Math.random() - 0.5) * fps.camShake * 0.52;
       camera.rotation.order = 'YXZ';
-      camera.rotation.y = fps.yaw + shakeX * 0.3;
-      camera.rotation.x = fps.pitch + shakeY * 0.3;
-      camera.rotation.z = fps.slideTimer > 0 ? 0.065 : 0;
+      camera.rotation.y = fps.yaw + shakeX * 0.34;
+      camera.rotation.x = fps.pitch + shakeY * 0.34;
+      camera.rotation.z = (fps.slideTimer > 0 ? 0.065 : 0) + fps.camRoll;
 
       const curMods = getWeaponMods(fps.weaponIdx);
       const isSniperScopePre = !!(currentVM && curMods.hasScopeOverlay && fps.adsBlend > 0.78);
@@ -4312,11 +4443,7 @@
         relPose = applyReloadChoreography(currentVM, prog);
         if (fps.reloadTimer <= 0) {
           const wId = fps.weaponIdx;
-          const aType = getAmmoType(wId);
-          const needed = curMods.magSize - fps.mags[wId];
-          const load = Math.min(needed, fps.ammoPools[aType] || 0);
-          fps.mags[wId] += load;
-          fps.ammoPools[aType] = Math.max(0, (fps.ammoPools[aType] || 0) - load);
+          fps.mags[wId] = curMods.magSize;
           fps.ammo = fps.mags[wId];
           fps.reloading = false;
           resetVMAnimParts(currentVM);
@@ -4451,7 +4578,7 @@
               const d = Math.round(Math.hypot(bd.x - fps.pos.x, bd.z - fps.pos.z));
               if (nextRm) addBeacon(bd.x, 3.2, bd.z, `▸ 출구 개방: [${nextRm.code}] ${nextRm.name} (${d}m)`);
               if (bd.vault && bd.vault.active && !bd.vault.claimed) {
-                addBeacon(bd.vault.supplyPad.x, 1.9, bd.vault.supplyPad.z, '✚ 보급 금고 (HP/탄약)');
+                addBeacon(bd.vault.supplyPad.x, 1.9, bd.vault.supplyPad.z, '✚ 보급 금고 (HP/장비)');
                 addBeacon(bd.vault.hackPad.x, 1.9, bd.vault.hackPad.z, '⚡ 전술 금고 (+120P/약화)');
               }
             }

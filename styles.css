@@ -3657,18 +3657,43 @@
 
     #fps-hitmarker {
       position: fixed; left: 50%; top: 50%;
-      width: 26px; height: 26px;
-      transform: translate(-50%, -50%) scale(0.75);
-      opacity: 0; transition: opacity 0.1s ease, transform 0.1s ease;
+      width: 34px; height: 34px;
+      transform: translate(-50%, -50%) scale(0.72);
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.12s ease-out, transform 0.12s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    #fps-hitmarker::before, #fps-hitmarker::after {
-      content: ''; position: absolute; left: 12px; top: 0; width: 2px; height: 26px;
-      background: #ffffff; box-shadow: 0 0 8px rgba(0,0,0,0.9);
+    #fps-hitmarker .hm-prong {
+      position: absolute; width: 10px; height: 2.5px; border-radius: 2px;
+      background: #ffffff;
+      box-shadow: 0 0 8px rgba(0, 0, 0, 0.95), 0 0 5px rgba(255, 255, 255, 0.85);
     }
-    #fps-hitmarker::before { transform: rotate(45deg); }
-    #fps-hitmarker::after  { transform: rotate(-45deg); }
-    #fps-hitmarker.show { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
-    #fps-hitmarker.gold::before, #fps-hitmarker.gold::after { background: #facc15; box-shadow: 0 0 12px #facc15; }
+    #fps-hitmarker .hm-tl { left: 2px;  top: 7px;    transform: rotate(45deg); }
+    #fps-hitmarker .hm-tr { right: 2px; top: 7px;    transform: rotate(-45deg); }
+    #fps-hitmarker .hm-bl { left: 2px;  bottom: 7px; transform: rotate(-45deg); }
+    #fps-hitmarker .hm-br { right: 2px; bottom: 7px; transform: rotate(45deg); }
+    #fps-hitmarker.show { opacity: 1; transform: translate(-50%, -50%) scale(1.0); }
+    #fps-hitmarker.pop { animation: hmPunch 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    @keyframes hmPunch {
+      0%   { transform: translate(-50%, -50%) scale(1.65); }
+      100% { transform: translate(-50%, -50%) scale(1.0); }
+    }
+    #fps-hitmarker.gold .hm-prong {
+      width: 12px; height: 3px; background: #facc15;
+      box-shadow: 0 0 12px #facc15, 0 0 4px #ffffff;
+    }
+    #fps-hitmarker.kill .hm-prong {
+      width: 14px; height: 3.5px; background: #ff2a3c;
+      box-shadow: 0 0 14px #ff2a3c, 0 0 5px #ffffff;
+    }
+    #fps-hitmarker.gold.kill .hm-prong {
+      width: 15px; height: 3.5px; background: #facc15;
+      box-shadow: 0 0 18px #ff2a3c, 0 0 8px #facc15;
+    }
+
+    #fps-kill-flash {
+      position: fixed; inset: 0; pointer-events: none; opacity: 0;
+      background: radial-gradient(circle at center, transparent 58%, rgba(250, 204, 21, 0.24) 100%);
+    }
 
     #fps-score-pop {
       position: fixed; left: 50%; top: 43%;
@@ -3964,7 +3989,7 @@
     body.in-game #hud-minimap,
     body.in-game #drive-hud,
     body.in-game #drive-hud *:not(#boost-bar):not(.boost-slot.filled),
-    body.in-game #fps-hud *:not(#fps-hp-bar):not(#fps-ap-bar):not(#fps-bt-bar):not(#fps-obj-fill):not(.recon-hp-fill):not(#fps-damage-vignette):not(#fps-bt-vignette):not(#fps-zone-vignette):not(#fps-flash-overlay):not(#fps-dir-dmg):not(.ch-line):not(.ch-dot),
+    body.in-game #fps-hud *:not(#fps-hp-bar):not(#fps-ap-bar):not(#fps-bt-bar):not(#fps-obj-fill):not(.recon-hp-fill):not(#fps-damage-vignette):not(#fps-bt-vignette):not(#fps-zone-vignette):not(#fps-flash-overlay):not(#fps-kill-flash):not(#fps-dir-dmg):not(.ch-line):not(.ch-dot):not(.hm-prong),
     body.in-game #touch-controls *,
     body.in-game #mobile-fps-controls *,
     body.in-game #toast {

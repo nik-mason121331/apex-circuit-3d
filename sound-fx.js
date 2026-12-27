@@ -69,15 +69,15 @@
           return;
         }
         const master = ctx.createGain();
-        master.gain.setValueAtTime(0.48 * gainScale, t);
+        master.gain.setValueAtTime(0.56 * gainScale, t);
         master.connect(ctx.destination);
 
         const P = {
-          pistol:   { crackHz: 4200, crackDur: 0.024, blastHz: 2100, dur: 0.13, subStart: 165, subEnd: 42, mechHz: 2800, tail: 0.28, drive: 28 },
-          ar:       { crackHz: 3900, crackDur: 0.028, blastHz: 1850, dur: 0.15, subStart: 145, subEnd: 36, mechHz: 2400, tail: 0.38, drive: 44 },
-          shotgun:  { crackHz: 2600, crackDur: 0.042, blastHz: 1050, dur: 0.32, subStart: 118, subEnd: 26, mechHz: 1400, tail: 0.58, drive: 62 },
-          barrett:  { crackHz: 3200, crackDur: 0.055, blastHz: 920,  dur: 0.48, subStart: 95,  subEnd: 20, mechHz: 1750, tail: 1.05, drive: 84 },
-          launcher: { crackHz: 1600, crackDur: 0.060, blastHz: 680,  dur: 0.62, subStart: 110, subEnd: 30, mechHz: 950,  tail: 0.72, drive: 40 }
+          pistol:   { crackHz: 4400, crackDur: 0.026, blastHz: 2250, dur: 0.14, subStart: 185, subEnd: 40, mechHz: 3000, tail: 0.30, drive: 34 },
+          ar:       { crackHz: 4000, crackDur: 0.032, blastHz: 1950, dur: 0.16, subStart: 162, subEnd: 34, mechHz: 2550, tail: 0.42, drive: 54 },
+          shotgun:  { crackHz: 2700, crackDur: 0.048, blastHz: 1120, dur: 0.36, subStart: 132, subEnd: 24, mechHz: 1500, tail: 0.64, drive: 74 },
+          barrett:  { crackHz: 3400, crackDur: 0.062, blastHz: 980,  dur: 0.54, subStart: 108, subEnd: 18, mechHz: 1850, tail: 1.15, drive: 94 },
+          launcher: { crackHz: 1650, crackDur: 0.065, blastHz: 720,  dur: 0.66, subStart: 118, subEnd: 28, mechHz: 980,  tail: 0.78, drive: 48 }
         }[type] || { crackHz: 3800, crackDur: 0.028, blastHz: 1800, dur: 0.15, subStart: 140, subEnd: 35, mechHz: 2400, tail: 0.35, drive: 40 };
 
         // Layer 1: Supersonic Muzzle Transient Crack
@@ -174,17 +174,15 @@
           click(0, 1450, 520, 0.04, 0.16);
           scrape(0.03, 1800, 0.11, 0.14);
         } else if (stage === 2) { // Mag Insert / Warhead Seat
-          scrape(0, 1200, 0.08, 0.13);
-          click(0.05, 420, 140, 0.07, 0.24);
-          click(0.08, 1950, 920, 0.04, 0.18);
-        } else if (surfaceMat === 'glass') {
-          playGlassShatter();
+          scrape(0, 1200, 0.08, 0.15);
+          click(0.05, 420, 140, 0.07, 0.28);
+          click(0.08, 1950, 920, 0.04, 0.22);
         } else { // Stage 3: Two-Part Metallic Bolt / Slide / Pump Rack!
           const heavy = (style === 'sniper_bolt' || style === 'shotgun_pump' || style === 'rpg_warhead');
-          scrape(0, heavy ? 1350 : 2400, 0.09, 0.20);
-          click(0.01, heavy ? 880 : 1750, heavy ? 420 : 880, 0.055, 0.20);
-          scrape(0.11, heavy ? 1650 : 2800, 0.08, 0.22);
-          click(0.13, heavy ? 1120 : 2300, heavy ? 320 : 760, 0.06, 0.24);
+          scrape(0, heavy ? 1350 : 2400, 0.09, 0.24);
+          click(0.01, heavy ? 880 : 1750, heavy ? 420 : 880, 0.055, 0.24);
+          scrape(0.11, heavy ? 1650 : 2800, 0.08, 0.26);
+          click(0.13, heavy ? 1120 : 2300, heavy ? 320 : 760, 0.06, 0.28);
         }
       } catch (e) {}
     }
@@ -221,16 +219,14 @@
           const o = ctx.createOscillator(); o.type = 'triangle';
           o.frequency.setValueAtTime(340 + Math.random() * 80, t);
           o.frequency.exponentialRampToValueAtTime(140, t + 0.045);
-          const g = ctx.createGain(); g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+          const g = ctx.createGain(); g.gain.setValueAtTime(0.11, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
           o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.055);
-        } else if (surfaceMat === 'glass') {
-          playGlassShatter();
         } else {
           [0, 0.065].forEach((dly, i) => {
             const o = ctx.createOscillator(); o.type = 'sine';
             const f = (5400 + Math.random() * 1400) * (i === 0 ? 1 : 1.08);
             o.frequency.setValueAtTime(f, t + dly);
-            const g = ctx.createGain(); g.gain.setValueAtTime(i === 0 ? 0.055 : 0.025, t + dly);
+            const g = ctx.createGain(); g.gain.setValueAtTime(i === 0 ? 0.085 : 0.038, t + dly);
             g.gain.exponentialRampToValueAtTime(0.0005, t + dly + 0.06);
             o.connect(g); g.connect(ctx.destination); o.start(t + dly); o.stop(t + dly + 0.065);
           });
@@ -316,44 +312,73 @@
       } catch (e) {}
     }
 
-    // 21 & 23) Combat Feedback (Hit Flesh / Headshot Helmet Crack / Kill Chime / Player Hurt)
+    // 21 & 23) VISCERAL AAA COMBAT FEEDBACK (Cuts Cleanly Above Gunshots!)
     function playHit(kind) {
       const ctx = ctxReady(); if (!ctx) return;
       try {
         const t = ctx.currentTime;
         if (kind === 'headshot') {
-          // Crisp helmet crack + high chime!
-          const s = ctx.createBufferSource(); s.buffer = noiseBuf(ctx);
-          const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 2600;
-          const sg = ctx.createGain(); sg.gain.setValueAtTime(0.28, t); sg.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
-          s.connect(f); f.connect(sg); sg.connect(ctx.destination); s.start(t, 0, 0.05);
-          [1174.6, 1760].forEach((hz, i) => {
-            const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(hz, t + i * 0.025);
-            const g = ctx.createGain(); g.gain.setValueAtTime(0.20, t + i * 0.025); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.025 + 0.16);
-            o.connect(g); g.connect(ctx.destination); o.start(t + i * 0.025); o.stop(t + i * 0.025 + 0.18);
+          // BRUTAL CS:GO / VALORANT METALLIC HELMET DINK + CERAMIC CRUNCH + SUB THUMP!
+          const sub = ctx.createOscillator(); sub.type = 'sine';
+          sub.frequency.setValueAtTime(195, t); sub.frequency.exponentialRampToValueAtTime(48, t + 0.12);
+          const subG = ctx.createGain(); subG.gain.setValueAtTime(0.62, t); subG.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+          sub.connect(subG); subG.connect(ctx.destination); sub.start(t); sub.stop(t + 0.15);
+
+          const cr = ctx.createBufferSource(); cr.buffer = noiseBuf(ctx);
+          const cf = ctx.createBiquadFilter(); cf.type = 'bandpass'; cf.frequency.value = 3400; cf.Q.value = 1.5;
+          const cg = ctx.createGain(); cg.gain.setValueAtTime(0.68, t); cg.gain.exponentialRampToValueAtTime(0.001, t + 0.065);
+          cr.connect(cf); cf.connect(cg); cg.connect(ctx.destination); cr.start(t, Math.random() * 0.2, 0.075);
+
+          // Metallic helmet ring + razor-sharp double-dink!
+          [[1865, 0.0, 0.42, 0.14], [2793, 0.018, 0.36, 0.18], [3729, 0.032, 0.24, 0.20]].forEach(([hz, dly, vol, dur]) => {
+            const o = ctx.createOscillator(); o.type = 'triangle';
+            o.frequency.setValueAtTime(hz, t + dly); o.frequency.exponentialRampToValueAtTime(hz * 0.88, t + dly + dur);
+            const g = ctx.createGain(); g.gain.setValueAtTime(vol, t + dly); g.gain.exponentialRampToValueAtTime(0.001, t + dly + dur);
+            o.connect(g); g.connect(ctx.destination); o.start(t + dly); o.stop(t + dly + dur + 0.02);
           });
         } else if (kind === 'kill') {
-          [659.2, 987.8].forEach((hz, i) => {
-            const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(hz, t + i * 0.032);
-            const g = ctx.createGain(); g.gain.setValueAtTime(0.18, t + i * 0.032); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.032 + 0.20);
-            o.connect(g); g.connect(ctx.destination); o.start(t + i * 0.032); o.stop(t + i * 0.032 + 0.22);
+          const sub = ctx.createOscillator(); sub.type = 'sine';
+          sub.frequency.setValueAtTime(155, t); sub.frequency.exponentialRampToValueAtTime(36, t + 0.22);
+          const sg = ctx.createGain(); sg.gain.setValueAtTime(0.58, t); sg.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+          sub.connect(sg); sg.connect(ctx.destination); sub.start(t); sub.stop(t + 0.25);
+          [659.2, 987.8, 1318.5].forEach((hz, i) => {
+            const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(hz, t + i * 0.026);
+            const g = ctx.createGain(); g.gain.setValueAtTime(0.36, t + i * 0.026); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.026 + 0.24);
+            o.connect(g); g.connect(ctx.destination); o.start(t + i * 0.026); o.stop(t + i * 0.026 + 0.26);
           });
         } else if (kind === 'hurt') {
           const o = ctx.createOscillator(); o.type = 'sawtooth';
-          o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.16);
-          const g = ctx.createGain(); g.gain.setValueAtTime(0.28, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-          o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.20);
+          o.frequency.setValueAtTime(145, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.18);
+          const g = ctx.createGain(); g.gain.setValueAtTime(0.34, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.20);
+          o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.22);
         } else {
-          // Crisp, punchy tactical armor/flesh hit-confirm thwack!
-          const s = ctx.createBufferSource(); s.buffer = noiseBuf(ctx);
-          const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1850; f.Q.value = 1.4;
-          const sg = ctx.createGain(); sg.gain.setValueAtTime(0.20, t); sg.gain.exponentialRampToValueAtTime(0.001, t + 0.036);
-          s.connect(f); f.connect(sg); sg.connect(ctx.destination); s.start(t, Math.random() * 0.2, 0.04);
-          const o = ctx.createOscillator(); o.type = 'triangle';
-          o.frequency.setValueAtTime(980, t); o.frequency.exponentialRampToValueAtTime(360, t + 0.048);
-          const g = ctx.createGain(); g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
-          o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.06);
+          // MEATY CALL-OF-DUTY / APEX KEVLAR + FLESH HIT-CONFIRM THWACK!
+          const thud = ctx.createOscillator(); thud.type = 'sine';
+          thud.frequency.setValueAtTime(175, t); thud.frequency.exponentialRampToValueAtTime(52, t + 0.075);
+          const tg = ctx.createGain(); tg.gain.setValueAtTime(0.46, t); tg.gain.exponentialRampToValueAtTime(0.001, t + 0.085);
+          thud.connect(tg); tg.connect(ctx.destination); thud.start(t); thud.stop(t + 0.09);
+
+          const snap = ctx.createBufferSource(); snap.buffer = noiseBuf(ctx);
+          const sf = ctx.createBiquadFilter(); sf.type = 'bandpass'; sf.frequency.value = 2450; sf.Q.value = 1.6;
+          const sg = ctx.createGain(); sg.gain.setValueAtTime(0.52, t); sg.gain.exponentialRampToValueAtTime(0.001, t + 0.044);
+          snap.connect(sf); sf.connect(sg); sg.connect(ctx.destination); snap.start(t, Math.random() * 0.2, 0.05);
+
+          const tick = ctx.createOscillator(); tick.type = 'triangle';
+          tick.frequency.setValueAtTime(1480, t); tick.frequency.exponentialRampToValueAtTime(540, t + 0.042);
+          const kg = ctx.createGain(); kg.gain.setValueAtTime(0.36, t); kg.gain.exponentialRampToValueAtTime(0.001, t + 0.048);
+          tick.connect(kg); kg.connect(ctx.destination); tick.start(t); tick.stop(t + 0.055);
         }
+      } catch (e) {}
+    }
+
+    function playHelmetPop() {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const o = ctx.createOscillator(); o.type = 'sine';
+        o.frequency.setValueAtTime(1240, t); o.frequency.exponentialRampToValueAtTime(480, t + 0.12);
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.32, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+        o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.15);
       } catch (e) {}
     }
 
@@ -473,30 +498,38 @@
       } catch (e) {}
     }
 
-    // 28) Valorant-Style Escalating Multi-Kill Dopamine Chord (1..5+ ACE!)
+    // 28) Valorant-Style Escalating Multi-Kill Dopamine Chord + Heavy Sub-Bass Impact (1..5+ ACE!)
     function playKillStreak(streak = 1, isHead = false) {
       const ctx = ctxReady(); if (!ctx) return;
       try {
         const t = ctx.currentTime;
         const s = Math.max(1, Math.min(5, streak));
-        const baseNotes = [523.25, 587.33, 659.25, 783.99, 1046.50]; // C5 D5 E5 G5 C6 pentatonic climb!
+        const baseNotes = [523.25, 587.33, 659.25, 783.99, 1046.50];
         const root = baseNotes[s - 1];
-        // Sub-bass kill impact thump!
+        // Chest-rattling sub-bass kill drop!
         const sub = ctx.createOscillator(); sub.type = 'sine';
-        sub.frequency.setValueAtTime(120 + s * 10, t); sub.frequency.exponentialRampToValueAtTime(34, t + 0.18);
-        const sg = ctx.createGain(); sg.gain.setValueAtTime(0.30, t); sg.gain.exponentialRampToValueAtTime(0.001, t + 0.20);
-        sub.connect(sg); sg.connect(ctx.destination); sub.start(t); sub.stop(t + 0.22);
+        sub.frequency.setValueAtTime(145 + s * 12, t); sub.frequency.exponentialRampToValueAtTime(30, t + 0.24);
+        const sg = ctx.createGain(); sg.gain.setValueAtTime(0.62, t); sg.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+        sub.connect(sg); sg.connect(ctx.destination); sub.start(t); sub.stop(t + 0.28);
 
-        // Metallic crystalline harmonic chord!
-        const chord = isHead ? [root, root * 1.25, root * 1.5, root * 2.0] : [root, root * 1.5];
+        if (isHead) {
+          // Razor-sharp headshot helmet crunch layered straight into kill chord!
+          const cr = ctx.createBufferSource(); cr.buffer = noiseBuf(ctx);
+          const cf = ctx.createBiquadFilter(); cf.type = 'bandpass'; cf.frequency.value = 3400; cf.Q.value = 1.4;
+          const cg = ctx.createGain(); cg.gain.setValueAtTime(0.62, t); cg.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+          cr.connect(cf); cf.connect(cg); cg.connect(ctx.destination); cr.start(t, 0.05, 0.07);
+        }
+
+        // Loud crystalline harmonic kill-confirm chord!
+        const chord = isHead ? [root, root * 1.25, root * 1.5, root * 2.0] : [root, root * 1.25, root * 1.5];
         chord.forEach((hz, idx) => {
           const o = ctx.createOscillator(); o.type = idx === 0 ? 'triangle' : 'sine';
-          o.frequency.setValueAtTime(hz, t + idx * 0.022);
+          o.frequency.setValueAtTime(hz, t + idx * 0.020);
           const g = ctx.createGain();
-          g.gain.setValueAtTime(0.18 / (1 + idx * 0.25), t + idx * 0.022);
-          g.gain.exponentialRampToValueAtTime(0.0008, t + 0.26 + s * 0.05 + idx * 0.03);
+          g.gain.setValueAtTime(0.36 / (1 + idx * 0.22), t + idx * 0.020);
+          g.gain.exponentialRampToValueAtTime(0.0008, t + 0.34 + s * 0.06 + idx * 0.03);
           o.connect(g); g.connect(ctx.destination);
-          o.start(t + idx * 0.022); o.stop(t + 0.34 + s * 0.05);
+          o.start(t + idx * 0.020); o.stop(t + 0.42 + s * 0.06);
         });
       } catch (e) {}
     }
@@ -592,7 +625,7 @@
 
     return {
       playGunshot, playDryFire, playReloadStage, playAimSfx, playEquipSfx, playShellClink,
-      playFootstep, playDash, playBulletTime, playImpact, playGlassShatter, playHit, playKillStreak,
+      playFootstep, playDash, playBulletTime, playImpact, playGlassShatter, playHit, playHelmetPop, playKillStreak,
       playExplosion, playHeal, playPurchase, playZoneHorn, playZoneZap, playHeartbeat,
       playGrenadeBounce, playFlashbang, playSmokeHiss, playReconPulse, playC4Beep, playKnifeSlash, playObjectiveClear
     };
