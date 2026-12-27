@@ -379,6 +379,60 @@
       }
     }
 
+    // Crisp 256×256 Emissive Holographic Reticle Textures (Rendered inside Real 3D PBR Optic Windows — ZERO 2D Sticker!)
+    function makeReticleTexture(kind) {
+      const S = 256, c = S * 0.5;
+      const cv = document.createElement('canvas'); cv.width = S; cv.height = S;
+      const ctx = cv.getContext('2d');
+      ctx.clearRect(0, 0, S, S);
+      if (kind === 'reddot') {
+        // Subtle optical bloom + razor-sharp 2-MOA crimson dot + bright hot center
+        const g = ctx.createRadialGradient(c, c, 1, c, c, 28);
+        g.addColorStop(0.0, 'rgba(255, 245, 245, 1.0)');
+        g.addColorStop(0.18, 'rgba(255, 42, 54, 0.98)');
+        g.addColorStop(0.42, 'rgba(255, 24, 38, 0.42)');
+        g.addColorStop(1.0, 'rgba(255, 0, 20, 0.0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(c, c, 28, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff0f2';
+        ctx.beginPath(); ctx.arc(c, c, 4.2, 0, Math.PI * 2); ctx.fill();
+      } else if (kind === 'holo') {
+        // Authentic EOTech EXPS3 65-MOA Holographic Ring + 4 Cardinal Ticks + 1-MOA Center Dot!
+        ctx.save();
+        ctx.shadowColor = 'rgba(255, 26, 44, 0.95)';
+        ctx.shadowBlur = 10;
+        ctx.strokeStyle = '#ff283c';
+        ctx.lineWidth = 4.2;
+        ctx.beginPath(); ctx.arc(c, c, 66, 0, Math.PI * 2); ctx.stroke();
+        // 4 Cardinal inward ticks (N / S / E / W)
+        ctx.lineWidth = 4.8;
+        ctx.lineCap = 'round';
+        [[c, c - 82, c, c - 54], [c, c + 54, c, c + 82], [c - 82, c, c - 54, c], [c + 54, c, c + 82, c]].forEach(([x1, y1, x2, y2]) => {
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        });
+        // Crisp 1-MOA Center Dot
+        ctx.fillStyle = '#ff283c';
+        ctx.beginPath(); ctx.arc(c, c, 5.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff5f6';
+        ctx.beginPath(); ctx.arc(c, c, 2.6, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      const tex = new THREE.CanvasTexture(cv);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    const RETICLE_REDDOT_MAT = new THREE.MeshBasicMaterial({
+      map: makeReticleTexture('reddot'),
+      transparent: true, opacity: 0.98,
+      blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, side: THREE.DoubleSide
+    });
+    const RETICLE_HOLO_MAT = new THREE.MeshBasicMaterial({
+      map: makeReticleTexture('holo'),
+      transparent: true, opacity: 0.96,
+      blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, side: THREE.DoubleSide
+    });
+
     function addOptic(parent, type, yTop, zPos) {
       if (type === 'tritium' || type === 'iron') {
         const dotMat = type === 'tritium' ? MAT.tritium : MAT.steelBrsh;
@@ -389,27 +443,43 @@
         return;
       }
       if (type === 'reflex') {
-        // Wide-aperture crystal-clear Reflex Sight with pinpoint laser-zeroed Red Dot!
-        addBox(parent, 0.038, 0.008, 0.052, MAT.steelDark, 0, yTop + 0.004, zPos);
-        addBox(parent, 0.0036, 0.032, 0.012, MAT.steelDark, -0.019, yTop + 0.024, zPos - 0.010);
-        addBox(parent, 0.0036, 0.032, 0.012, MAT.steelDark,  0.019, yTop + 0.024, zPos - 0.010);
-        addBox(parent, 0.041, 0.0036, 0.012, MAT.steelDark,  0, yTop + 0.040, zPos - 0.010);
-        addBox(parent, 0.034, 0.028, 0.0015, MAT.opticGlass, 0, yTop + 0.024, zPos - 0.010);
-        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0014, 10, 8), MAT.redDot);
-        dot.position.set(0, yTop + 0.024, zPos - 0.008);
-        dot.renderOrder = 25;
-        parent.add(dot);
+        // Sculpted Real 3D Trijicon RMR / Reflex Red-Dot Sight (Thin Machined Bezel + Open Crystal Aperture + Glowing 3D 2-MOA Dot!)
+        addBox(parent, 0.044, 0.008, 0.056, MAT.steelDark, 0, yTop + 0.004, zPos);
+        addBox(parent, 0.046, 0.004, 0.046, MAT.gunmetal,  0, yTop + 0.009, zPos);
+        // Sculpted thin anodized aluminum RMR frame (wide unobstructed 42×34mm aperture!)
+        addBox(parent, 0.0032, 0.036, 0.016, MAT.steelDark, -0.0225, yTop + 0.028, zPos - 0.012);
+        addBox(parent, 0.0032, 0.036, 0.016, MAT.steelDark,  0.0225, yTop + 0.028, zPos - 0.012);
+        // Chamfered owl-ear top bridge
+        addBox(parent, 0.016, 0.0032, 0.016, MAT.steelDark, -0.015, yTop + 0.046, zPos - 0.012, 0, 0, -0.10);
+        addBox(parent, 0.016, 0.0032, 0.016, MAT.steelDark,  0.015, yTop + 0.046, zPos - 0.012, 0, 0,  0.10);
+        addBox(parent, 0.018, 0.0028, 0.016, MAT.gunmetal,   0.0,   yTop + 0.045, zPos - 0.012);
+        // Side brightness buttons + windage screw
+        addCyl(parent, 0.0030, 0.0030, 0.004, 10, MAT.steelBrsh,  0.0245, yTop + 0.018, zPos - 0.006, 0, 0, Math.PI / 2);
+        addBox(parent, 0.0025, 0.009, 0.012, MAT.gripRub,        -0.0245, yTop + 0.018, zPos - 0.004);
+        // True 3D Holographic 2-MOA Crimson Reticle Plane dead-centered at yTop + 0.028!
+        const retPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.022, 0.022), RETICLE_REDDOT_MAT);
+        retPlane.position.set(0, yTop + 0.028, zPos - 0.012);
+        retPlane.renderOrder = 35;
+        parent.add(retPlane);
       } else if (type === 'holo') {
-        // Wide-aperture EOTech Holographic Sight with ultra-clear glass & crisp pinpoint Red Dot!
-        addBox(parent, 0.048, 0.012, 0.070, MAT.steelDark, 0, yTop + 0.006, zPos);
-        addBox(parent, 0.0048, 0.040, 0.046, MAT.gunmetal, -0.023, yTop + 0.031, zPos);
-        addBox(parent, 0.0048, 0.040, 0.046, MAT.gunmetal,  0.023, yTop + 0.031, zPos);
-        addBox(parent, 0.050, 0.0048, 0.046, MAT.gunmetal,  0, yTop + 0.051, zPos);
-        addBox(parent, 0.040, 0.032, 0.0015, MAT.opticGlass, 0, yTop + 0.031, zPos - 0.004);
-        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0014, 10, 8), MAT.redDot);
-        dot.position.set(0, yTop + 0.031, zPos);
-        dot.renderOrder = 25;
-        parent.add(dot);
+        // Sculpted Real 3D EOTech EXPS3 Armored Holographic Sight (Wide Unobstructed Window + Glowing 65-MOA Ring & Dot!)
+        addBox(parent, 0.052, 0.011, 0.074, MAT.steelDark, 0, yTop + 0.0055, zPos);
+        // Forward CR123A battery compartment barrel under hood
+        addCyl(parent, 0.010, 0.010, 0.036, 14, MAT.gunmetal, 0, yTop + 0.013, zPos - 0.038, 0, 0, Math.PI / 2);
+        // Armored outer aluminum hood (wide 48×38mm crystal-clear aperture, ZERO blue haze!)
+        addBox(parent, 0.0042, 0.042, 0.042, MAT.gunmetal, -0.026, yTop + 0.032, zPos);
+        addBox(parent, 0.0042, 0.042, 0.042, MAT.gunmetal,  0.026, yTop + 0.032, zPos);
+        addBox(parent, 0.056,  0.0042, 0.042, MAT.gunmetal, 0,     yTop + 0.053, zPos);
+        // Inner matte-black bezel rim + rear QD clamp
+        addBox(parent, 0.0022, 0.038, 0.026, MAT.steelDark, -0.0235, yTop + 0.032, zPos + 0.004);
+        addBox(parent, 0.0022, 0.038, 0.026, MAT.steelDark,  0.0235, yTop + 0.032, zPos + 0.004);
+        addBox(parent, 0.049,  0.0022, 0.026, MAT.steelDark, 0,      yTop + 0.0505, zPos + 0.004);
+        addCyl(parent, 0.0036, 0.0036, 0.005, 10, MAT.steelBrsh, 0.029, yTop + 0.026, zPos + 0.004, 0, 0, Math.PI / 2);
+        // True 3D Illuminated EOTech 65-MOA Ring + 4 Ticks + Center Dot dead-centered at yTop + 0.032!
+        const retPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.030, 0.030), RETICLE_HOLO_MAT);
+        retPlane.position.set(0, yTop + 0.032, zPos - 0.002);
+        retPlane.renderOrder = 35;
+        parent.add(retPlane);
       } else if (type === 'sniper') {
         addBox(parent, 0.024, 0.026, 0.020, MAT.steelDark, 0, yTop + 0.014, zPos + 0.055);
         addBox(parent, 0.024, 0.026, 0.020, MAT.steelDark, 0, yTop + 0.014, zPos - 0.055);
@@ -1042,28 +1112,28 @@
       const opticId = (attState && attState.optic) || null;
       const railY = getOpticRailY(meta.id);
       if (opticId === 'reddot') {
-        // Seat weapon cleanly below open-peripheral Trijicon RMR Red-Dot optical view (ZERO raised gun!)
-        const dotY = railY + 0.036;
-        const z = meta.id === 0 ? -0.28 : (meta.id === 3 ? -0.26 : -0.30);
-        return { adsOffset: { x: 0.0, y: -dotY, z }, aimY: dotY, hasScopeOverlay: true, opticMode: 'reddot', hideViewmodel: false, scopeLabel: '1× RED DOT' };
+        // TRUE 3D PBR Trijicon RMR Sight Picture — Look directly through the 3D machined optic & 3D 2-MOA dot! (ZERO 2D sticker!)
+        const dotY = railY + 0.028;
+        const z = meta.id === 0 ? -0.24 : (meta.id === 3 ? -0.20 : -0.22);
+        return { adsOffset: { x: 0.0, y: -dotY, z }, aimY: dotY, hasScopeOverlay: false, opticMode: 'reddot', hideViewmodel: false, scopeLabel: '' };
       }
       if (opticId === 'holo') {
-        // Seat weapon cleanly below open-peripheral EOTech EXPS3 Holographic optical view (ZERO raised gun!)
-        const dotY = railY + 0.042;
-        const z = meta.id === 0 ? -0.28 : -0.30;
-        return { adsOffset: { x: 0.0, y: -dotY, z }, aimY: dotY, hasScopeOverlay: true, opticMode: 'holo', hideViewmodel: false, scopeLabel: '1.2× EOTECH HOLO' };
+        // TRUE 3D PBR EOTech EXPS3 Sight Picture — Look directly through the 3D armored hood & 3D 65-MOA ring! (ZERO 2D sticker!)
+        const dotY = railY + 0.032;
+        const z = meta.id === 0 ? -0.24 : (meta.id === 3 ? -0.20 : -0.22);
+        return { adsOffset: { x: 0.0, y: -dotY, z }, aimY: dotY, hasScopeOverlay: false, opticMode: 'holo', hideViewmodel: false, scopeLabel: '' };
       }
       if (opticId === 'acog4x') {
-        const axisY = railY + 0.036;
-        return { adsOffset: { x: 0.0, y: -axisY, z: -0.24 }, aimY: axisY, hasScopeOverlay: true, opticMode: 'acog4x', hideViewmodel: true, scopeLabel: '4× ACOG TA31' };
+        const axisY = railY + 0.034;
+        return { adsOffset: { x: 0.0, y: -axisY, z: -0.22 }, aimY: axisY, hasScopeOverlay: true, opticMode: 'acog4x', hideViewmodel: true, scopeLabel: '4× ACOG TA31' };
       }
       if (opticId === 'scope8x') {
-        const axisY = railY + 0.040;
-        return { adsOffset: { x: 0.0, y: -axisY, z: -0.24 }, aimY: axisY, hasScopeOverlay: true, opticMode: 'scope8x', hideViewmodel: true, scopeLabel: '8× TACTICAL' };
+        const axisY = railY + 0.039;
+        return { adsOffset: { x: 0.0, y: -axisY, z: -0.22 }, aimY: axisY, hasScopeOverlay: true, opticMode: 'scope8x', hideViewmodel: true, scopeLabel: '8× TACTICAL' };
       }
       if (opticId === 'scope16x') {
-        const axisY = railY + 0.044;
-        return { adsOffset: { x: 0.0, y: -axisY, z: -0.22 }, aimY: axisY, hasScopeOverlay: true, opticMode: 'scope16x', hideViewmodel: true, scopeLabel: '16× HORUS' };
+        const axisY = railY + 0.042;
+        return { adsOffset: { x: 0.0, y: -axisY, z: -0.20 }, aimY: axisY, hasScopeOverlay: true, opticMode: 'scope16x', hideViewmodel: true, scopeLabel: '16× HORUS' };
       }
       // Default built-in sight: Sniper = 8× Tactical Scope, RPG-7 = PGO-7 Ballistic Optic, Pistol/AR/Shotgun = Lowered Zero-Obstruction Iron Sights!
       if (meta.id === 3) {

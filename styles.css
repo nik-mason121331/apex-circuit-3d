@@ -4834,21 +4834,42 @@
       border-color: rgba(248, 113, 113, 0.75);
     }
 
-    /* ---- Precision Vector Optical Scope & Open-Peripheral Reflex/Holo ADS Overlay ---- */
+    /* ---- Full-Viewport Magnified Optical Scope System (ZERO Widescreen Black-Square Clipping!) ---- */
     #fps-sniper-scope {
-      position: fixed; inset: 0; z-index: 39; pointer-events: none;
+      position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 39; pointer-events: none;
       opacity: 0; transition: opacity 0.07s linear;
       background: none !important;
     }
     #fps-sniper-scope.active { opacity: 1; }
-    #fps-sniper-scope.optic-open #scope-svg {
-      filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.72));
+    #scope-lens-vignette {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      background: radial-gradient(circle at 50% 50%,
+        rgba(0, 0, 0, 0) 0%,
+        rgba(0, 0, 0, 0) 31vmin,
+        rgba(3, 5, 9, 0.38) 34.8vmin,
+        rgba(2, 3, 6, 0.96) 36.8vmin,
+        #020305 38.2vmin,
+        #020305 100%);
     }
-    #scope-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    #fps-sniper-scope.scope-acog #scope-lens-vignette {
+      background: radial-gradient(circle at 50% 50%,
+        rgba(0, 0, 0, 0) 0%,
+        rgba(0, 0, 0, 0) 31.5vmin,
+        rgba(3, 5, 9, 0.42) 35.0vmin,
+        rgba(3, 5, 8, 0.94) 36.8vmin,
+        rgba(3, 5, 8, 0.84) 41vmin,
+        rgba(2, 4, 7, 0.88) 100%);
+    }
+    #scope-svg {
+      position: absolute; left: 50%; top: 50%;
+      width: 78vmin; height: 78vmin;
+      transform: translate(-50%, -50%);
+      display: block; overflow: visible;
+    }
     .scope-hud-bottom {
-      position: fixed; left: 50%; top: calc(50% + 27vmin); transform: translateX(-50%);
+      position: fixed; left: 50%; top: calc(50% + 30vmin); transform: translateX(-50%);
       display: flex; align-items: center; gap: 22px;
-      font-family: 'Orbitron', sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.14em;
+      font-family: var(--font-mono); font-size: 12px; font-weight: 800; letter-spacing: 0.14em;
       color: rgba(226, 232, 240, 0.90); text-shadow: 0 2px 8px rgba(0,0,0,1);
     }
     .scope-range { color: #38bdf8; min-width: 96px; text-align: center; }

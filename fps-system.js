@@ -3423,7 +3423,7 @@
       camera.rotation.order = 'XYZ'; camera.near = 0.5; camera.fov = 60; camera.updateProjectionMatrix();
 
       const hud = document.getElementById('fps-hud'); if (hud) hud.classList.remove('visible');
-      const scope = document.getElementById('fps-sniper-scope'); if (scope) { scope.classList.remove('active', 'optic-open'); scope.style.opacity = '0'; }
+      const scope = document.getElementById('fps-sniper-scope'); if (scope) { scope.classList.remove('active', 'scope-acog'); scope.style.opacity = '0'; }
       closeArmory();
       if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
     }
@@ -5558,65 +5558,53 @@
       const desiredFov = baseFov + (curMods.adsFov - baseFov) * fps.adsBlend + fps.fovKick * (1 - fps.adsBlend * 0.45);
       if (Math.abs(camera.fov - desiredFov) > 0.05) { camera.fov = desiredFov; camera.updateProjectionMatrix(); }
       const opticMode = curMods.opticMode || 'iron';
-      const isOpenOptic = (opticMode === 'reddot' || opticMode === 'holo');
-      const opticThreshold = isOpenOptic ? 0.56 : 0.72;
-      const isOpticOverlay = !!(currentVM && curMods.hasScopeOverlay && fps.adsBlend > opticThreshold && !isDyingCam && !fps.thirdPerson);
-      const hideVMForScope = !!(isOpticOverlay && curMods.hideViewmodel);
+      const is3DReflex = (opticMode === 'reddot' || opticMode === 'holo');
+      const isMagnifiedScope = !!(currentVM && curMods.hasScopeOverlay && fps.adsBlend > 0.72 && !isDyingCam && !fps.thirdPerson);
+      const hideVMForScope = !!(isMagnifiedScope && curMods.hideViewmodel);
       const scopeEl = document.getElementById('fps-sniper-scope');
       if (scopeEl) {
-        scopeEl.classList.toggle('active', isOpticOverlay);
-        scopeEl.classList.toggle('optic-open', isOpenOptic);
-        if (isOpticOverlay) {
-          const blendAlpha = Math.max(0, Math.min(1, (fps.adsBlend - opticThreshold) / (1.0 - opticThreshold)));
+        scopeEl.classList.toggle('active', isMagnifiedScope);
+        scopeEl.classList.toggle('scope-acog', opticMode === 'acog4x');
+        if (isMagnifiedScope) {
+          const blendAlpha = Math.max(0, Math.min(1, (fps.adsBlend - 0.72) / 0.24));
           scopeEl.style.opacity = blendAlpha.toFixed(2);
           const magEl = document.getElementById('scope-mag');
           if (magEl && curMods.scopeLabel) magEl.textContent = curMods.scopeLabel;
-          const hudBot = document.getElementById('scope-hud-bottom');
-          if (hudBot) hudBot.style.display = isOpenOptic ? 'none' : '';
-          const maskG   = document.getElementById('scope-mask-magnified');
-          const rdG     = document.getElementById('scope-optic-reddot');
-          const holoG   = document.getElementById('scope-optic-holo');
           const acogG   = document.getElementById('scope-reticle-acog');
           const milG    = document.getElementById('scope-reticle-mildot');
           const horusG  = document.getElementById('scope-reticle-horus');
           const pgo7G   = document.getElementById('scope-reticle-pgo7');
-          if (maskG)  maskG.style.display  = isOpenOptic ? 'none' : '';
-          if (rdG)    rdG.style.display    = (opticMode === 'reddot')   ? '' : 'none';
-          if (holoG)  holoG.style.display  = (opticMode === 'holo')     ? '' : 'none';
           if (acogG)  acogG.style.display  = (opticMode === 'acog4x')   ? '' : 'none';
           if (milG)   milG.style.display   = (opticMode === 'scope8x')  ? '' : 'none';
           if (horusG) horusG.style.display = (opticMode === 'scope16x') ? '' : 'none';
           if (pgo7G)  pgo7G.style.display  = (opticMode === 'rpg_pgo7') ? '' : 'none';
           const svgEl = document.getElementById('scope-svg');
           if (svgEl) {
-            const swayAmp = isOpenOptic ? 0.65 : 2.1;
-            const bx = Math.sin(tSec * 1.45) * swayAmp;
-            const by = Math.cos(tSec * 1.15) * (swayAmp * 1.2) - sp.pitch * (isOpenOptic ? 140 : 75);
-            svgEl.style.transform = `translate(${bx.toFixed(1)}px, ${by.toFixed(1)}px)`;
+            const bx = Math.sin(tSec * 1.45) * 2.0;
+            const by = Math.cos(tSec * 1.15) * 2.4 - sp.pitch * 65;
+            svgEl.style.transform = `translate(calc(-50% + ${bx.toFixed(1)}px), calc(-50% + ${by.toFixed(1)}px))`;
           }
-          if (!isOpenOptic) {
-            fps.lrfAcc += rawDt;
-            if (fps.lrfAcc >= 0.065) {
-              fps.lrfAcc = 0;
-              const rangeEl = document.getElementById('scope-range');
-              if (rangeEl) {
-                _hitRay.setFromCamera(new THREE.Vector2(0, 0), camera);
-                _hitRay.far = 360;
-                const bossM = combatDirector ? combatDirector.getBossHitMeshes() : [];
-                const eH = enemyHitMeshes.length ? _hitRay.intersectObjects(enemyHitMeshes, false).find(h => h.object.userData.enemyRef && h.object.userData.enemyRef.alive) : null;
-                const bH = bossM.length ? _hitRay.intersectObjects(bossM, false)[0] : null;
-                const wH = envTargets.length ? _hitRay.intersectObjects(envTargets, false)[0] : null;
-                const lockedHit = (eH && (!wH || eH.distance <= wH.distance)) ? eH : ((bH && (!wH || bH.distance <= wH.distance)) ? bH : null);
-                if (lockedHit) {
-                  rangeEl.textContent = `TARGET ${lockedHit.distance.toFixed(1)}m`;
-                  rangeEl.classList.add('locked');
-                } else if (wH) {
-                  rangeEl.textContent = `LRF ${wH.distance.toFixed(1)}m`;
-                  rangeEl.classList.remove('locked');
-                } else {
-                  rangeEl.textContent = 'LRF >360m';
-                  rangeEl.classList.remove('locked');
-                }
+          fps.lrfAcc += rawDt;
+          if (fps.lrfAcc >= 0.065) {
+            fps.lrfAcc = 0;
+            const rangeEl = document.getElementById('scope-range');
+            if (rangeEl) {
+              _hitRay.setFromCamera(new THREE.Vector2(0, 0), camera);
+              _hitRay.far = 360;
+              const bossM = combatDirector ? combatDirector.getBossHitMeshes() : [];
+              const eH = enemyHitMeshes.length ? _hitRay.intersectObjects(enemyHitMeshes, false).find(h => h.object.userData.enemyRef && h.object.userData.enemyRef.alive) : null;
+              const bH = bossM.length ? _hitRay.intersectObjects(bossM, false)[0] : null;
+              const wH = envTargets.length ? _hitRay.intersectObjects(envTargets, false)[0] : null;
+              const lockedHit = (eH && (!wH || eH.distance <= wH.distance)) ? eH : ((bH && (!wH || bH.distance <= wH.distance)) ? bH : null);
+              if (lockedHit) {
+                rangeEl.textContent = `TARGET ${lockedHit.distance.toFixed(1)}m`;
+                rangeEl.classList.add('locked');
+              } else if (wH) {
+                rangeEl.textContent = `LRF ${wH.distance.toFixed(1)}m`;
+                rangeEl.classList.remove('locked');
+              } else {
+                rangeEl.textContent = 'LRF >360m';
+                rangeEl.classList.remove('locked');
               }
             }
           }
@@ -5624,19 +5612,11 @@
           scopeEl.style.opacity = '0';
         }
       }
-      // Hide 3D rail reddot/holo mesh while looking straight through open-peripheral optical ADS housing (zero double-dot!)
-      if (currentVM && currentVM.attachments3D) {
-        const eqOpt = (fps.equippedAttachments[fps.weaponIdx] || {}).optic;
-        if (eqOpt === 'reddot' && currentVM.attachments3D.reddot) {
-          currentVM.attachments3D.reddot.visible = !(isOpticOverlay && opticMode === 'reddot');
-        }
-        if (eqOpt === 'holo' && currentVM.attachments3D.holo) {
-          currentVM.attachments3D.holo.visible = !(isOpticOverlay && opticMode === 'holo');
-        }
-      }
       const chEl = document.getElementById('fps-crosshair');
       if (chEl) {
-        if (isOpticOverlay || isDyingCam) {
+        // Hide 2D crosshair ONLY when inside magnified scope, dying, or looking straight through real 3D Red Dot / Holo reticle!
+        const hideFor3DReflex = is3DReflex && !fps.thirdPerson && fps.adsBlend > 0.55;
+        if (isMagnifiedScope || isDyingCam || hideFor3DReflex) {
           chEl.style.opacity = '0';
           chEl.classList.remove('ads-iron');
         } else {
