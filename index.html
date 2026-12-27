@@ -16,19 +16,29 @@
 
 <body class="dark">
 
+  <!-- Tactical Boot Loader (Smoothly fades out once arena & 3D weapon studio renders complete) -->
+  <div id="boot-loader" aria-label="로딩 중">
+    <div class="boot-core">
+      <div class="boot-eyebrow">APEX TACTICAL ENGINE</div>
+      <div class="boot-title">APEX <span>STRIKE</span> 3D</div>
+      <div class="boot-bar-track"><div id="boot-bar-fill"></div></div>
+      <div id="boot-status" class="boot-status">전술 아레나 · 3D 무기고 초기화 중...</div>
+    </div>
+  </div>
+
   <!-- Animated Launch Version Splash -> Smoothly Docks to Bottom-Left! -->
   <div id="version-splash" aria-label="버전 정보">
     <div class="ver-ring"></div>
     <div class="ver-badge-core">
       <span class="ver-tag">APEX STRIKE FPS</span>
-      <span class="ver-num">v24.1</span>
-      <span class="ver-sub">MAXIMUM IMPACT OVERHAUL · GPU SHOCKWAVE · FULL-RIG FLASH · CRUSHING HIT-FEEL</span>
+      <span class="ver-num">v25.0</span>
+      <span class="ver-sub">TACTICAL IMMERSION EDITION</span>
     </div>
   </div>
 
   <div id="canvas-container"></div>
 
-  <!-- Global Utility Controls (Sound, Theme & Graphics Quality) -->
+  <!-- Global Utility Controls (Title / Lobby only; during combat moved cleanly into Pause [ESC]!) -->
   <div id="global-utils">
     <button id="btn-gfx-toggle" class="pill-btn icon-btn" title="그래픽 품질 전환">GFX ULTRA</button>
     <button id="btn-sound-toggle" class="pill-btn icon-btn" title="사운드 토글">SFX ON</button>
@@ -36,32 +46,30 @@
   </div>
 
   <!-- =========================================================
-     SCREEN 1: TITLE SCREEN (Asymmetric AAA Layout: Left Hero / Right Menu)
+     SCREEN 1: TITLE SCREEN (AAA Tactical Asymmetric Layout)
      ========================================================= -->
   <section id="screen-title" class="game-screen active">
-    <div class="title-grid-floor"></div>
-    <div class="title-speedlines">
-      <span style="top:18%; width:32vw; animation-duration:2.6s; animation-delay:0s;"></span>
-      <span class="orange" style="top:34%; width:24vw; animation-duration:3.1s; animation-delay:0.8s;"></span>
-      <span style="top:54%; width:38vw; animation-duration:2.2s; animation-delay:1.4s;"></span>
-      <span class="orange" style="top:74%; width:28vw; animation-duration:2.9s; animation-delay:0.3s;"></span>
+    <div class="title-tactical-vignette"></div>
+    <div class="title-hud-corners" aria-hidden="true">
+      <span class="thc tl"></span><span class="thc tr"></span>
+      <span class="thc bl"></span><span class="thc br"></span>
     </div>
 
     <div class="title-layout">
       <div class="title-left">
-        <div class="title-eyebrow">TACTICAL ARENA FPS</div>
+        <div class="title-eyebrow">TACTICAL COMBAT SIMULATOR · PURE FPS</div>
         <h1 class="title-logo">APEX<br><span class="accent-word">STRIKE</span> 3D</h1>
         <div class="title-subbar">
           <div class="title-line"></div>
-          <div class="title-subtext">AIM · SURVIVE · DOMINATE</div>
+          <div class="title-subtext">BREACH · ELIMINATE · EXTRACT</div>
         </div>
 
         <div class="login-bar" id="login-bar">
-          <input id="nickname-input" class="login-input" type="text" maxlength="20" placeholder="닉네임 입력"
+          <input id="nickname-input" class="login-input" type="text" maxlength="20" placeholder="오퍼레이터 콜사인 입력"
             autocomplete="off">
           <input id="password-input" class="login-input" type="password" maxlength="20" placeholder="비밀번호 입력"
             autocomplete="off" style="display:none; width:158px;">
-          <button id="btn-login" class="login-btn">로그인</button>
+          <button id="btn-login" class="login-btn">접속</button>
           <span id="login-status" class="login-status" style="display:none;"></span>
           <button id="btn-logout" class="login-btn logout" style="display:none;">변경</button>
         </div>
@@ -83,8 +91,8 @@
         </div>
         <button id="btn-title-start" class="title-menu-btn primary">
           <span class="tmb-idx">01</span>
-          <span class="tmb-label">혼자 하기</span>
-          <span class="tmb-sub">SOLO FPS</span>
+          <span class="tmb-label">작전 개시</span>
+          <span class="tmb-sub">SOLO DEPLOY · ENTER</span>
         </button>
         <button id="btn-title-multi" class="title-menu-btn multi">
           <span class="tmb-idx">02</span>
@@ -93,15 +101,15 @@
         </button>
         <button id="btn-title-howto" class="title-menu-btn info">
           <span class="tmb-idx">03</span>
-          <span class="tmb-label">조작법</span>
-          <span class="tmb-sub">GUIDE</span>
+          <span class="tmb-label">전술 가이드</span>
+          <span class="tmb-sub">CONTROLS &amp; OPS</span>
         </button>
         <button id="btn-title-garage" style="display:none;"></button>
         <button id="btn-title-gift" style="display:none;"></button>
       </nav>
     </div>
 
-    <div class="title-footer">WASD 이동 · 좌클릭 사격 · 우클릭 정조준 · B 상점 · H 회복 · P 3인칭 · Q 불릿타임 · V 대시</div>
+    <div class="title-footer">WASD 이동 · LMB 사격 · RMB 정조준 · R 재장전 · G 수류탄 · Z 정찰 · F 나이프 · B 상점 · H 회복 · Q 불릿타임 · V 대시 · C 슬라이드 · SPACE×2 이단점프 · P 3인칭</div>
   </section>
 
   <!-- =========================================================
@@ -220,36 +228,50 @@
   </section>
 
   <!-- =========================================================
-     SCREEN 4: FULL-SCREEN HOW TO PLAY (NO POPUP)
+     SCREEN 4: FULL-SCREEN TACTICAL OPERATIONS GUIDE (PURE FPS)
      ========================================================= -->
   <section id="screen-howto" class="game-screen">
     <div class="screen-header">
-      <div class="screen-step">GUIDE</div>
-      <h2 class="screen-title">게임 설명 및 조작법</h2>
-      <p class="screen-sub">드리프트와 부스터를 활용해 최단 기록에 도전하세요</p>
+      <div class="screen-step">TACTICAL FIELD MANUAL</div>
+      <h2 class="screen-title">전술 조작법 &amp; 작전 가이드</h2>
+      <p class="screen-sub">즉각 반응 히트스캔 사격 · 5슬롯 파츠 튜닝 · 8섹터 미로 기믹과 도시 최종 보스를 제압하세요</p>
     </div>
 
-    <div class="howto-grid">
+    <div class="howto-grid howto-grid-6">
       <div class="howto-item">
-        <strong>사격 · 정조준 · 근접</strong>
-        <span>좌클릭 발사 · 우클릭 정조준 · R 재장전 · F 전술 나이프 · 1~5 무기</span>
+        <strong>사격 · 정조준 · 무기 교체</strong>
+        <div class="hk-row"><kbd>LMB</kbd> 사격 <kbd>RMB</kbd> 정조준(스코프) <kbd>R</kbd> 무료 무한 재장전</div>
+        <div class="hk-row"><kbd>1~5</kbd> 또는 <kbd>휠</kbd> 보유 무기 교체 · 헤드샷 2.5× 치명타</div>
       </div>
       <div class="howto-item">
-        <strong>전술 유틸 2종 · 근접</strong>
-        <span>G 세열 수류탄 · Z 정찰 펄스 (벽 투시) · F 전술 나이프</span>
+        <strong>전술 유틸리티 &amp; 회복</strong>
+        <div class="hk-row"><kbd>G</kbd> 세열 수류탄 (균열 벽 폭파 가능) <kbd>Z</kbd> 정찰 펄스 (벽 투시)</div>
+        <div class="hk-row"><kbd>F</kbd> 전술 나이프 (근접 즉살·유리 파쇄) <kbd>H</kbd> 구급상자 (+65 HP)</div>
       </div>
       <div class="howto-item">
-        <strong>상점 · 회복 · 시점</strong>
-        <span>B 무기/파츠/유틸 상점 · H 체력 회복 · P 1인칭↔3인칭 전환</span>
+        <strong>고속 전술 기동 &amp; 시점</strong>
+        <div class="hk-row"><kbd>Q</kbd> 불릿타임 슬로우 <kbd>V</kbd> 무적 대시 <kbd>C</kbd> 파워 슬라이드</div>
+        <div class="hk-row"><kbd>SPACE×2</kbd> 이단 점프 <kbd>P</kbd> 1인칭↔3인칭 전환 <kbd>ESC</kbd> 일시정지</div>
       </div>
       <div class="howto-item">
-        <strong>기동 · 건물 침투 작전</strong>
-        <span>Q 불릿타임 · V 대시 · C 슬라이드 · SPACE×2 이단점프 · 건물 점령</span>
+        <strong>전술 무기고 [B] &amp; 건스미스</strong>
+        <div class="hk-row"><kbd>B</kbd> 상점 — 처치 포인트로 무기 5종 · 5슬롯 공유 파츠 18종 구매</div>
+        <div class="hk-row">총구·조준경·하부·개머리판·탄창을 자유 조합 (스탯 실시간 반영)</div>
+      </div>
+      <div class="howto-item">
+        <strong>8섹터 미로 7대 기믹 &amp; 미션</strong>
+        <div class="hk-row">배전반 사격(레이저·포탑 정지) · 스위치(방탄 셔터/2층 다리)</div>
+        <div class="hk-row">텔레포터 · 집라인 · 균열 벽 폭파 · 방 클리어 보상 금고 · 최종 30초 탈출</div>
+      </div>
+      <div class="howto-item">
+        <strong>도시 배틀로얄 &amp; 최종 보스</strong>
+        <div class="hk-row">2×(200명) / 4×(400명) 외곽 투입 · 자기장 축소 생존전</div>
+        <div class="hk-row">최종 자기장 도달 시 4패턴 <b>APEX VALKYRIE</b> 건십 출현 (주황 터빈 약점 2×)</div>
       </div>
     </div>
 
     <div class="screen-nav-row">
-      <button id="btn-howto-back" class="btn-arcade secondary">타이틀로 돌아가기</button>
+      <button id="btn-howto-back" class="btn-arcade secondary">타이틀로 돌아가기 [ESC]</button>
     </div>
   </section>
 
@@ -415,19 +437,27 @@
         </div>
 
         <div class="mp-room-grid">
-          <!-- Left: Players & FPS Mode / Rounds Settings -->
+          <!-- Left: Players & FPS Mode / Rounds / Map Settings -->
           <div class="mp-card" style="gap:14px;">
-            <div class="mp-card-title">참가자 (2인 FPS)</div>
+            <div class="mp-card-title">참가 오퍼레이터 (2P TACTICAL)</div>
             <div class="mp-slots">
               <div class="mp-slot" id="mp-slot-host">
-                <span class="tier-badge tier-mythic">HOST</span>
+                <span class="mp-role-badge host">HOST</span>
                 <strong id="mp-host-nick">-</strong>
                 <span class="mp-slot-car" id="mp-host-car">준비 완료</span>
               </div>
               <div class="mp-slot" id="mp-slot-guest">
-                <span class="tier-badge tier-rare">GUEST</span>
+                <span class="mp-role-badge guest">GUEST</span>
                 <strong id="mp-guest-nick">대기 중...</strong>
                 <span class="mp-slot-car" id="mp-guest-car">초대 대기</span>
+              </div>
+            </div>
+
+            <div class="gift-field">
+              <label>전장 선택 (호스트 설정)</label>
+              <div class="gift-type-row">
+                <button type="button" class="mp-opt-btn mp-map-btn active" data-mpmap="urban">도시 아레나</button>
+                <button type="button" class="mp-opt-btn mp-map-btn" data-mpmap="sector8">8섹터 미로</button>
               </div>
             </div>
 
@@ -448,8 +478,6 @@
                 <button type="button" class="mp-opt-btn mp-round-btn" data-rounds="7">7 라운드</button>
               </div>
             </div>
-
-            <div class="mp-car-pick-grid" id="mp-car-pick-grid" style="display:none;"></div>
           </div>
 
           <!-- Right: Invite Online Friends / Direct Nickname Invite + Instant Start -->
@@ -557,28 +585,118 @@
     <span id="mp-hud-mode">1:1 결투</span>
   </div>
 
-  <!-- Floating Zero-Background Wanted Stars & ★5 Boss HP Bar + Killstreak Banner -->
+  <!-- Floating Zero-Background Wanted Stars & ★5 Boss HP Bar + Killstreak / Sector Callout Banners -->
   <div id="hud-wanted">
     <div id="hud-wanted-stars">★☆☆☆☆</div>
-    <div id="hud-wanted-label">★1 STREET PATROL</div>
+    <div id="hud-wanted-label">1단계</div>
   </div>
 
   <div id="hud-boss-wrap">
-    <div id="hud-boss-hp">APEX GUNSHIP · 1600 / 1600</div>
+    <div id="hud-boss-hp">APEX VALKYRIE MK-II · 4200 / 4200</div>
     <div class="boss-bar-track"><div id="hud-boss-bar"></div></div>
   </div>
 
   <div id="fps-streak-banner"></div>
 
-  <!-- Victory / Wasted End-of-Match Summary Overlay -->
+  <!-- Dramatic Valorant/COD-Style Sector Entry, Mission Roll, Blast Door & Boss Alert Callout (Zero-BG!) -->
+  <div id="fps-sector-callout" aria-live="polite">
+    <div id="sc-eyebrow" class="sc-eyebrow">SECTOR 01</div>
+    <div id="sc-title" class="sc-title">컨테이너 에어락</div>
+    <div id="sc-sub" class="sc-sub">미션 브리핑</div>
+  </div>
+
+  <!-- Match Start Tactical Deploy Curtain (1.25s Clean Briefing Wipe) -->
+  <div id="fps-deploy-overlay" aria-hidden="true">
+    <div class="dep-line top"></div>
+    <div class="dep-core">
+      <div id="dep-eyebrow" class="dep-eyebrow">OPERATION DEPLOY</div>
+      <div id="dep-title" class="dep-title">URBAN WARZONE</div>
+      <div id="dep-sub" class="dep-sub">전 구역 적 섬멸 · 자기장 생존 · 최종 보스 제압</div>
+    </div>
+    <div class="dep-line bot"></div>
+  </div>
+
+  <!-- Multiplayer Round Transition Cinematic Overlay -->
+  <div id="fps-round-overlay" aria-hidden="true">
+    <div class="rnd-core">
+      <div id="rnd-eyebrow" class="rnd-eyebrow">ROUND 1 COMPLETE</div>
+      <div id="rnd-title" class="rnd-title">ROUND VICTORY</div>
+      <div id="rnd-score" class="rnd-score">1 : 0</div>
+      <div id="rnd-sub" class="rnd-sub">다음 라운드 준비 중...</div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Tactical Pause & Settings Overlay (Replaces Bare Pointer-Lock Prompt!) -->
+  <div id="fps-pause-overlay" role="dialog" aria-label="전술 일시정지">
+    <div class="pause-panel">
+      <div class="pause-header">
+        <div>
+          <div class="pause-eyebrow">TACTICAL PAUSE · SYSTEM MENU</div>
+          <h2 class="pause-title">작전 일시정지</h2>
+        </div>
+        <button id="btn-pause-resume" class="btn-arcade start" type="button">전투 복귀 [클릭 / ESC]</button>
+      </div>
+
+      <div class="pause-grid">
+        <div class="pause-card">
+          <div class="pause-card-title">조준 &amp; 시야 설정</div>
+          <label class="pause-slider-row">
+            <span>마우스 감도</span>
+            <input id="opt-sens-slider" type="range" min="0.4" max="2.2" step="0.05" value="1.0">
+            <b id="opt-sens-val">1.00×</b>
+          </label>
+          <label class="pause-slider-row">
+            <span>기본 시야각 (FOV)</span>
+            <input id="opt-fov-slider" type="range" min="60" max="96" step="1" value="68">
+            <b id="opt-fov-val">68°</b>
+          </label>
+          <div class="pause-toggle-row">
+            <button id="btn-pause-gfx" class="pause-toggle-btn" type="button">그래픽: ULTRA</button>
+            <button id="btn-pause-sfx" class="pause-toggle-btn" type="button">사운드: ON</button>
+            <button id="btn-pause-time" class="pause-toggle-btn" type="button">시간대: SUNSET</button>
+          </div>
+        </div>
+
+        <div class="pause-card">
+          <div class="pause-card-title">핵심 조작 단축키</div>
+          <div class="pause-keys-list">
+            <div><kbd>LMB / RMB</kbd><span>사격 / 정조준</span></div>
+            <div><kbd>B</kbd><span>전술 무기고 상점</span></div>
+            <div><kbd>G / Z / F</kbd><span>수류탄 / 정찰 / 나이프</span></div>
+            <div><kbd>H / Q / V</kbd><span>회복 / 불릿타임 / 대시</span></div>
+            <div><kbd>C / P / R</kbd><span>슬라이드 / 3인칭 / 재장전</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pause-actions">
+        <button id="btn-pause-armory" class="btn-arcade secondary" type="button">무기고 상점 [B]</button>
+        <button id="btn-pause-retry" class="btn-arcade secondary" type="button">처음부터 재도전 [R]</button>
+        <button id="btn-pause-menu" class="btn-arcade danger" type="button">타이틀로 나가기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cinematic Full-Screen Death (KIA / WASTED) & Victory (MISSION CLEARED) Overlay -->
   <div id="match-result-overlay">
+    <div class="mr-backdrop-fx"></div>
     <div class="mr-card">
-      <div id="mr-rank" class="mr-rank">RANK S · ★5 BOSS</div>
-      <h2 id="mr-title" class="mr-title">MISSION CLEARED!</h2>
+      <div class="mr-top-row">
+        <div class="mr-title-group">
+          <div id="mr-eyebrow" class="mr-eyebrow">AFTER ACTION REPORT</div>
+          <h2 id="mr-title" class="mr-title">MISSION CLEARED</h2>
+          <div id="mr-subtitle" class="mr-subtitle">작전 완수 · 모든 목표 제압</div>
+        </div>
+        <div id="mr-rank-stamp" class="mr-rank-stamp">
+          <span class="mr-rank-lbl">RANK</span>
+          <b id="mr-rank-letter">S</b>
+        </div>
+      </div>
+      <div id="mr-rank" class="mr-rank">URBAN WARZONE · FINAL REPORT</div>
       <div id="mr-stats" class="mr-stats"></div>
       <div class="mr-actions">
-        <button id="btn-mr-retry" class="btn-arcade start" type="button">한 판 더! (재도전)</button>
-        <button id="btn-mr-menu" class="btn-arcade" type="button">메인 메뉴</button>
+        <button id="btn-mr-retry" class="btn-arcade start" type="button">즉시 재출격 [R]</button>
+        <button id="btn-mr-menu" class="btn-arcade secondary" type="button">메인 타이틀 [ESC]</button>
       </div>
     </div>
   </div>
@@ -775,13 +893,16 @@
     </div>
   </div>
 
-  <!-- FPS HUD (Zero-Background Minimal Tactical HUD + Breach Ops + Utility Strip!) -->
+  <!-- FPS HUD (Zero-Background AAA Tactical HUD — Every Essential Feedback Layer Restored!) -->
   <div id="fps-hud">
     <div id="fps-damage-vignette"></div>
+    <div id="fps-lowhp-vignette"></div>
+    <div id="fps-heal-vignette"></div>
     <div id="fps-bt-vignette"></div>
     <div id="fps-zone-vignette"></div>
     <div id="fps-flash-overlay"></div>
     <div id="fps-kill-flash"></div>
+    <div id="fps-death-vignette"></div>
     <div id="fps-dir-dmg"></div>
     <div id="fps-dmg-layer"></div>
     <div id="fps-recon-layer"></div>
@@ -792,6 +913,11 @@
       <span class="ch-line ch-r"></span>
       <span class="ch-dot"></span>
     </div>
+    <!-- Center Crosshair Radial Reload Progress Arc (Zero-Background!) -->
+    <svg id="fps-reload-ring" viewBox="0 0 64 64" aria-hidden="true">
+      <circle class="rl-bg" cx="32" cy="32" r="24" />
+      <circle id="fps-reload-arc" class="rl-fg" cx="32" cy="32" r="24" />
+    </svg>
     <div id="fps-hitmarker">
       <span class="hm-ring"></span>
       <span class="hm-prong hm-tl"></span>
@@ -801,21 +927,21 @@
       <span class="hm-skull">☠</span>
     </div>
     <div id="fps-score-pop" style="display:none;"></div>
-    <div id="fps-lock-hint">화면 클릭으로 조준 시작</div>
+    <div id="fps-lock-hint" style="display:none;"></div>
     <div id="fps-pickup-prompt" style="display:none;"></div>
     <div id="fps-car-prompt" style="display:none;"></div>
 
     <div id="fps-top-bar">
       <span id="fps-target-score">킬 0 · 0 P</span>
-      <span id="fps-zone-status">자기장 350m</span>
+      <span id="fps-zone-status">자기장 720m</span>
       <span id="fps-combo-badge" style="display:none;"></span>
       <button id="btn-open-armory" class="pill-btn" type="button">상점 [B]</button>
-      <button id="btn-exit-fps" class="pill-btn" type="button">메뉴</button>
+      <button id="btn-exit-fps" class="pill-btn" type="button">일시정지 [ESC]</button>
     </div>
 
-    <!-- Active Building Breach & Clear Objective Tracker (Zero Background!) -->
+    <!-- Active Objective / Sector-8 Room Mission Tracker (Zero Background!) -->
     <div id="fps-objective-bar">
-      <div id="fps-obj-title">작전: 메트로 글래스 카페 침투</div>
+      <div id="fps-obj-title">작전 대기 중</div>
       <div class="obj-track"><div id="fps-obj-fill"></div></div>
     </div>
 
@@ -831,11 +957,17 @@
 
     <div id="fps-vitals-panel">
       <div id="fps-hp-val">HP 100 · AP 50 · [H] 구급 3</div>
-      <div class="vitals-track">
-        <div id="fps-ap-bar"></div>
+      <div class="vitals-row">
+        <span class="vitals-tag ap">AP</span>
+        <div class="vitals-track ap">
+          <div id="fps-ap-bar"></div>
+        </div>
       </div>
-      <div class="vitals-track hp">
-        <div id="fps-hp-bar"></div>
+      <div class="vitals-row">
+        <span class="vitals-tag hp">HP</span>
+        <div class="vitals-track hp">
+          <div id="fps-hp-bar"></div>
+        </div>
       </div>
       <div id="fps-bt-label">불릿타임 [Q]</div>
       <div class="vitals-track bt">
@@ -844,50 +976,119 @@
       <div id="fps-dash-pips">대시 [V] ◆ ◆</div>
     </div>
 
-    <div id="fps-weapon-panel">
-      <div class="fps-wp-meta">
-        <div id="fps-weapon-cat">1인칭 [P]</div>
-        <div id="fps-weapon-name">권총 (M9A3)</div>
-      </div>
-      <div class="fps-ammo-box">
-        <span id="fps-ammo-cur">15</span>
-        <span id="fps-ammo-max">/ 45</span>
+    <div id="fps-weapon-dock">
+      <div id="fps-weapon-strip"></div>
+      <div id="fps-weapon-panel">
+        <div class="fps-wp-meta">
+          <div id="fps-weapon-cat">1인칭 [P]</div>
+          <div id="fps-weapon-name">권총 (M9A3)</div>
+        </div>
+        <div class="fps-ammo-box">
+          <span id="fps-ammo-cur">15</span>
+          <span id="fps-ammo-max">/ ∞</span>
+        </div>
       </div>
     </div>
 
-    <!-- Mobile FPS Touch Controls (Automatically hidden on Desktop via body.is-desktop) -->
+    <!-- Mobile FPS Touch Controls (Updated for Pure FPS Utilities; Hidden on Desktop) -->
     <div id="mobile-fps-controls">
-      <div id="mfps-move-pad" class="liquid-glass"><span>MOVE</span></div>
+      <div id="mfps-move-pad"><span>MOVE</span></div>
       <div id="mfps-look-zone"></div>
       <div id="mfps-actions">
         <button id="mfps-fire" class="mfps-btn fire" type="button">FIRE</button>
         <button id="mfps-ads" class="mfps-btn" type="button">ADS</button>
         <button id="mfps-reload" class="mfps-btn" type="button">R</button>
-        <button id="mfps-crouch" class="mfps-btn" type="button">앉기</button>
-        <button id="mfps-pickup" class="mfps-btn gold" type="button">줍기</button>
+        <button id="mfps-frag" class="mfps-btn" type="button">수류탄</button>
+        <button id="mfps-recon" class="mfps-btn" type="button">정찰</button>
+        <button id="mfps-heal" class="mfps-btn" type="button">회복</button>
+        <button id="mfps-shop" class="mfps-btn gold" type="button">상점</button>
       </div>
     </div>
   </div>
 
+  <!-- High-Craft Optical Mil-Dot / ACOG Precision Scope Overlay + Live Laser Rangefinder -->
   <div id="fps-sniper-scope">
-    <div class="scope-v"></div>
-    <div class="scope-h"></div>
-    <div class="scope-dot"></div>
-    <div class="scope-ring"></div>
-    <div class="scope-mag">4× ACOG</div>
+    <svg id="scope-svg" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <radialGradient id="scope-vignette" cx="50%" cy="50%" r="50%">
+          <stop offset="68%" stop-color="rgba(0,0,0,0)" />
+          <stop offset="88%" stop-color="rgba(4,8,16,0.42)" />
+          <stop offset="96%" stop-color="rgba(0,0,0,0.92)" />
+          <stop offset="100%" stop-color="#000000" />
+        </radialGradient>
+      </defs>
+      <!-- Outer Optical Mask -->
+      <path fill="#020408" fill-rule="evenodd" d="M-400,-400 H1400 V1400 H-400 Z M500,500 m-330,0 a330,330 0 1,0 660,0 a330,330 0 1,0 -660,0" />
+      <circle cx="500" cy="500" r="330" fill="url(#scope-vignette)" />
+      <!-- Precision Machined Optical Glass Rim & Cyan Coating Glint -->
+      <circle cx="500" cy="500" r="330" fill="none" stroke="rgba(148,163,184,0.38)" stroke-width="3" />
+      <circle cx="500" cy="500" r="323" fill="none" stroke="rgba(56,189,248,0.18)" stroke-width="1.5" />
+      <path d="M235,345 A318,318 0 0,1 355,222" fill="none" stroke="rgba(224,242,254,0.22)" stroke-width="4" stroke-linecap="round" />
+
+      <!-- Mode A: 8× / 16× Precision Tactical Mil-Dot Reticle -->
+      <g id="scope-reticle-mildot">
+        <!-- Heavy outer duplex posts -->
+        <line x1="170" y1="500" x2="345" y2="500" stroke="#080c14" stroke-width="5" />
+        <line x1="655" y1="500" x2="830" y2="500" stroke="#080c14" stroke-width="5" />
+        <line x1="500" y1="170" x2="500" y2="345" stroke="#080c14" stroke-width="5" />
+        <line x1="500" y1="655" x2="500" y2="830" stroke="#080c14" stroke-width="5" />
+        <!-- Fine etched crosshairs -->
+        <line x1="345" y1="500" x2="655" y2="500" stroke="rgba(10,16,28,0.88)" stroke-width="1.5" />
+        <line x1="500" y1="345" x2="500" y2="655" stroke="rgba(10,16,28,0.88)" stroke-width="1.5" />
+        <!-- Mil-Dot horizontal ticks & windage dots -->
+        <g stroke="rgba(10,16,28,0.9)" stroke-width="1.6">
+          <line x1="380" y1="493" x2="380" y2="507" /><line x1="410" y1="495" x2="410" y2="505" />
+          <line x1="440" y1="493" x2="440" y2="507" /><line x1="470" y1="496" x2="470" y2="504" />
+          <line x1="530" y1="496" x2="530" y2="504" /><line x1="560" y1="493" x2="560" y2="507" />
+          <line x1="590" y1="495" x2="590" y2="505" /><line x1="620" y1="493" x2="620" y2="507" />
+          <!-- Vertical bullet-drop BDC stadia marks -->
+          <line x1="493" y1="440" x2="507" y2="440" /><line x1="495" y1="470" x2="505" y2="470" />
+          <line x1="491" y1="532" x2="509" y2="532" /><line x1="487" y1="564" x2="513" y2="564" />
+          <line x1="482" y1="596" x2="518" y2="596" /><line x1="478" y1="628" x2="522" y2="628" />
+        </g>
+        <!-- Illuminated center micro-cross & glowing red dot -->
+        <circle cx="500" cy="500" r="3.4" fill="#ff2a3c" />
+        <circle cx="500" cy="500" r="9" fill="none" stroke="rgba(255,42,60,0.45)" stroke-width="1.2" />
+      </g>
+
+      <!-- Mode B: 4× ACOG Illuminated Red Chevron Reticle -->
+      <g id="scope-reticle-acog" style="display:none;">
+        <line x1="170" y1="500" x2="420" y2="500" stroke="#080c14" stroke-width="3.5" />
+        <line x1="580" y1="500" x2="830" y2="500" stroke="#080c14" stroke-width="3.5" />
+        <line x1="500" y1="528" x2="500" y2="790" stroke="#080c14" stroke-width="2.5" />
+        <!-- Illuminated Red Chevron Tip right on 500,500 -->
+        <polyline points="484,518 500,500 516,518" fill="none" stroke="#ff2a3c" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+        <line x1="492" y1="542" x2="508" y2="542" stroke="#080c14" stroke-width="2" />
+        <line x1="488" y1="572" x2="512" y2="572" stroke="#080c14" stroke-width="2" />
+        <line x1="484" y1="604" x2="516" y2="604" stroke="#080c14" stroke-width="2" />
+      </g>
+    </svg>
+    <div class="scope-hud-bottom">
+      <span id="scope-mag" class="scope-mag">8× TACTICAL</span>
+      <span id="scope-range" class="scope-range">LRF ---m</span>
+      <span class="scope-zero">ZERO 100M</span>
+    </div>
   </div>
 
+  <!-- Overhauled Full-Screen AAA Tactical Armory Workbench [B] -->
   <div id="fps-armory">
     <div class="armory-modal">
       <div class="armory-header">
-        <h2 class="armory-title">전술 무기고</h2>
-        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-          <span id="armory-points-val" class="armory-points-pill">0 P</span>
-          <button id="btn-buy-all-ammo" style="display:none;" type="button"></button>
-          <button id="btn-close-armory" class="pill-btn" type="button" style="font-size:14px;">전투 복귀 [B]</button>
+        <div class="armory-title-wrap">
+          <div class="armory-eyebrow">TACTICAL WORKBENCH · LIVE LOADOUT</div>
+          <h2 class="armory-title">전술 무기고</h2>
+        </div>
+        <div class="armory-header-right">
+          <div class="armory-pts-wrap">
+            <span id="armory-points-val" class="armory-points-pill">0 P</span>
+            <span id="armory-pts-delta" class="armory-pts-delta"></span>
+          </div>
+          <span class="armory-key-hint">[1~3] 탭 전환 · 클릭 즉시 구매/장착</span>
+          <button id="btn-close-armory" class="pill-btn armory-close-btn" type="button">전투 복귀 [B]</button>
         </div>
       </div>
-      <div id="armory-tabs" class="armory-tabs" style="display:none;"></div>
+      <div id="armory-tabs" class="armory-tabs"></div>
+      <div id="armory-bench-bar" class="armory-bench-bar" style="display:none;"></div>
       <div id="armory-grid" class="armory-grid"></div>
     </div>
   </div>

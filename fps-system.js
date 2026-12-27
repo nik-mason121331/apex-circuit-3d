@@ -76,7 +76,16 @@
     const fps = {
       active: false,
       armoryOpen: false,
+      paused: false,
       pointerLocked: false,
+      mouseSens: (typeof localStorage !== 'undefined' && parseFloat(localStorage.getItem('apex_sens'))) || 1.0,
+      baseFov: (typeof localStorage !== 'undefined' && parseInt(localStorage.getItem('apex_fov'), 10)) || 68,
+      shotsFired: 0,
+      shotsHit: 0,
+      deathCineTimer: 0,
+      victoryCineTimer: 0,
+      deployDrawTimer: 0,
+      lrfAcc: 0,
       pos: new THREE.Vector3(0, 1.72, 10),
       velY: 0,
       onGround: true,
@@ -772,6 +781,7 @@
         spawnRoomReinforcements(roomId, 1, `★ [${rm.code}] VIP 황금 방패 지휘관 출현!`, true);
       }
       pushKillFeed(`[${rm.code}] ${rm.name} — 미션: ${m.title}`, 'obj');
+      showSectorCallout(`SECTOR ${rm.code} · 진입`, rm.name, `미션: ${m.title}`, '');
     }
 
     function initSector8Missions() {
@@ -831,7 +841,10 @@
         sector8State.highestUnlockedRoom = Math.max(sector8State.highestUnlockedRoom, roomId + 1);
         if (arenaSystem.unlockRoomExit) arenaSystem.unlockRoomExit(roomId);
         const nextRm = rooms[roomId + 1];
+        if (sfx && sfx.playBlastDoorOpen) sfx.playBlastDoorOpen();
+        fps.camShake = Math.min(0.24, fps.camShake + 0.085);
         pushKillFeed(`★ [${rm.code}] 미션 클리어! +100P · 출구 개방 → [${nextRm.code}] ${nextRm.name}`, 'head');
+        showSectorCallout(`SECTOR ${rm.code} CLEAR · +100P`, '방폭문 개방 완료!', `보상 금고 선택 후 ▸ [${nextRm.code}] ${nextRm.name} 이동`, 'clear');
       } else if (!sector8State.extractionActive) {
         // Room 08 Cleared -> Trigger FINAL 30-SECOND EXTRACTION COUNTDOWN!
         sector8State.extractionActive = true;
@@ -839,6 +852,8 @@
         const pod = arenaSystem.getExtractionPod ? arenaSystem.getExtractionPod() : null;
         if (pod) { pod.active = true; pod.group.visible = true; }
         if (sfx) sfx.playZoneHorn();
+        fps.camShake = Math.min(0.32, fps.camShake + 0.14);
+        showSectorCallout('⚠ FINAL EXTRACTION · 30.0s', '최종 코어 기폭 개시!', '30초 안에 헬기장 탈출 포드로 질주하라!', 'warn');
         spawnRoomReinforcements(7, 6, '★ 최종 코어 기폭! 30초 내 헬기장 탈출 포드로 도달하라!', false);
       }
       updateFPSHud();
@@ -1113,7 +1128,9 @@
       slot.spawnPos.set(vb.x, vb.y, vb.z);
       slot.root.position.copy(slot.pos);
       slot.root.rotation.set(0, Math.random() * Math.PI * 2, 0);
-      slot.root.scale.setScalar(vb.isHvt ? 1.22 : 1.0);
+      slot.targetScale = vb.isHvt ? 1.22 : 1.0;
+      slot.spawnScale = 0.35;
+      slot.root.scale.setScalar(slot.targetScale * slot.spawnScale);
       slot.root.visible = true;
       if (slot.torsoMat) {
         slot.torsoMat.emissive.setHex(vb.isHvt ? 0xd97706 : 0x000000);
@@ -1633,6 +1650,57 @@
       el.style.top = `${sy.toFixed(1)}px`;
       layer.appendChild(el);
       setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 640);
+    }
+
+    let sectorCalloutTimer = null;
+    function showSectorCallout(eyebrow, title, sub = '', kind = '') {
+      const wrap = document.getElementById('fps-sector-callout');
+      if (!wrap) return;
+      const eb = document.getElementById('sc-eyebrow');
+      const tt = document.getElementById('sc-title');
+      const sb = document.getElementById('sc-sub');
+      if (eb) eb.textContent = eyebrow || '';
+      if (tt) tt.textContent = title || '';
+      if (sb) sb.textContent = sub || '';
+      wrap.classList.remove('show', 'warn', 'clear');
+      if (kind) wrap.classList.add(kind);
+      void wrap.offsetWidth;
+      wrap.classList.add('show');
+      if (sectorCalloutTimer) clearTimeout(sectorCalloutTimer);
+      sectorCalloutTimer = setTimeout(() => { wrap.classList.remove('show'); }, 3250);
+    }
+
+    function flashArmorySpend(cost) {
+      const el = document.getElementById('armory-pts-delta');
+      if (!el || !cost) return;
+      el.textContent = `-${cost} P`;
+      el.classList.remove('pop');
+      void el.offsetWidth;
+      el.classList.add('pop');
+    }
+
+    function triggerEndCinematic(outcome) {
+      fps.mouseDown = false;
+      fps.ads = false;
+      fps.paused = false;
+      closePauseMenu(true);
+      closeArmory(true);
+      if (outcome === 'wasted') {
+        fps.deathCineTimer = 1.25;
+        if (sfx && sfx.playDeathFlatline) sfx.playDeathFlatline();
+        const dv = document.getElementById('fps-death-vignette');
+        if (dv) dv.classList.add('active');
+        if (typeof document !== 'undefined' && document.body) document.body.classList.add('death-cine');
+      } else if (outcome === 'victory') {
+        fps.victoryCineTimer = 1.10;
+        if (sfx && sfx.playVictoryFanfare) sfx.playVictoryFanfare();
+      }
+    }
+
+    function triggerBossArrivalFX() {
+      if (sfx && sfx.playBossArrival) sfx.playBossArrival();
+      fps.camShake = Math.min(0.32, fps.camShake + 0.16);
+      showSectorCallout('⚠ FINAL BOSS ALERT', 'APEX VALKYRIE MK-II 출현!', '주황색 터빈 약점(2× 치명타)을 집중 타격하라!', 'warn');
     }
 
     function pushKillFeed(text, kind = '') {
@@ -2203,13 +2271,19 @@
         if (m && !m.completed) {
           if (m.type === 'no_hit_hold' && m.holdTimer > 0) {
             m.holdTimer = 0;
+            if (sfx && sfx.playMissionReset) sfx.playMissionReset();
+            showSectorCallout('⚠ MISSION INTERRUPTED', '피격! 거점 타이머 리셋', '무피격 15초 유지 조건이 초기화되었습니다', 'warn');
             pushKillFeed('피격! 무피격 거점 타이머 0초 리셋!', 'head');
           } else if (m.type === 'spike_defuse' && arenaSystem.getRooms) {
             const rm = arenaSystem.getRooms()[sector8State.activeRoomId];
             if (rm && rm.cores) {
               let broke = false;
               rm.cores.forEach(c => { if (c.state !== 'done' && c.progress > 0) { c.progress = 0; broke = true; } });
-              if (broke) pushKillFeed('피격! 스파이크 해체 중단!', 'head');
+              if (broke) {
+                if (sfx && sfx.playMissionReset) sfx.playMissionReset();
+                showSectorCallout('⚠ DEFUSE INTERRUPTED', '피격! 스파이크 해체 중단', '엄폐물 확보 후 다시 해체를 진행하세요', 'warn');
+                pushKillFeed('피격! 스파이크 해체 중단!', 'head');
+              }
             }
           }
         }
@@ -2590,18 +2664,23 @@
     }
 
     function getTimeScale() {
+      if (fps.deathCineTimer > 0) return 0.16;
+      if (fps.victoryCineTimer > 0) return 0.30;
       if (fps.hitStopTimer > 0) return 0.02;
       if (fps.active && fps.bulletTimeActive) return 0.28;
       return 1.0;
     }
 
     function useMedkit() {
-      if (!fps.active || fps.armoryOpen) return false;
+      if (!fps.active || fps.armoryOpen || fps.paused) return false;
       if (fps.medkits <= 0 || fps.hp >= fps.maxHp || fps.healCooldown > 0) return false;
       fps.medkits--;
       fps.healCooldown = 0.7;
       fps.hp = Math.min(fps.maxHp, fps.hp + 65);
       if (sfx) sfx.playHeal();
+      const hv = document.getElementById('fps-heal-vignette');
+      if (hv) { hv.classList.remove('pulse'); void hv.offsetWidth; hv.classList.add('pulse'); }
+      fps.fovKick = Math.min(10, fps.fovKick + 3.5);
       updateFPSHud();
       return true;
     }
@@ -2609,23 +2688,25 @@
     function buyMedkit() {
       const cost = 45;
       const curPts = getPoints ? getPoints() : 0;
-      if (curPts < cost) return false;
+      if (curPts < cost) { if (sfx) sfx.playDryFire(); return false; }
       if (onSpendPoints && !onSpendPoints(cost)) return false;
       fps.medkits++;
       if (sfx) sfx.playPurchase();
-      updateFPSHud(); renderArmoryGrid();
+      flashArmorySpend(cost);
+      updateFPSHud(); renderArmoryGrid('g_medkit');
       return true;
     }
 
     function buyArmor() {
       const cost = 55;
-      if (fps.armor >= fps.maxArmor) return false;
+      if (fps.armor >= fps.maxArmor) { if (sfx) sfx.playDryFire(); return false; }
       const curPts = getPoints ? getPoints() : 0;
-      if (curPts < cost) return false;
+      if (curPts < cost) { if (sfx) sfx.playDryFire(); return false; }
       if (onSpendPoints && !onSpendPoints(cost)) return false;
       fps.armor = fps.maxArmor;
       if (sfx) sfx.playPurchase();
-      updateFPSHud(); renderArmoryGrid();
+      flashArmorySpend(cost);
+      updateFPSHud(); renderArmoryGrid('g_armor');
       return true;
     }
 
@@ -2641,7 +2722,15 @@
       fps.hp = fps.maxHp; fps.armor = fps.maxArmor;
       fps.medkits = 3; fps.healCooldown = 0; fps.zoneOutside = false;
       fps.kills = 0; fps.sessionHits = 0; fps.sessionScore = 0;
+      fps.shotsFired = 0; fps.shotsHit = 0;
+      fps.deathCineTimer = 0; fps.victoryCineTimer = 0; fps.deployDrawTimer = 0.65;
+      fps.paused = false;
       fps.combo = 0; fps.comboTimer = 0; fps.damageFlash = 0;
+      const dv = document.getElementById('fps-death-vignette'); if (dv) dv.classList.remove('active');
+      const lv = document.getElementById('fps-lowhp-vignette'); if (lv) lv.classList.remove('active');
+      const rlRing = document.getElementById('fps-reload-ring'); if (rlRing) rlRing.classList.remove('active');
+      if (typeof document !== 'undefined' && document.body) document.body.classList.remove('death-cine');
+      closePauseMenu(true);
       fps.bulletTimeActive = false; fps.btEnergy = 100; fps.autoBtTimer = 0; fps.hitStopTimer = 0;
       fps.maxDashCharges = 2; fps.dashCharges = 2; fps.dashTimer = 0; fps.dashInvuln = 0;
       fps.slideTimer = 0; fps.maxAirJumps = 1; fps.airJumpsLeft = 1; fps.fovKick = 0;
@@ -2811,6 +2900,7 @@
           const zone = h.object.userData.hitZone || 'chest';
           const zoneM = isHead ? 2.2 : (zone === 'arm' ? 0.85 : (zone === 'leg' ? 0.80 : 1.0));
           const pvpDmg = Math.round(curDmg * zoneM);
+          if (!shotBatch.countedHit) { fps.shotsHit++; shotBatch.countedHit = true; }
           mpRival.hitFlash = 0.14;
           if (mpRival.rig && mpRival.rig.torsoMat) { mpRival.rig.torsoMat.emissive.setHex(isHead ? 0xfacc15 : 0xffffff); mpRival.rig.torsoMat.emissiveIntensity = 3.0; }
           if (sfx && !shotBatch.playedSfx) { sfx.playHit(isHead ? 'headshot' : 'hit'); shotBatch.playedSfx = true; }
@@ -2822,6 +2912,7 @@
         } else if (top.kind === 'enemy') {
           const botRef = h.object.userData.enemyRef;
           hitBotsThisRay.add(botRef);
+          if (!shotBatch.countedHit) { fps.shotsHit++; shotBatch.countedHit = true; }
           const isHead = !!h.object.userData.isHead;
           const zone = h.object.userData.hitZone || 'chest';
           const willKill = botRef.hp - Math.round(curDmg * (isHead ? 2.5 : 1.0)) <= 0;
@@ -2864,6 +2955,7 @@
           break;
         } else if (top.kind === 'boss' && combatDirector) {
           const weak = !!h.object.userData.isWeakpoint;
+          if (!shotBatch.countedHit) { fps.shotsHit++; shotBatch.countedHit = true; }
           combatDirector.damageBoss(curDmg, weak, h.point);
           playHitSfx(weak ? 'headshot' : 'hit');
           flashHitMarker(weak ? 'head' : 'hit');
@@ -2984,6 +3076,7 @@
       const mods = getWeaponMods(wId);
       fps.mags[wId]--;
       fps.ammo = fps.mags[wId];
+      fps.shotsFired++;
       fps.fireCooldown = 60 / meta.rpm;
       const recKick = meta.recoilKick * mods.recoilMult;
       const recPitch = meta.recoilPitch * mods.recoilMult;
@@ -3096,7 +3189,7 @@
     }
 
     function triggerFire(isInitialClick) {
-      if (!currentVM || fps.armoryOpen || fps.reloading) return;
+      if (!currentVM || fps.armoryOpen || fps.paused || fps.reloading || fps.deathCineTimer > 0) return;
       if (fps.fireCooldown > 0) return;
       if (currentVM.meta.fireMode === 'semi' || currentVM.meta.fireMode === 'projectile') { if (!isInitialClick) return; fireSingleShot(); }
       else fireSingleShot();
@@ -3155,20 +3248,51 @@
       if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
     }
 
+    function openPauseMenu(silent = false) {
+      if (!fps.active || fps.armoryOpen || fps.deathCineTimer > 0 || fps.victoryCineTimer > 0) return;
+      if (combatDirector && combatDirector.director.matchState !== 'playing') return;
+      fps.paused = true; fps.mouseDown = false; fps.ads = false;
+      const el = document.getElementById('fps-pause-overlay');
+      if (el) el.classList.add('open');
+      if (!silent && sfx && sfx.playPauseClick) sfx.playPauseClick(true);
+    }
+
+    function closePauseMenu(silent = false) {
+      fps.paused = false;
+      const el = document.getElementById('fps-pause-overlay');
+      if (el) el.classList.remove('open');
+      if (!silent && sfx && sfx.playPauseClick) sfx.playPauseClick(false);
+    }
+
+    function setMouseSensitivity(v) {
+      fps.mouseSens = Math.max(0.35, Math.min(2.4, Number(v) || 1.0));
+      try { if (typeof localStorage !== 'undefined') localStorage.setItem('apex_sens', String(fps.mouseSens)); } catch (e) {}
+    }
+
+    function setBaseFov(v) {
+      fps.baseFov = Math.max(58, Math.min(96, Math.round(Number(v) || 68)));
+      try { if (typeof localStorage !== 'undefined') localStorage.setItem('apex_fov', String(fps.baseFov)); } catch (e) {}
+    }
+
     function requestLock() {
       const el = document.getElementById('canvas-container');
-      if (el && el.requestPointerLock && !fps.armoryOpen) { try { el.requestPointerLock(); } catch (e) {} }
+      if (el && el.requestPointerLock && !fps.armoryOpen && !fps.paused) { try { el.requestPointerLock(); } catch (e) {} }
     }
 
     document.addEventListener('pointerlockchange', () => {
       fps.pointerLocked = !!document.pointerLockElement;
-      const hint = document.getElementById('fps-lock-hint');
-      if (hint) hint.classList.toggle('show', fps.active && !fps.pointerLocked && !fps.armoryOpen);
+      if (fps.pointerLocked) {
+        closePauseMenu(true);
+      } else if (fps.active && !fps.armoryOpen && !fps.deathCineTimer && !fps.victoryCineTimer) {
+        if (!combatDirector || combatDirector.director.matchState === 'playing') {
+          openPauseMenu(false);
+        }
+      }
     });
 
     window.addEventListener('mousemove', e => {
-      if (!fps.active || !fps.pointerLocked || fps.armoryOpen) return;
-      const sens = fps.ads ? 0.0012 : 0.0022;
+      if (!fps.active || !fps.pointerLocked || fps.armoryOpen || fps.paused || fps.deathCineTimer > 0) return;
+      const sens = (fps.ads ? 0.0012 : 0.0022) * fps.mouseSens;
       fps.yaw -= e.movementX * sens;
       fps.pitch = Math.max(-1.38, Math.min(1.38, fps.pitch - e.movementY * sens));
       fps.swayX = Math.max(-0.04, Math.min(0.04, fps.swayX - e.movementX * 0.00018));
@@ -3176,8 +3300,8 @@
     });
 
     window.addEventListener('mousedown', e => {
-      if (!fps.active || fps.armoryOpen) return;
-      if (e.target && e.target.closest && e.target.closest('#fps-armory, #global-utils, #mobile-fps-controls, button')) return;
+      if (!fps.active || fps.armoryOpen || fps.paused || fps.deathCineTimer > 0) return;
+      if (e.target && e.target.closest && e.target.closest('#fps-armory, #fps-pause-overlay, #match-result-overlay, #global-utils, #mobile-fps-controls, button')) return;
       if (!fps.pointerLocked) { requestLock(); return; }
       if (e.button === 0) { fps.mouseDown = true; triggerFire(true); }
       else if (e.button === 2) { fps.ads = true; if (sfx) sfx.playAimSfx(true); }
@@ -3188,19 +3312,19 @@
     });
     window.addEventListener('contextmenu', e => { if (fps.active) e.preventDefault(); });
     window.addEventListener('wheel', e => {
-      if (!fps.active || fps.armoryOpen) return;
+      if (!fps.active || fps.armoryOpen || fps.paused) return;
       cycleOwnedWeapon(e.deltaY > 0 ? 1 : -1);
     }, { passive: true });
 
     /* -----------------------------------------------------------------------
-       8. 5-WEAPON & AMMO POINT SHOP (ARMORY [B])
+       8. AAA TACTICAL WORKBENCH ARMORY [B] (5-SLOT LOADOUT + LIVE STATS!)
        ----------------------------------------------------------------------- */
     function buyWeapon(wId) {
       const w = weaponsHD.WEAPON_CATALOG[wId];
       if (!w) return false;
       if (fps.ownedWeapons.has(wId)) {
         equipWeapon(wId, false);
-        renderArmoryGrid();
+        renderArmoryGrid(`w${wId}`);
         return true;
       }
       const cost = w.price || 0;
@@ -3210,74 +3334,59 @@
       fps.ownedWeapons.add(wId);
       fps.mags[wId] = w.magSize;
       if (sfx) sfx.playPurchase();
+      flashArmorySpend(cost);
       equipWeapon(wId, true);
-      renderArmoryGrid();
+      renderArmoryGrid(`w${wId}`);
       return true;
     }
 
-    function buyAmmoPool(ammoId) {
-      const am = (weaponsHD.AMMO_CATALOG || []).find(a => a.id === ammoId);
-      if (!am) return false;
-      const cur = fps.ammoPools[ammoId] || 0;
-      if (cur >= am.max) { if (sfx) sfx.playDryFire(); return false; }
-      const curPts = getPoints ? getPoints() : 0;
-      if (curPts < am.price) { if (sfx) sfx.playDryFire(); return false; }
-      if (onSpendPoints && !onSpendPoints(am.price)) return false;
-      fps.ammoPools[ammoId] = Math.min(am.max, cur + am.pack);
-      if (sfx) sfx.playPurchase();
-      updateFPSHud();
-      renderArmoryGrid();
-      return true;
-    }
+    function buyAmmoPool() { return false; }
+    function buyAllAmmo() { return false; }
 
-    function buyAllAmmo() {
-      let bought = false;
-      (weaponsHD.AMMO_CATALOG || []).forEach(am => {
-        if (buyAmmoPool(am.id)) bought = true;
-      });
-      return bought;
-    }
-
-    function renderArmoryGrid() {
+    function renderArmoryGrid(highlightKey = '') {
       const grid = document.getElementById('armory-grid');
       const tabs = document.getElementById('armory-tabs');
+      const bench = document.getElementById('armory-bench-bar');
       const ptsBadge = document.getElementById('armory-points-val');
       const curPts = getPoints ? getPoints() : 0;
       if (ptsBadge) ptsBadge.textContent = `${curPts.toLocaleString()} P`;
       if (!grid) return;
 
-      // Clean 3-Tab Image-Click Shop (NO paid ammo! Free unlimited tactical reload!):
-      // [무기 (5)] | [파츠 장착 (18)] | [장비 · 유틸 (4)]
       if (fps.shopTab === 'ammo' || fps.shopTab === 'utils') fps.shopTab = 'gear';
       if (tabs) {
         tabs.style.display = 'flex';
         tabs.className = 'armory-mode-tabs';
         tabs.innerHTML = `
-          <button type="button" class="armory-mode-tab ${fps.shopTab === 'weapons' ? 'active' : ''}" data-tab="weapons">무기 (5)</button>
-          <button type="button" class="armory-mode-tab ${fps.shopTab === 'parts' ? 'active' : ''}" data-tab="parts">파츠 장착 (18)</button>
-          <button type="button" class="armory-mode-tab ${fps.shopTab === 'gear' ? 'active' : ''}" data-tab="gear">장비 · 유틸 (4)</button>
+          <button type="button" class="armory-mode-tab ${fps.shopTab === 'weapons' ? 'active' : ''}" data-tab="weapons">[1] 무기 (5)</button>
+          <button type="button" class="armory-mode-tab ${fps.shopTab === 'parts' ? 'active' : ''}" data-tab="parts">[2] 파츠 장착 (18)</button>
+          <button type="button" class="armory-mode-tab ${fps.shopTab === 'gear' ? 'active' : ''}" data-tab="gear">[3] 장비 · 유틸 (4)</button>
         `;
         tabs.querySelectorAll('button').forEach(b => {
           b.addEventListener('click', () => { fps.shopTab = b.dataset.tab; renderArmoryGrid(); });
         });
       }
       grid.innerHTML = '';
+      if (bench) bench.style.display = fps.shopTab === 'parts' ? 'flex' : 'none';
 
       const getImg = (k) => (weaponsHD.getShopPreview ? weaponsHD.getShopPreview(k) : '');
 
-      // Helper: Ultra-Clean Image-Click Shop Tile (Image + Name ONLY; click image to immediately buy/equip!)
-      function makeTile({ imgKey, name, badge, priceTag, active, locked, dim, onClick }) {
+      function makeTile({ imgKey, name, subMeta, statBars, badge, priceTag, active, locked, dim, onClick }) {
         const card = document.createElement('button');
         card.type = 'button';
-        card.className = 'shop-tile' + (active ? ' equipped' : '') + (locked ? ' locked' : '') + (dim ? ' dim' : '');
+        card.className = 'shop-tile' + (active ? ' equipped' : '') + (locked ? ' locked' : '') + (dim ? ' dim' : '') + (highlightKey && highlightKey === imgKey ? ' just-bought' : '');
         const imgUrl = getImg(imgKey);
+        const barsHtml = statBars ? `<div class="shop-mini-bars">${statBars.map(r => `<div class="shop-mini-row"><span>${r.lbl}</span><div class="shop-mini-track"><i style="width:${Math.min(100, Math.max(8, r.val))}%;"></i></div></div>`).join('')}</div>` : '';
         card.innerHTML = `
           <div class="shop-tile-media">
             ${imgUrl ? `<img src="${imgUrl}" alt="${name}">` : `<div class="shop-tile-fallback">${name}</div>`}
             ${badge ? `<span class="shop-tile-badge">${badge}</span>` : ''}
             ${priceTag ? `<span class="shop-tile-price">${priceTag}</span>` : ''}
           </div>
-          <div class="shop-tile-name">${name}</div>
+          <div class="shop-tile-body">
+            <div class="shop-tile-name">${name}</div>
+            ${subMeta ? `<div class="shop-tile-meta">${subMeta}</div>` : ''}
+            ${barsHtml}
+          </div>
         `;
         card.addEventListener('click', onClick);
         return card;
@@ -3288,11 +3397,19 @@
           const owned = fps.ownedWeapons.has(w.id);
           const equipped = w.id === fps.weaponIdx;
           const canBuy = curPts >= (w.price || 0);
+          const mods = getWeaponMods(w.id);
+          const st = w.stats || { dmg: 70, rof: 60, acc: 80 };
           grid.appendChild(makeTile({
             imgKey: `w${w.id}`,
             name: w.name,
-            badge: equipped ? '장착 중' : (owned ? '보유' : ''),
-            priceTag: owned ? `${fps.mags[w.id]} / ∞` : `${w.price} P`,
+            subMeta: `${w.desc} · 탄창 ${mods.magSize}발 / ∞`,
+            statBars: [
+              { lbl: '화력', val: st.dmg },
+              { lbl: '연사', val: st.rof },
+              { lbl: '명중', val: Math.min(100, Math.round(st.acc / Math.max(0.5, mods.spreadMult))) }
+            ],
+            badge: equipped ? '장착 중' : (owned ? '보유 · 클릭 장착' : `${w.catLabel}`),
+            priceTag: owned ? '장착' : `${w.price} P`,
             active: equipped,
             locked: !owned,
             dim: !owned && !canBuy,
@@ -3309,21 +3426,19 @@
         grid.appendChild(makeTile({
           imgKey: 'g_medkit',
           name: '구급상자 [H]',
+          subMeta: '즉시 체력 +65 회복',
           badge: `보유 ${fps.medkits}`,
           priceTag: '45 P',
-          active: false,
-          locked: false,
-          dim: curPts < 45,
+          active: false, locked: false, dim: curPts < 45,
           onClick: () => buyMedkit()
         }));
         grid.appendChild(makeTile({
           imgKey: 'g_armor',
-          name: '방탄판',
+          name: '전술 방탄판',
+          subMeta: '방탄 AP 최대(50) 복구 · 피해 65% 흡수',
           badge: `AP ${Math.ceil(fps.armor)}/${fps.maxArmor}`,
           priceTag: fps.armor >= fps.maxArmor ? '최대' : '55 P',
-          active: false,
-          locked: false,
-          dim: curPts < 55 || fps.armor >= fps.maxArmor,
+          active: fps.armor >= fps.maxArmor, locked: false, dim: curPts < 55 || fps.armor >= fps.maxArmor,
           onClick: () => buyArmor()
         }));
         UTIL_CATALOG.forEach(u => {
@@ -3332,62 +3447,103 @@
           grid.appendChild(makeTile({
             imgKey: u.imgKey,
             name: `${u.name} [${u.key}]`,
+            subMeta: u.id === 'frag' ? '광역 폭발 · 균열 벽 폭파' : '9초간 벽 투시 · 피해 +15%',
             badge: `${cnt} / ${u.max}`,
             priceTag: full ? '최대' : `${u.price} P`,
-            active: cnt > 0,
-            locked: false,
-            dim: full || curPts < u.price,
-            onClick: () => buyUtility(u.id)
+            active: cnt > 0, locked: false, dim: full || curPts < u.price,
+            onClick: () => { if (buyUtility(u.id)) { flashArmorySpend(u.price); renderArmoryGrid(u.imgKey); } }
           }));
         });
         return;
       }
 
-      // TAB: SHARED GUNSMITH PARTS (18 PARTS) -> Pick your weapon at top, click any part image to buy/mount!
+      // TAB: SHARED GUNSMITH WORKBENCH (5-SLOT LOADOUT + LIVE STATS + 18 PARTS!)
       if (!fps.ownedWeapons.has(fps.gunsmithWeaponId)) fps.gunsmithWeaponId = fps.weaponIdx;
       const wId = fps.gunsmithWeaponId;
+      const wmCur = weaponsHD.WEAPON_CATALOG[wId];
       const eq = fps.equippedAttachments[wId];
-
-      const wBar = document.createElement('div');
-      wBar.className = 'gunsmith-weapon-bar';
-      wBar.style.gridColumn = '1 / -1';
-      Array.from(fps.ownedWeapons).sort((a, b) => a - b).forEach(oid => {
-        const wm = weaponsHD.WEAPON_CATALOG[oid];
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'gunsmith-wbtn' + (oid === wId ? ' active' : '');
-        const img = getImg(`w${oid}`);
-        b.innerHTML = `${img ? `<img src="${img}" alt="${wm.name}">` : ''}<span>${wm.name}</span>`;
-        b.addEventListener('click', () => { fps.gunsmithWeaponId = oid; equipWeapon(oid, true); renderArmoryGrid(); });
-        wBar.appendChild(b);
-      });
-      grid.appendChild(wBar);
-
+      const mods = getWeaponMods(wId);
       const slotLabels = { muzzle: '총구', optic: '조준경', underbarrel: '하부', stock: '개머리판', mag: '탄창' };
+
+      if (bench) {
+        const recRed = Math.round((1 - mods.recoilMult) * 100);
+        const accBoost = Math.round((1 - mods.spreadMult) * 100);
+        const relRed = Math.round((1 - mods.reloadSec / wmCur.reloadSec) * 100);
+        const wBtnsHtml = Array.from(fps.ownedWeapons).sort((a, b) => a - b).map(oid => {
+          const wm = weaponsHD.WEAPON_CATALOG[oid];
+          const img = getImg(`w${oid}`);
+          return `<button type="button" class="gunsmith-wbtn${oid === wId ? ' active' : ''}" data-wid="${oid}">${img ? `<img src="${img}" alt="${wm.name}">` : ''}<span>${wm.name}</span></button>`;
+        }).join('');
+        const slotsHtml = (weaponsHD.ATTACHMENT_SLOTS || []).map(sl => {
+          const pid = eq[sl.key];
+          const pObj = pid ? (weaponsHD.ATTACHMENT_CATALOG || []).find(x => x.id === pid) : null;
+          return `<div class="bench-slot-pill${pObj ? ' filled' : ''}"><small>${sl.label}</small><strong>${pObj ? pObj.name : '비어 있음'}</strong></div>`;
+        }).join('');
+        bench.innerHTML = `
+          <div class="bench-top">
+            <div class="bench-weapons">${wBtnsHtml}</div>
+            <div class="bench-live-stats">
+              <span>탄창 <b class="${mods.magSize > wmCur.magSize ? 'boosted' : ''}">${mods.magSize}발</b></span>
+              <span>장전 <b class="${relRed > 0 ? 'boosted' : ''}">${mods.reloadSec.toFixed(2)}s</b></span>
+              <span>반동 제어 <b class="${recRed > 0 ? 'boosted' : ''}">${recRed > 0 ? '-' + recRed + '%' : '기본'}</b></span>
+              <span>집탄 보정 <b class="${accBoost > 0 ? 'boosted' : ''}">${accBoost > 0 ? '+' + accBoost + '%' : '기본'}</b></span>
+              ${mods.suppressed ? '<span><b class="boosted">소음기 활성</b></span>' : ''}
+            </div>
+          </div>
+          <div class="bench-slots-row">${slotsHtml}</div>
+        `;
+        bench.querySelectorAll('.gunsmith-wbtn').forEach(b => {
+          b.addEventListener('click', () => {
+            const oid = Number(b.dataset.wid);
+            fps.gunsmithWeaponId = oid;
+            equipWeapon(oid, true);
+            renderArmoryGrid();
+          });
+        });
+      }
+
       (weaponsHD.ATTACHMENT_CATALOG || []).forEach(part => {
         const isOwned = fps.ownedParts.has(part.id);
         const isEq = eq[part.slot] === part.id;
         grid.appendChild(makeTile({
           imgKey: `p_${part.id}`,
           name: part.name,
+          subMeta: part.summary || slotLabels[part.slot],
           badge: isEq ? `장착 중 · ${slotLabels[part.slot]}` : (isOwned ? `보유 · ${slotLabels[part.slot]}` : slotLabels[part.slot]),
           priceTag: isEq ? '해제' : (isOwned ? '장착' : `${part.price} P`),
           active: isEq,
           locked: !isOwned,
           dim: !isOwned && curPts < part.price,
-          onClick: () => buyOrToggleAttachment(wId, part.id)
+          onClick: () => {
+            const wasOwned = fps.ownedParts.has(part.id);
+            if (buyOrToggleAttachment(wId, part.id)) {
+              if (!wasOwned) flashArmorySpend(part.price);
+              renderArmoryGrid(`p_${part.id}`);
+            }
+          }
         }));
       });
     }
     function openArmory() {
-      if (!fps.active) return;
+      if (!fps.active || fps.deathCineTimer > 0) return;
+      closePauseMenu(true);
       fps.armoryOpen = true; fps.mouseDown = false; fps.ads = false;
       if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
       const el = document.getElementById('fps-armory'); if (el) el.classList.add('open');
+      if (sfx && sfx.playArmoryToggle) sfx.playArmoryToggle(true);
       renderArmoryGrid();
     }
-    function closeArmory() { fps.armoryOpen = false; const el = document.getElementById('fps-armory'); if (el) el.classList.remove('open'); }
+    function closeArmory(silent = false) {
+      const wasOpen = fps.armoryOpen;
+      fps.armoryOpen = false;
+      const el = document.getElementById('fps-armory'); if (el) el.classList.remove('open');
+      if (wasOpen && !silent && sfx && sfx.playArmoryToggle) sfx.playArmoryToggle(false);
+    }
     function toggleArmory() { if (fps.armoryOpen) { closeArmory(); requestLock(); } else openArmory(); }
+    function setArmoryTab(tabKey) {
+      if (!fps.armoryOpen) return;
+      if (['weapons', 'parts', 'gear'].includes(tabKey)) { fps.shopTab = tabKey; renderArmoryGrid(); }
+    }
 
     /* -----------------------------------------------------------------------
        9. HUD SYNC & PER-FRAME PHYSICS / AI BOTS / BALLISTICS / FOOTSTEPS LOOP
@@ -3428,6 +3584,18 @@
         for (let i = 0; i < fps.maxDashCharges; i++) p += (i < fps.dashCharges ? '◆ ' : '◇ ');
         dashEl.textContent = `대시 [V] ${p.trim()}`;
       }
+      const lv = document.getElementById('fps-lowhp-vignette');
+      if (lv) lv.classList.toggle('active', fps.hp > 0 && fps.hp <= 30);
+
+      // Compact Zero-Background Owned Weapon Slot Strip ([1] M9A3  [2] M4A1 ...)
+      const stripEl = document.getElementById('fps-weapon-strip');
+      if (stripEl) {
+        const shortNames = ['M9A3', 'M4A1', 'M870', 'BARRETT', 'RPG-7'];
+        stripEl.innerHTML = Array.from(fps.ownedWeapons).sort((a, b) => a - b).map(id => {
+          return `<span class="ws-item${id === wId ? ' active' : ''}"><b>[${id + 1}]</b>${shortNames[id] || weaponsHD.WEAPON_CATALOG[id].catLabel}</span>`;
+        }).join('');
+      }
+
       // Update 2-Utility Bottom Hotbar (Frag + Recon ONLY!)
       const uMap = [['util-frag', 'frag'], ['util-recon', 'recon']];
       uMap.forEach(([domId, key]) => {
@@ -3550,10 +3718,17 @@
             }
             e.root.rotation.x = Math.max(-Math.PI * 0.5, e.root.rotation.x + e.ragAngX * dt);
             e.root.rotation.z = Math.max(-0.55, Math.min(0.55, e.root.rotation.z + e.ragAngZ * dt));
-            e.root.position.set(e.pos.x, e.pos.y + 0.16, e.pos.z);
+            const sinkP = e.fallTimer < 0.55 ? (1.0 - Math.max(0, e.fallTimer / 0.55)) : 0;
+            e.root.position.set(e.pos.x, e.pos.y + 0.16 - sinkP * 0.48, e.pos.z);
+            e.root.scale.setScalar((e.targetScale || 1.0) * (1.0 - sinkP * 0.55));
             if (e.fallTimer <= 0) { e.dying = false; e.root.visible = false; }
           }
           continue;
+        }
+        // Smooth Scale-In for newly streamed bots (Zero abrupt 165m Pop-In!)
+        if (e.spawnScale !== undefined && e.spawnScale < 1.0) {
+          e.spawnScale = Math.min(1.0, e.spawnScale + dt * 4.8);
+          e.root.scale.setScalar((e.targetScale || 1.0) * e.spawnScale);
         }
         if (e.flashTimer > 0) { e.flashTimer -= dt; if (e.flashTimer <= 0) e.flashMesh.visible = false; }
         if (e.hitFlash > 0) {
@@ -4752,18 +4927,26 @@
       stepSp('roll', 'rollV', 280, 22);
       stepSp('camP', 'camPV', 260, 22);
 
+      // Death & Victory Cinematic Camera State (Smooth ground collapse & roll on KIA!)
+      if (fps.deathCineTimer > 0) fps.deathCineTimer = Math.max(0, fps.deathCineTimer - rawDt);
+      if (fps.victoryCineTimer > 0) fps.victoryCineTimer = Math.max(0, fps.victoryCineTimer - rawDt);
+      if (fps.deployDrawTimer > 0) fps.deployDrawTimer = Math.max(0, fps.deployDrawTimer - rawDt);
+      const isDyingCam = fps.hp <= 0 || fps.deathCineTimer > 0;
+      const deathProgress = isDyingCam ? Math.min(1, 1.0 - fps.deathCineTimer / 1.25) : 0;
+
       fps.camShake = Math.max(0, fps.camShake - rawDt * 1.65);
       fps.camRoll += (0 - fps.camRoll) * Math.min(1, rawDt * 18);
       const shakeX = (Math.random() - 0.5) * fps.camShake * 0.55;
       const shakeY = (Math.random() - 0.5) * fps.camShake * 0.55;
       camera.rotation.order = 'YXZ';
       camera.rotation.y = fps.yaw + shakeX * 0.36;
-      camera.rotation.x = Math.max(-1.38, Math.min(1.38, fps.pitch + sp.camP * 0.55 + shakeY * 0.36));
-      camera.rotation.z = (fps.slideTimer > 0 ? 0.065 : 0) + fps.camRoll + sp.roll * 0.14;
+      camera.rotation.x = Math.max(-1.38, Math.min(1.38, fps.pitch + sp.camP * 0.55 + shakeY * 0.36 + deathProgress * 0.28));
+      camera.rotation.z = (fps.slideTimer > 0 ? 0.065 : 0) + fps.camRoll + sp.roll * 0.14 + deathProgress * 0.62;
 
       const curMods = getWeaponMods(fps.weaponIdx);
       const isSniperScopePre = !!(currentVM && curMods.hasScopeOverlay && fps.adsBlend > 0.78);
-      if (fps.thirdPerson && !isSniperScopePre) {
+      const camDropY = isDyingCam ? (deathProgress * (fps.eyeHeight - 0.34)) : 0;
+      if (fps.thirdPerson && !isSniperScopePre && !isDyingCam) {
         const backDist = 3.2 - fps.adsBlend * 1.35;
         const camBack = new THREE.Vector3(Math.sin(fps.yaw) * Math.cos(fps.pitch), -Math.sin(fps.pitch), Math.cos(fps.yaw) * Math.cos(fps.pitch)).normalize();
         const camRight = new THREE.Vector3(Math.cos(fps.yaw), 0, -Math.sin(fps.yaw));
@@ -4778,27 +4961,35 @@
         camera.position.set(cp.x + shakeX, Math.max(groundY + 0.45, cp.y + shakeY), cp.z);
         if (playerRig) playerRig.root.visible = true;
       } else {
-        camera.position.set(fps.pos.x + shakeX, fps.pos.y + shakeY, fps.pos.z);
+        camera.position.set(fps.pos.x + shakeX, Math.max(groundY + 0.30, fps.pos.y - camDropY + shakeY), fps.pos.z);
         if (playerRig) playerRig.root.visible = false;
       }
 
-      // Weapon Cooldown, Attachment-Scaled Reload & Articulated Left-Hand Animation
+      // Weapon Cooldown, Attachment-Scaled Reload + Center Crosshair Reload Ring!
       if (fps.fireCooldown > 0) fps.fireCooldown -= pDt;
       let relPose = { tiltX: 0, tiltY: 0, tiltZ: 0, dropY: 0 };
+      const rlRing = document.getElementById('fps-reload-ring');
+      const rlArc = document.getElementById('fps-reload-arc');
       if (fps.reloading && currentVM) {
         fps.reloadTimer -= pDt;
-        const prog = 1.0 - Math.max(0, fps.reloadTimer / curMods.reloadSec);
+        const prog = Math.min(1, 1.0 - Math.max(0, fps.reloadTimer / curMods.reloadSec));
         relPose = applyReloadChoreography(currentVM, prog);
+        if (rlRing && rlArc) {
+          rlRing.classList.add('active');
+          rlArc.style.strokeDashoffset = (150.8 * (1 - prog)).toFixed(1);
+        }
         if (fps.reloadTimer <= 0) {
           const wId = fps.weaponIdx;
           fps.mags[wId] = curMods.magSize;
           fps.ammo = fps.mags[wId];
           fps.reloading = false;
           resetVMAnimParts(currentVM);
+          if (rlRing) rlRing.classList.remove('active');
           updateFPSHud();
         }
-      } else if (fps.mouseDown && !fps.armoryOpen) {
-        triggerFire(false);
+      } else {
+        if (rlRing) rlRing.classList.remove('active');
+        if (fps.mouseDown && !fps.armoryOpen && !fps.paused && !isDyingCam) triggerFire(false);
       }
 
       if (fps.pumpCycleTimer > 0 && currentVM && currentVM.anim.pump && !fps.reloading) {
@@ -4808,24 +4999,67 @@
         if (fps.pumpCycleTimer <= 0) currentVM.anim.pump.position.z = -0.36;
       }
 
-      const targetAds = (fps.ads && !fps.reloading && !fps.armoryOpen) ? 1.0 : 0.0;
+      const targetAds = (fps.ads && !fps.reloading && !fps.armoryOpen && !fps.paused && !isDyingCam) ? 1.0 : 0.0;
       fps.adsBlend += (targetAds - fps.adsBlend) * Math.min(1, rawDt * 13 * curMods.adsSpeedMult);
-      const desiredFov = 68 + (curMods.adsFov - 68) * fps.adsBlend + fps.fovKick * (1 - fps.adsBlend * 0.45);
+      const baseFov = fps.baseFov || 68;
+      const desiredFov = baseFov + (curMods.adsFov - baseFov) * fps.adsBlend + fps.fovKick * (1 - fps.adsBlend * 0.45);
       if (Math.abs(camera.fov - desiredFov) > 0.05) { camera.fov = desiredFov; camera.updateProjectionMatrix(); }
-      const isSniperScope = !!(currentVM && curMods.hasScopeOverlay && fps.adsBlend > 0.78);
+      const isSniperScope = !!(currentVM && curMods.hasScopeOverlay && fps.adsBlend > 0.78 && !isDyingCam);
       const scopeEl = document.getElementById('fps-sniper-scope');
       if (scopeEl) {
         scopeEl.classList.toggle('active', isSniperScope);
-        const magEl = scopeEl.querySelector('.scope-mag');
-        if (magEl && curMods.scopeLabel) magEl.textContent = curMods.scopeLabel;
+        if (isSniperScope) {
+          const magEl = document.getElementById('scope-mag');
+          if (magEl && curMods.scopeLabel) magEl.textContent = curMods.scopeLabel;
+          const isAcog = !!(curMods.scopeLabel && curMods.scopeLabel.indexOf('4×') >= 0);
+          const milG = document.getElementById('scope-reticle-mildot');
+          const acogG = document.getElementById('scope-reticle-acog');
+          if (milG) milG.style.display = isAcog ? 'none' : '';
+          if (acogG) acogG.style.display = isAcog ? '' : 'none';
+          const svgEl = document.getElementById('scope-svg');
+          if (svgEl) {
+            const bx = Math.sin(tSec * 1.45) * 2.2;
+            const by = Math.cos(tSec * 1.15) * 2.8;
+            svgEl.style.transform = `translate(${bx.toFixed(1)}px, ${by.toFixed(1)}px)`;
+          }
+          fps.lrfAcc += rawDt;
+          if (fps.lrfAcc >= 0.065) {
+            fps.lrfAcc = 0;
+            const rangeEl = document.getElementById('scope-range');
+            if (rangeEl) {
+              _hitRay.setFromCamera(new THREE.Vector2(0, 0), camera);
+              _hitRay.far = 320;
+              const bossM = combatDirector ? combatDirector.getBossHitMeshes() : [];
+              const eH = enemyHitMeshes.length ? _hitRay.intersectObjects(enemyHitMeshes, false).find(h => h.object.userData.enemyRef && h.object.userData.enemyRef.alive) : null;
+              const bH = bossM.length ? _hitRay.intersectObjects(bossM, false)[0] : null;
+              const wH = envTargets.length ? _hitRay.intersectObjects(envTargets, false)[0] : null;
+              const lockedHit = (eH && (!wH || eH.distance <= wH.distance)) ? eH : ((bH && (!wH || bH.distance <= wH.distance)) ? bH : null);
+              if (lockedHit) {
+                rangeEl.textContent = `TARGET ${lockedHit.distance.toFixed(1)}m`;
+                rangeEl.classList.add('locked');
+              } else if (wH) {
+                rangeEl.textContent = `LRF ${wH.distance.toFixed(1)}m`;
+                rangeEl.classList.remove('locked');
+              } else {
+                rangeEl.textContent = 'LRF >320m';
+                rangeEl.classList.remove('locked');
+              }
+            }
+          }
+        }
       }
       const chEl = document.getElementById('fps-crosshair');
       if (chEl) {
-        if (isSniperScope) chEl.style.opacity = '0';
+        if (isSniperScope || isDyingCam) chEl.style.opacity = '0';
         else if (!fps.thirdPerson) chEl.style.opacity = String(Math.max(0, Math.min(1, 1 - (fps.adsBlend - 0.18) * 2.1)));
         else chEl.style.opacity = '1';
       }
-      vmPivot.visible = fps.active && !isSniperScope && !fps.thirdPerson;
+      vmPivot.visible = fps.active && !isSniperScope && !fps.thirdPerson && !isDyingCam;
+
+      // Subtle Deploy Draw Lift (0.65s weapon draw when dropping into combat!)
+      const depDrop = fps.deployDrawTimer > 0 ? Math.pow(fps.deployDrawTimer / 0.65, 2) * 0.24 : 0;
+      relPose.dropY += depDrop;
+      relPose.tiltX -= depDrop * 1.4;
 
       fps.swayX += (0 - fps.swayX) * Math.min(1, dt * 10);
       fps.swayY += (0 - fps.swayY) * Math.min(1, dt * 10);
@@ -4873,13 +5107,13 @@
       );
 
       // Update Projected Enemy Tracker / Recon Wallhack Tags, Floating HP Bars & Enemy Grenade Warnings!
-      // On Sector-8 Facility, ALL enemies are ALWAYS visible through walls so you can hunt all 100~500 cleanly!
+      // On Sector-8 Facility, cap full text labels to nearest 10 active-room targets so HUD stays crisp & readable!
       const reconLayer = document.getElementById('fps-recon-layer');
       if (reconLayer) {
         let html = '';
         const w = window.innerWidth, h = window.innerHeight;
         const alwaysTrack = !!(arenaSystem && arenaSystem.isSector8);
-        let trackedOnScreen = 0;
+        const visList = [];
         for (let i = 0; i < (fps.pvpDuelMode ? 0 : enemies.length); i++) {
           const en = enemies[i];
           if (!en.alive) continue;
@@ -4887,12 +5121,15 @@
           if (!showTag) continue;
           _projV.set(en.pos.x, en.pos.y + 2.15, en.pos.z).project(camera);
           if (_projV.z > 1 || _projV.x < -1.04 || _projV.x > 1.04 || _projV.y < -1.04 || _projV.y > 1.04) continue;
-          const sx = (_projV.x * 0.5 + 0.5) * w, sy = (-_projV.y * 0.5 + 0.5) * h;
+          visList.push({ en, sx: (_projV.x * 0.5 + 0.5) * w, sy: (-_projV.y * 0.5 + 0.5) * h, dist: en.pos.distanceTo(fps.pos) });
+        }
+        visList.sort((a, b) => a.dist - b.dist);
+        for (let i = 0; i < visList.length; i++) {
+          const { en, sx, sy, dist } = visList[i];
           const pct = Math.max(0, Math.min(100, (en.hp / en.maxHp) * 100));
-          const dist = Math.round(en.pos.distanceTo(fps.pos));
-          const lbl = en.stunTimer > 0 ? '✦ 섬광 실명' : ((alwaysTrack || fps.reconTimer > 0) ? `${en.roleLabel} ${dist}m` : '');
+          const showFullLbl = i < 10 || en.isHvt || en.stunTimer > 0 || fps.reconTimer > 0;
+          const lbl = en.stunTimer > 0 ? '✦ 섬광 실명' : (showFullLbl && (alwaysTrack || fps.reconTimer > 0) ? `${en.roleLabel} ${Math.round(dist)}m` : '');
           html += `<div class="recon-tag" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px;">${lbl ? `<span class="recon-lbl${en.stunTimer > 0 ? ' stun' : ''}">${lbl}</span>` : ''}<div class="recon-hp-track"><div class="recon-hp-fill" style="width:${pct.toFixed(0)}%;"></div></div></div>`;
-          trackedOnScreen++;
         }
         // Sector-8 3D Tactical Waypoints: Unlocked Exit Blast Door, Active Mission Cores/Capture Pad, Vault Pads & Extraction Pod!
         if (alwaysTrack && arenaSystem.getRooms) {
@@ -5013,6 +5250,25 @@
       openArmory,
       closeArmory,
       toggleArmory,
+      setArmoryTab,
+      openPauseMenu,
+      closePauseMenu,
+      requestLock,
+      setMouseSensitivity,
+      setBaseFov,
+      showSectorCallout,
+      triggerEndCinematic,
+      triggerBossArrivalFX,
+      playDeployCue: () => { if (sfx && sfx.playDeployCue) sfx.playDeployCue(); },
+      playRoundBanner: (won) => { if (sfx && sfx.playRoundBanner) sfx.playRoundBanner(won); },
+      getMatchMetrics: () => ({
+        shotsFired: fps.shotsFired,
+        shotsHit: fps.shotsHit,
+        sessionScore: fps.sessionScore,
+        isSector8: !!(arenaSystem && arenaSystem.isSector8),
+        clearedRooms: sector8State.roomMissions.filter(x => x.completed).length,
+        totalRooms: 8
+      }),
       buyWeapon,
       buyAmmoPool,
       buyAllAmmo,

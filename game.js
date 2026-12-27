@@ -1807,19 +1807,25 @@
         },
         showToast
       });
-      const btnBuyAllAmmo = document.getElementById('btn-buy-all-ammo');
-      if (btnBuyAllAmmo) btnBuyAllAmmo.addEventListener('click', () => fpsSystem && fpsSystem.buyAllAmmo());
       combatDirector = window.ApexDirector.createCombatDirector({
         scene,
         arenaSystem,
+        getArenaSystem: () => arenaSystem,
         getAudioCtx: () => { initAudio(); return audio.ctx; },
         isSoundOn: () => state.soundOn,
         onExplosion: (pos, radius, chain) => fpsSystem.spawnVolumetricExplosion(pos, radius, chain),
         onDamagePlayer: (dmg, tSec) => fpsSystem.damagePlayer(dmg, tSec),
         onAwardPoints: (pts) => { player.points += pts; syncEconomyUI(); },
-        onSpawnAirdrop: () => fpsSystem.spawnAirdropWeapons(),
-        onApplyUpgrade: (id) => fpsSystem.applyUpgrade(id),
         onBossReinforce: (cnt) => { if (fpsSystem && fpsSystem.spawnBossReinforcements) fpsSystem.spawnBossReinforcements(cnt); },
+        onBossArrival: () => { if (fpsSystem && fpsSystem.triggerBossArrivalFX) fpsSystem.triggerBossArrivalFX(); },
+        onMatchEndCinematic: (outcome) => { if (fpsSystem && fpsSystem.triggerEndCinematic) fpsSystem.triggerEndCinematic(outcome); },
+        getMatchMetrics: () => ({
+          ...(fpsSystem && fpsSystem.getMatchMetrics ? fpsSystem.getMatchMetrics() : {}),
+          isMp: !!mp.inRace || !!mp.wasMpMatch,
+          mpMode: mp.fpsMode || 'duel',
+          mpMyWins: mp.myWins || 0,
+          mpRivalWins: mp.rivalWins || 0
+        }),
         showToast
       });
       fpsSystem.setDirector(combatDirector);
@@ -3347,6 +3353,9 @@
         const pad = 14;
         mmMetrics.dirty = false;
 
+        const mmWrapEl = document.getElementById('hud-minimap');
+        if (mmWrapEl) mmWrapEl.classList.toggle('rect-mode', !!(arenaSystem && arenaSystem.isSector8));
+
         if (arenaSystem && arenaSystem.isSector8 && arenaSystem.getBounds) {
           // Winding Valorant 8-Room Labyrinth Tactical Floorplan Minimap!
           const bnd = arenaSystem.getBounds();
@@ -3529,13 +3538,8 @@
             mmCtx.fillStyle = '#e879f9';
             mmCtx.beginPath(); mmCtx.moveTo(rx, rz - 6); mmCtx.lineTo(rx + 6, rz); mmCtx.lineTo(rx, rz + 6); mmCtx.lineTo(rx - 6, rz); mmCtx.closePath(); mmCtx.fill();
           }
-          // Car icon (orange)
-          const cx = toX(car.x), cz = toZ(car.z);
-          mmCtx.fillStyle = '#FF5A36';
-          mmCtx.beginPath(); mmCtx.arc(cx, cz, 5.5, 0, Math.PI * 2); mmCtx.fill();
-          mmCtx.strokeStyle = '#FFFFFF'; mmCtx.lineWidth = 1.6; mmCtx.stroke();
 
-          // On-foot Player Cyan Marker + View Cone!
+          // On-foot Player Cyan Marker + View Cone (Pure FPS — NO orange car icon!)
           if (rd.active) {
             const px = toX(rd.pos.x), pz = toZ(rd.pos.z);
             const lookAng = Math.atan2(-Math.cos(rd.yaw), -Math.sin(rd.yaw));
@@ -3547,90 +3551,96 @@
           }
           return;
         }
-
-        const cx = toX(car.x), cz = toZ(car.z);
-        mmCtx.fillStyle = '#FF5A36';
-        mmCtx.beginPath(); mmCtx.arc(cx, cz, 6.5, 0, Math.PI * 2); mmCtx.fill();
-        mmCtx.strokeStyle = '#FFFFFF'; mmCtx.lineWidth = 2; mmCtx.stroke();
       }
 
       renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 
       /* =========================================================
-         13. KEYBOARD & MOBILE MULTI-TOUCH CONTROLS
+         13. KEYBOARD & MOBILE MULTI-TOUCH CONTROLS (PURE FPS — ZERO DEAD RACING SCREENS!)
          ========================================================= */
       window.addEventListener('keydown', (e) => {
         const code = e.code;
+        const activeTag = document.activeElement && document.activeElement.tagName;
+        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+
+        // Match Result Overlay Quick Shortcuts: [R] Retry / [ESC] Title!
+        const mrOv = document.getElementById('match-result-overlay');
+        if (mrOv && mrOv.classList.contains('open')) {
+          if (code === 'KeyR' && !e.repeat) {
+            e.preventDefault();
+            if (fpsSystem && fpsSystem.fps.active) fpsSystem.exitFPS();
+            setGameScreen('race');
+            return;
+          }
+          if (code === 'Escape' && !e.repeat) {
+            e.preventDefault();
+            if (fpsSystem && fpsSystem.fps.active) fpsSystem.exitFPS();
+            setGameScreen('title');
+            return;
+          }
+          return;
+        }
 
         if (code === 'Escape') {
           if (gameScreen === 'race' && fpsSystem && fpsSystem.fps.active) {
             if (fpsSystem.fps.armoryOpen) {
               fpsSystem.closeArmory();
+              fpsSystem.requestLock();
+              return;
+            }
+            if (fpsSystem.fps.paused) {
+              fpsSystem.closePauseMenu();
+              fpsSystem.requestLock();
               return;
             }
             if (!fpsSystem.fps.pointerLocked) {
-              fpsSystem.exitFPS();
-              document.getElementById('drive-hud').classList.add('visible');
+              fpsSystem.openPauseMenu();
               return;
             }
             return;
           }
-          if (gameScreen === 'howto') {
-            if (weaponsHD && weaponsHD.renderWeaponPreviews) weaponsHD.renderWeaponPreviews(renderer);
-        setGameScreen('title');
-          } else if (gameScreen === 'gift') {
-            setGameScreen(giftReturnScreen);
-          } else if (gameScreen === 'multi') {
-            if (weaponsHD && weaponsHD.renderWeaponPreviews) weaponsHD.renderWeaponPreviews(renderer);
-        setGameScreen('title');
+          if (gameScreen === 'howto' || gameScreen === 'multi') {
+            setGameScreen('title');
           } else if (gameScreen === 'race') {
             if (mp.inRace) {
               mp.inRace = false;
-              disposeRivalCar();
               setGameScreen('multi');
             } else {
-              setGameScreen('map');
+              setGameScreen('title');
             }
-          } else if (gameScreen === 'car') {
-            setGameScreen(carReturnScreen);
-          } else if (gameScreen === 'map') {
-            if (weaponsHD && weaponsHD.renderWeaponPreviews) weaponsHD.renderWeaponPreviews(renderer);
-        setGameScreen('title');
           }
           return;
         }
 
-        if (gameScreen === 'gift' || gameScreen === 'multi') return;
+        if (gameScreen === 'multi') return;
 
         if (gameScreen === 'howto') {
-          if (code === 'Enter' || code === 'Space') setGameScreen('title');
+          if (code === 'Enter' || code === 'Space') { e.preventDefault(); setGameScreen('title'); }
           return;
         }
 
         if (gameScreen === 'title') {
-          if (code === 'Enter' || code === 'Space') { e.preventDefault(); setGameScreen('map'); }
-          return;
-        }
-        if (gameScreen === 'map') {
-          if (code === 'Enter') {
-            if (!isCarOwned(selectedCarIdx)) selectCar(player.ownedCars[0] || 0, false);
-            car.bestLap = getBestForMap(state.presetKey);
+          if (code === 'Enter' || code === 'Space') {
+            e.preventDefault();
+            initAudio();
             setGameScreen('race');
           }
           return;
         }
-        if (gameScreen === 'car') {
-          if (code === 'ArrowLeft') selectCar(selectedCarIdx - 1, false);
-          else if (code === 'ArrowRight') selectCar(selectedCarIdx + 1, false);
-          else if (code === 'Enter') setGameScreen('race');
+
+        // Pause Menu Shortcuts: [B] Armory / [R] Restart!
+        if (gameScreen === 'race' && fpsSystem && fpsSystem.fps.paused) {
+          if ((code === 'KeyB' || code === 'Tab') && !e.repeat) { e.preventDefault(); fpsSystem.openArmory(); return; }
+          if (code === 'KeyR' && !e.repeat) { e.preventDefault(); fpsSystem.exitFPS(); setGameScreen('race'); return; }
           return;
         }
 
-        // 3-Card Roguelike Power-Up Draft Selection via [1 / 2 / 3] Keys!
-        if (gameScreen === 'race' && combatDirector && combatDirector.director.draftOpen) {
-          if (code === 'Digit1' && !e.repeat) { combatDirector.pickDraftCard(0); return; }
-          if (code === 'Digit2' && !e.repeat) { combatDirector.pickDraftCard(1); return; }
-          if (code === 'Digit3' && !e.repeat) { combatDirector.pickDraftCard(2); return; }
+        // Armory Tab Quick Shortcuts: [1] Weapons / [2] Parts / [3] Gear / [B/Tab] Close!
+        if (gameScreen === 'race' && fpsSystem && fpsSystem.fps.armoryOpen) {
+          if ((code === 'KeyB' || code === 'Tab') && !e.repeat) { e.preventDefault(); fpsSystem.toggleArmory(); return; }
+          if (code === 'Digit1' && !e.repeat) { fpsSystem.setArmoryTab('weapons'); return; }
+          if (code === 'Digit2' && !e.repeat) { fpsSystem.setArmoryTab('parts'); return; }
+          if (code === 'Digit3' && !e.repeat) { fpsSystem.setArmoryTab('gear'); return; }
           return;
         }
 
@@ -4272,6 +4282,7 @@
         if (name === 'race') {
           initAudio();
           document.body.classList.add('in-game');
+          if (!mp.inRace) mp.wasMpMatch = false;
           if (audio.ready) {
             audio.engGain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.05);
             audio.skidGain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.05);
@@ -4280,7 +4291,8 @@
           if (fpsSystem) {
             // Slower, rewarding tactical economy: start with 60P (earn M4A1/parts through combat!)
             if ((player.points || 0) < 60) { player.points = 60; saveProfile(); }
-            activeArenaImpl = (state.mapKind === 'sector8' && sector8Arena) ? sector8Arena : urbanArena;
+            const chosenKind = (mp.inRace && mp.mpMapKind) ? mp.mpMapKind : state.mapKind;
+            activeArenaImpl = (chosenKind === 'sector8' && sector8Arena) ? sector8Arena : urbanArena;
             if (arenaSystem) {
               if (activeArenaImpl === sector8Arena) {
                 sector8Arena.buildArena({ arenaGroup, physicsWorld });
@@ -4297,6 +4309,22 @@
               // Spawn on the outer perimeter edge (comfortably inside initial Blue Zone) facing INWARD toward the city!
               const outerR = arenaSystem ? (arenaSystem.ARENA_RADIUS - 56) : 664;
               fpsSystem.enterFPS(new THREE.Vector3(0, 0, outerR), Math.PI, 0);
+            }
+            // Tactical 1.25s Deploy Briefing Curtain!
+            const depOv = document.getElementById('fps-deploy-overlay');
+            if (depOv) {
+              const isS8Now = activeArenaImpl === sector8Arena;
+              const eb = document.getElementById('dep-eyebrow');
+              const tt = document.getElementById('dep-title');
+              const sb = document.getElementById('dep-sub');
+              if (eb) eb.textContent = mp.inRace ? 'ONLINE 2P DEPLOYMENT' : 'TACTICAL DEPLOYMENT';
+              if (tt) tt.textContent = isS8Now ? 'SECTOR-8 LABYRINTH' : `URBAN WARZONE ${state.mapScale === 4 ? '4×' : '2×'}`;
+              if (sb) sb.textContent = mp.inRace
+                ? (mp.fpsMode === 'pve' ? 'PVE 처치 경쟁 — 제한 시간 내 더 많은 적을 사살하라' : '1:1 실제 결투 — 상대를 제압하고 라운드를 선점하라')
+                : (isS8Now ? '8개 구역 랜덤 미션 돌파 · 7대 기믹 활용 · 최종 30초 탈출' : `${state.mapScale === 4 ? 400 : 200}명 전장 투입 · 자기장 생존 · 최종 건십 보스 제압`);
+              depOv.classList.add('active');
+              if (fpsSystem.playDeployCue) fpsSystem.playDeployCue();
+              setTimeout(() => { depOv.classList.remove('active'); }, 1250);
             }
           }
           if (combatDirector) combatDirector.startMatch();
@@ -4400,10 +4428,80 @@
         });
         const exitFpsBtn = document.getElementById('btn-exit-fps');
         if (exitFpsBtn) exitFpsBtn.addEventListener('click', () => {
-          setGameScreen('title');
+          if (fpsSystem && fpsSystem.openPauseMenu) {
+            if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
+            fpsSystem.openPauseMenu();
+          } else {
+            setGameScreen('title');
+          }
         });
 
-        // Mobile FPS Touch Controls Wiring (Move Pad, Look Drag Zone, Fire/ADS/Reload/Crouch/Pickup)
+        // Full-Screen Tactical Pause & Settings Wiring!
+        function syncPauseSettingsUI() {
+          const sensSl = document.getElementById('opt-sens-slider');
+          const sensV = document.getElementById('opt-sens-val');
+          const fovSl = document.getElementById('opt-fov-slider');
+          const fovV = document.getElementById('opt-fov-val');
+          if (fpsSystem && sensSl && sensV) {
+            sensSl.value = String(fpsSystem.fps.mouseSens || 1.0);
+            sensV.textContent = `${Number(fpsSystem.fps.mouseSens || 1.0).toFixed(2)}×`;
+          }
+          if (fpsSystem && fovSl && fovV) {
+            fovSl.value = String(fpsSystem.fps.baseFov || 68);
+            fovV.textContent = `${fpsSystem.fps.baseFov || 68}°`;
+          }
+          const pg = document.getElementById('btn-pause-gfx');
+          const ps = document.getElementById('btn-pause-sfx');
+          const pt = document.getElementById('btn-pause-time');
+          if (pg) pg.textContent = `그래픽: ${gfxQuality.toUpperCase()}`;
+          if (ps) ps.textContent = `사운드: ${state.soundOn ? 'ON' : 'OFF'}`;
+          if (pt) pt.textContent = `시간대: ${(state.timeMode || 'sunset').toUpperCase()}`;
+        }
+        syncPauseSettingsUI();
+
+        const pResume = document.getElementById('btn-pause-resume');
+        if (pResume) pResume.addEventListener('click', () => { if (fpsSystem) { fpsSystem.closePauseMenu(); fpsSystem.requestLock(); } });
+        const pArmory = document.getElementById('btn-pause-armory');
+        if (pArmory) pArmory.addEventListener('click', () => { if (fpsSystem) fpsSystem.openArmory(); });
+        const pRetry = document.getElementById('btn-pause-retry');
+        if (pRetry) pRetry.addEventListener('click', () => { if (fpsSystem && fpsSystem.fps.active) fpsSystem.exitFPS(); setGameScreen('race'); });
+        const pMenu = document.getElementById('btn-pause-menu');
+        if (pMenu) pMenu.addEventListener('click', () => { if (fpsSystem && fpsSystem.fps.active) fpsSystem.exitFPS(); setGameScreen('title'); });
+
+        const sensSlider = document.getElementById('opt-sens-slider');
+        if (sensSlider) sensSlider.addEventListener('input', () => {
+          if (fpsSystem) fpsSystem.setMouseSensitivity(sensSlider.value);
+          syncPauseSettingsUI();
+        });
+        const fovSlider = document.getElementById('opt-fov-slider');
+        if (fovSlider) fovSlider.addEventListener('input', () => {
+          if (fpsSystem) fpsSystem.setBaseFov(fovSlider.value);
+          syncPauseSettingsUI();
+        });
+        const pGfx = document.getElementById('btn-pause-gfx');
+        if (pGfx) pGfx.addEventListener('click', () => {
+          const order = ['ultra', 'high', 'fast'];
+          applyGraphicsQuality(order[(order.indexOf(gfxQuality) + 1) % order.length], false);
+          syncPauseSettingsUI();
+        });
+        const pSfx = document.getElementById('btn-pause-sfx');
+        if (pSfx) pSfx.addEventListener('click', () => {
+          state.soundOn = !state.soundOn;
+          const b = document.getElementById('btn-sound-toggle');
+          if (b) b.textContent = state.soundOn ? 'SFX ON' : 'SFX OFF';
+          if (audio.ready) audio.master.gain.value = state.soundOn ? 0.35 : 0;
+          saveProfile();
+          syncPauseSettingsUI();
+        });
+        const pTime = document.getElementById('btn-pause-time');
+        if (pTime) pTime.addEventListener('click', () => {
+          const order = ['sunset', 'day', 'night'];
+          applyTimeOfDay(order[(order.indexOf(state.timeMode) + 1) % order.length], true);
+          saveProfile();
+          syncPauseSettingsUI();
+        });
+
+        // Mobile FPS Touch Controls Wiring (Pure FPS Utilities!)
         const mMovePad = document.getElementById('mfps-move-pad');
         if (mMovePad) {
           let mPid = null;
@@ -4439,10 +4537,14 @@
         if (mAds) mAds.addEventListener('click', () => { if (fpsSystem) fpsSystem.toggleAds(); });
         const mRel = document.getElementById('mfps-reload');
         if (mRel) mRel.addEventListener('click', () => { if (fpsSystem) fpsSystem.startReload(); });
-        const mCr = document.getElementById('mfps-crouch');
-        if (mCr) mCr.addEventListener('click', () => { if (fpsSystem) fpsSystem.toggleCrouch(); });
-        const mPick = document.getElementById('mfps-pickup');
-        if (mPick) mPick.addEventListener('click', () => { if (fpsSystem) fpsSystem.pickupNearestWeapon(); });
+        const mFrag = document.getElementById('mfps-frag');
+        if (mFrag) mFrag.addEventListener('click', () => { if (fpsSystem) fpsSystem.throwUtility('frag'); });
+        const mRecon = document.getElementById('mfps-recon');
+        if (mRecon) mRecon.addEventListener('click', () => { if (fpsSystem) fpsSystem.triggerReconPulse(); });
+        const mHeal = document.getElementById('mfps-heal');
+        if (mHeal) mHeal.addEventListener('click', () => { if (fpsSystem) fpsSystem.useMedkit(); });
+        const mShop = document.getElementById('mfps-shop');
+        if (mShop) mShop.addEventListener('click', () => { if (fpsSystem) fpsSystem.toggleArmory(); });
         document.getElementById('btn-sound-toggle').addEventListener('click', () => {
         state.soundOn = !state.soundOn;
         document.getElementById('btn-sound-toggle').textContent = state.soundOn ? 'SFX ON' : 'SFX OFF';
@@ -4826,6 +4928,7 @@
               hostNick: mp.hostNick,
               guestNick: mp.guestNick,
               fpsMode: mp.fpsMode || 'duel',
+              mpMapKind: mp.mpMapKind || 'urban',
               maxRounds: mp.maxRounds || 3
             });
             renderMultiScreen();
@@ -4834,10 +4937,12 @@
           mp.hostNick = p.hostNick || mp.hostNick;
           mp.guestNick = p.guestNick || mp.guestNick;
           if (p.fpsMode) mp.fpsMode = p.fpsMode;
+          if (p.mpMapKind) mp.mpMapKind = p.mpMapKind;
           if (p.maxRounds) mp.maxRounds = Number(p.maxRounds) || 3;
           renderMultiScreen();
         } else if (event === 'room_start') {
           mp.fpsMode = p.fpsMode || mp.fpsMode || 'duel';
+          mp.mpMapKind = p.mpMapKind || mp.mpMapKind || 'urban';
           mp.maxRounds = Number(p.maxRounds) || mp.maxRounds || 3;
           startMultiplayerRaceNow();
         } else if (event === 'mp_fps_state') {
@@ -5057,8 +5162,9 @@
         }
       }
 
+      let mpRoundTransitioning = false;
       function advanceMpRound(iWonRound) {
-        if (!mp.inRace) return;
+        if (!mp.inRace || mpRoundTransitioning) return;
         if (iWonRound) {
           mp.myWins = (mp.myWins || 0) + 1;
           player.points += 80;
@@ -5066,37 +5172,71 @@
         } else {
           mp.rivalWins = (mp.rivalWins || 0) + 1;
         }
+        const curRound = mp.round || 1;
         const needWins = Math.ceil((mp.maxRounds || 3) / 2);
-        const matchOver = (mp.myWins >= needWins) || (mp.rivalWins >= needWins) || ((mp.round || 1) >= (mp.maxRounds || 3));
+        const matchOver = (mp.myWins >= needWins) || (mp.rivalWins >= needWins) || (curRound >= (mp.maxRounds || 3));
         if (matchOver) {
+          mp.wasMpMatch = true;
           mp.inRace = false;
           if (fpsSystem) fpsSystem.setMultiplayerMode({ active: false });
           syncMpScoreHud();
           if (combatDirector) combatDirector.endMatch(mp.myWins >= mp.rivalWins ? 'victory' : 'wasted');
           return;
         }
-        mp.round = (mp.round || 1) + 1;
-        mp.myDmgDealt = 0;
-        mp.appliedRivalDmg = 0;
-        mp.pveRoundTimer = 60;
-        if (fpsSystem) {
-          fpsSystem.fps.hp = fpsSystem.fps.maxHp;
-          fpsSystem.fps.armor = fpsSystem.fps.maxArmor;
-          fpsSystem.fps.kills = 0;
-          mp.rivalKills = 0;
-          const sz = mp.isHost ? 28 : -28;
-          fpsSystem.fps.pos.set(0, 1.72, sz);
-          fpsSystem.fps.yaw = sz > 0 ? 0 : Math.PI;
-          if (arenaSystem && arenaSystem.resetBlueZone) arenaSystem.resetBlueZone();
-          fpsSystem.updateFPSHud();
+
+        // Dramatic 1.7s Multiplayer Round Victory / Defeat Transition Curtain!
+        mpRoundTransitioning = true;
+        if (fpsSystem && fpsSystem.playRoundBanner) fpsSystem.playRoundBanner(iWonRound);
+        const rOv = document.getElementById('fps-round-overlay');
+        if (rOv) {
+          const eb = document.getElementById('rnd-eyebrow');
+          const tt = document.getElementById('rnd-title');
+          const sc = document.getElementById('rnd-score');
+          const sb = document.getElementById('rnd-sub');
+          if (eb) eb.textContent = `ROUND ${curRound} COMPLETE`;
+          if (tt) tt.textContent = iWonRound ? 'ROUND VICTORY' : 'ROUND DEFEAT';
+          if (sc) sc.textContent = `${mp.myWins} : ${mp.rivalWins}`;
+          if (sb) sb.textContent = `ROUND ${curRound + 1} 투입 준비 중...`;
+          rOv.classList.remove('won', 'lost');
+          rOv.classList.add('active', iWonRound ? 'won' : 'lost');
         }
         syncMpScoreHud();
+
+        setTimeout(() => {
+          mpRoundTransitioning = false;
+          if (rOv) rOv.classList.remove('active', 'won', 'lost');
+          if (!mp.inRace) return;
+          mp.round = curRound + 1;
+          mp.myDmgDealt = 0;
+          mp.appliedRivalDmg = 0;
+          mp.pveRoundTimer = 60;
+          if (fpsSystem) {
+            fpsSystem.fps.hp = fpsSystem.fps.maxHp;
+            fpsSystem.fps.armor = fpsSystem.fps.maxArmor;
+            fpsSystem.fps.kills = 0;
+            mp.rivalKills = 0;
+            if (arenaSystem && arenaSystem.isSector8 && arenaSystem.getPlayerSpawn) {
+              const sp = arenaSystem.getPlayerSpawn();
+              fpsSystem.fps.pos.set(mp.isHost ? sp.x : sp.x + 14, sp.y + 1.72, mp.isHost ? sp.z : sp.z - 12);
+              fpsSystem.fps.yaw = mp.isHost ? sp.heading : (sp.heading + Math.PI);
+            } else {
+              const sz = mp.isHost ? 28 : -28;
+              fpsSystem.fps.pos.set(0, 1.72, sz);
+              fpsSystem.fps.yaw = sz > 0 ? 0 : Math.PI;
+            }
+            if (arenaSystem && arenaSystem.resetBlueZone) arenaSystem.resetBlueZone();
+            fpsSystem.updateFPSHud();
+          }
+          syncMpScoreHud();
+        }, 1700);
       }
 
       function startMultiplayerRaceNow() {
         if (!mp.roomCode) return;
         mp.inRace = true;
+        mp.wasMpMatch = true;
         mp.fpsMode = mp.fpsMode || 'duel';
+        mp.mpMapKind = mp.mpMapKind || 'urban';
         mp.maxRounds = mp.maxRounds || 3;
         mp.round = 1;
         mp.myWins = 0;
@@ -5154,6 +5294,10 @@
           if (guestCarEl) guestCarEl.textContent = hasGuest ? '준비 완료' : '초대 대기';
           if (slotGuest) slotGuest.classList.toggle('filled', hasGuest);
 
+          document.querySelectorAll('.mp-map-btn').forEach(b => {
+            b.classList.toggle('active', b.dataset.mpmap === (mp.mpMapKind || 'urban'));
+            b.disabled = !mp.isHost;
+          });
           document.querySelectorAll('.mp-mode-btn').forEach(b => {
             b.classList.toggle('active', b.dataset.mode === (mp.fpsMode || 'duel'));
             b.disabled = !mp.isHost;
@@ -5162,36 +5306,6 @@
             b.classList.toggle('active', Number(b.dataset.rounds) === (mp.maxRounds || 3));
             b.disabled = !mp.isHost;
           });
-
-          // Render eligible cars for chosen tier
-          const tierInfo = TIER_INFO[mp.tierFilter] || TIER_INFO[1];
-          const lbl = document.getElementById('mp-car-pick-label');
-          if (lbl) lbl.textContent = `출전 차량 선택 (${tierInfo.label} 전용)`;
-          const carGrid = document.getElementById('mp-car-pick-grid');
-          if (carGrid) {
-            carGrid.innerHTML = '';
-            const cars = getTierCars(mp.tierFilter);
-            if (!cars.includes(mp.myCarIdx)) mp.myCarIdx = pickDefaultCarForTier(mp.tierFilter);
-            cars.forEach(idx => {
-              const m = APEX_CAR_META[idx];
-              const owned = isCarOwned(idx);
-              const btn = document.createElement('button');
-              btn.type = 'button';
-              btn.className = 'mp-car-pick' + (mp.myCarIdx === idx ? ' active' : '');
-              btn.innerHTML = `
-                <img src="${carThumbUrls[idx] || ''}" alt="${m.name}">
-                ${owned ? '' : '<span class="mp-loaner-tag">방 대여</span>'}
-                <div class="mp-car-pick-lbl"><span>${m.num} ${m.short.replace(/^\d+\s*/, '')}</span></div>
-              `;
-              btn.addEventListener('click', () => {
-                mp.myCarIdx = idx;
-                if (mp.isHost) mp.hostCarIdx = idx; else mp.guestCarIdx = idx;
-                broadcastRoom('room_car', { nick: player.nickname, carIdx: idx, isHost: mp.isHost });
-                renderMultiScreen();
-              });
-              carGrid.appendChild(btn);
-            });
-          }
 
           // Online friends quick invite inside room
           const rf = document.getElementById('mp-room-friends');
@@ -5223,8 +5337,8 @@
           }
           if (startHint) {
             startHint.textContent = mp.isHost
-              ? (hasGuest ? '준비 완료! 시작 버튼을 누르면 딜레이 없이 즉시 출발합니다.' : '친구나 닉네임을 초대해 2명이 모이면 시작할 수 있습니다.')
-              : '호스트가 시작을 누르면 딜레이 없이 즉시 레이스가 시작됩니다.';
+              ? (hasGuest ? '전원 준비 완료! 전투 시작 버튼을 누르면 즉시 투입됩니다.' : '친구나 닉네임을 초대해 2명이 모이면 전투를 시작할 수 있습니다.')
+              : '호스트가 전투 시작을 누르면 즉시 전장에 투입됩니다.';
           }
         }
 
@@ -6718,6 +6832,14 @@
           document.querySelectorAll('.map-kind-btn').forEach(b => b.classList.toggle('active', b.dataset.kind === kind));
           if (urbanSizeBar) urbanSizeBar.style.display = kind === 'urban' ? 'grid' : 'none';
           if (sector8SizeBar) sector8SizeBar.style.display = kind === 'sector8' ? 'block' : 'none';
+          // Live 3D Title Background Preview Switch (Urban Warzone <-> Sector-8 Labyrinth!)
+          activeArenaImpl = (kind === 'sector8' && sector8Arena) ? sector8Arena : urbanArena;
+          if (arenaSystem) {
+            if (activeArenaImpl === sector8Arena) sector8Arena.buildArena({ arenaGroup, physicsWorld });
+            else urbanArena.buildArena({ arenaGroup, scale: state.mapScale || 2, physicsWorld });
+            mmMetrics.dirty = true;
+            renderer.shadowMap.needsUpdate = true;
+          }
         });
       });
       document.querySelectorAll('.map-size-btn').forEach(btn => {
@@ -6828,13 +6950,24 @@
         showToast(`방 코드(${mp.roomCode}) 복사 완료`);
       });
       document.getElementById('btn-mp-leave').addEventListener('click', () => leaveMultiRoom(false));
+      document.querySelectorAll('.mp-map-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (!mp.isHost || !mp.roomCode) return;
+          mp.mpMapKind = btn.dataset.mpmap === 'sector8' ? 'sector8' : 'urban';
+          broadcastRoom('room_sync', {
+            nick: player.nickname, hostNick: mp.hostNick, guestNick: mp.guestNick,
+            fpsMode: mp.fpsMode || 'duel', mpMapKind: mp.mpMapKind, maxRounds: mp.maxRounds || 3
+          });
+          renderMultiScreen();
+        });
+      });
       document.querySelectorAll('.mp-mode-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           if (!mp.isHost || !mp.roomCode) return;
           mp.fpsMode = btn.dataset.mode || 'duel';
           broadcastRoom('room_sync', {
             nick: player.nickname, hostNick: mp.hostNick, guestNick: mp.guestNick,
-            fpsMode: mp.fpsMode, maxRounds: mp.maxRounds || 3
+            fpsMode: mp.fpsMode, mpMapKind: mp.mpMapKind || 'urban', maxRounds: mp.maxRounds || 3
           });
           renderMultiScreen();
         });
@@ -6845,7 +6978,7 @@
           mp.maxRounds = Number(btn.dataset.rounds) || 3;
           broadcastRoom('room_sync', {
             nick: player.nickname, hostNick: mp.hostNick, guestNick: mp.guestNick,
-            fpsMode: mp.fpsMode || 'duel', maxRounds: mp.maxRounds
+            fpsMode: mp.fpsMode || 'duel', mpMapKind: mp.mpMapKind || 'urban', maxRounds: mp.maxRounds
           });
           renderMultiScreen();
         });
@@ -6861,6 +6994,7 @@
         broadcastRoom('room_start', {
           nick: player.nickname,
           fpsMode: mp.fpsMode || 'duel',
+          mpMapKind: mp.mpMapKind || 'urban',
           maxRounds: mp.maxRounds || 3
         });
         startMultiplayerRaceNow();
@@ -7054,9 +7188,9 @@
         skyObj.uniforms.uTime.value = tSec;
 
         if (gameScreen === 'race') {
-          // Pause world simulation cleanly while choosing a Roguelike Power-Up Card OR shopping in [B] Armory!
-          const draftPaused = (combatDirector && combatDirector.director.draftOpen) || (fpsSystem && fpsSystem.fps.armoryOpen);
-          if (draftPaused) {
+          // Pause world simulation cleanly while in [ESC] Tactical Pause OR [B] Armory Workbench!
+          const uiPaused = (fpsSystem && (fpsSystem.fps.armoryOpen || fpsSystem.fps.paused));
+          if (uiPaused) {
             postFX.render(scene, camera);
             return;
           }
@@ -7150,12 +7284,19 @@
         postFX.boostFactor = 0.0;
 
         if (gameScreen === 'title') {
-          const ang = tSec * 0.24;
-          camera.position.set(Math.sin(ang) * 22, 6.2 + Math.sin(tSec * 0.45) * 1.4, 12 + Math.cos(ang) * 22);
-          camera.lookAt(0, 1.8, 12);
-          if (camera.fov !== 44) { camera.fov = 44; camera.updateProjectionMatrix(); }
-          updateShadowFollow(0, 0, 12);
-          if (arenaSystem) arenaSystem.updateArena(dt, tSec, state.timeMode, carGroup.position, car.heading, { boostIntensity: 0.25, boostColorHex: APEX_CAR_META[selectedCarIdx].boostColor, fogColor: scene.fog.color, fogDensity: scene.fog.density });
+          const ang = tSec * 0.22;
+          if (activeArenaImpl === sector8Arena) {
+            // Live cinematic orbit inside Sector-8 Ascent Atrium & Cyber Server Hall!
+            camera.position.set(-24 + Math.sin(ang) * 26, 8.2 + Math.sin(tSec * 0.4) * 1.1, 20 + Math.cos(ang) * 26);
+            camera.lookAt(-24, 2.2, 20);
+            updateShadowFollow(-24, 0, 20);
+          } else {
+            camera.position.set(Math.sin(ang) * 24, 6.8 + Math.sin(tSec * 0.45) * 1.4, 12 + Math.cos(ang) * 24);
+            camera.lookAt(0, 1.8, 12);
+            updateShadowFollow(0, 0, 12);
+          }
+          if (camera.fov !== 46) { camera.fov = 46; camera.updateProjectionMatrix(); }
+          if (arenaSystem) arenaSystem.updateArena(dt, tSec, state.timeMode, null, 0, { fogColor: scene.fog.color, fogDensity: scene.fog.density });
         } else if (gameScreen === 'map') {
           const ang = tSec * 0.16;
           const rad = 185;
@@ -7207,14 +7348,21 @@
       }
 
       window.onload = function () {
+        const bootBar = document.getElementById('boot-bar-fill');
+        const bootStatus = document.getElementById('boot-status');
+        const bootEl = document.getElementById('boot-loader');
+        const setBoot = (pct, msg) => {
+          if (bootBar) bootBar.style.width = `${pct}%`;
+          if (bootStatus && msg) bootStatus.textContent = msg;
+        };
+
+        setBoot(42, '전술 아레나 & 조명 환경 구성 중...');
         applyGraphicsQuality(gfxQuality, true);
         loadPreset('city', true);
         const initMode = localStorage.getItem('apex_time_mode');
         applyTimeOfDay(['sunset', 'day', 'night'].includes(initMode) ? initMode : 'sunset', false);
-        drawMapPreview('city', 'map-preview-city');
-        generateCarThumbnails();
-        buildCarThumbStrip();
-        selectCar(0, false);
+
+        setBoot(74, '3D 무기고 & 18종 파츠 스튜디오 렌더링 중...');
         const savedNick = localStorage.getItem(STORAGE_NICK_KEY);
         if (savedNick) {
           loginWithNickname(savedNick, true);
@@ -7227,12 +7375,16 @@
         }
         if (weaponsHD && weaponsHD.renderWeaponPreviews) weaponsHD.renderWeaponPreviews(renderer);
         setGameScreen('title');
+        setBoot(100, '전투 준비 완료!');
         requestAnimationFrame(animate);
 
-        // Animate Launch Version Splash (v10.0 HUGE center -> Smoothly dock into Bottom-Left!)
-        const vSplash = document.getElementById('version-splash');
-        if (vSplash) {
-          setTimeout(() => { vSplash.classList.add('docked'); }, 1350);
-        }
+        // Smoothly fade out Tactical Boot Loader, then animate Version Splash -> Dock to Bottom-Left!
+        setTimeout(() => {
+          if (bootEl) bootEl.classList.add('hidden');
+          const vSplash = document.getElementById('version-splash');
+          if (vSplash) {
+            setTimeout(() => { vSplash.classList.add('docked'); }, 1250);
+          }
+        }, 240);
       };
     })();

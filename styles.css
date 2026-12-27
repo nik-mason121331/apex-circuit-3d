@@ -4564,127 +4564,500 @@
     .armory-act-btn.dim { opacity: 0.45; }
 
     /* =========================================================
-       v13.0 PURE FPS — ZERO POPUPS, FULL-SCREEN OVERLAYS, 3D PREVIEWS & BLUE ZONE!
+       v25.0 AUTHORITATIVE PURE-FPS AAA TACTICAL UI SYSTEM
+       (Fixes ALL transparent hitmarker/vignette/HP-bar bugs,
+        unhides Killstreak Banners, kills triple-CSS collisions,
+        and locks out every legacy racing screen permanently!)
        ========================================================= */
-    #toast, #fps-streak-banner, #fps-score-pop, #drive-hud { display: none !important; }
 
+    /* Permanently Seal All Dead Legacy Racing Screens & Popups */
+    #toast, #fps-score-pop, #drive-hud, #screen-map, #screen-car,
+    #screen-gift, #screen-gacha, #touch-controls, #countdown-overlay,
+    #roguelike-draft-overlay { display: none !important; }
+
+    /* ---- Tactical Boot Loader ---- */
+    #boot-loader {
+      position: fixed; inset: 0; z-index: 200;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 50% 45%, #111c32 0%, #050811 72%, #020409 100%);
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    #boot-loader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .boot-core { display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(420px, 86vw); }
+    .boot-eyebrow { font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 800; letter-spacing: 0.28em; color: #38bdf8; }
+    .boot-title { font-family: 'Orbitron', sans-serif; font-size: clamp(28px, 5vw, 42px); font-weight: 900; letter-spacing: 0.08em; color: #f8fafc; }
+    .boot-title span { color: #facc15; }
+    .boot-bar-track { width: 100%; height: 4px; border-radius: 999px; background: rgba(148,163,184,0.22); overflow: hidden; }
+    #boot-bar-fill { width: 32%; height: 100%; background: linear-gradient(90deg, #0ea5e9, #00f5d4, #facc15); transition: width 0.28s ease; }
+    .boot-status { font-size: 12px; font-weight: 700; color: #94a3b8; letter-spacing: 0.04em; }
+
+    /* ---- Title Screen Tactical Overhaul (Replaces Racing Speedlines) ---- */
+    .title-tactical-vignette {
+      position: absolute; inset: 0; pointer-events: none;
+      background:
+        radial-gradient(ellipse at 32% 50%, rgba(14, 165, 233, 0.12) 0%, transparent 56%),
+        radial-gradient(circle at 50% 50%, transparent 45%, rgba(3, 6, 14, 0.78) 100%),
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.015) 0 1px, transparent 1px 4px);
+    }
+    .title-hud-corners { position: absolute; inset: 22px; pointer-events: none; z-index: 2; }
+    .title-hud-corners .thc {
+      position: absolute; width: 28px; height: 28px;
+      border-color: rgba(56, 189, 248, 0.55); border-style: solid;
+    }
+    .title-hud-corners .tl { top: 0; left: 0; border-width: 2px 0 0 2px; }
+    .title-hud-corners .tr { top: 0; right: 0; border-width: 2px 2px 0 0; }
+    .title-hud-corners .bl { bottom: 0; left: 0; border-width: 0 0 2px 2px; }
+    .title-hud-corners .br { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
+    .login-bar {
+      background: rgba(10, 16, 28, 0.74) !important;
+      border: 1px solid rgba(56, 189, 248, 0.34) !important;
+      border-radius: 12px !important;
+      padding: 6px !important;
+    }
+    .login-input {
+      background: rgba(15, 23, 42, 0.72) !important;
+      border: 1px solid rgba(148, 163, 184, 0.24) !important;
+      border-radius: 8px !important;
+    }
+    .title-footer {
+      font-size: 11.5px !important; letter-spacing: 0.04em;
+      color: rgba(203, 213, 225, 0.85) !important;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.95);
+    }
+
+    /* ---- How-To 6-Card Keycap Manual ---- */
+    .howto-grid-6 {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px; width: min(1040px, 94vw); max-width: 1040px;
+    }
+    @media (max-width: 860px) { .howto-grid-6 { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 560px) { .howto-grid-6 { grid-template-columns: 1fr; } }
+    .howto-grid-6 .howto-item {
+      padding: 18px 20px; border-radius: 14px;
+      background: linear-gradient(165deg, rgba(16, 24, 42, 0.90), rgba(8, 13, 24, 0.95));
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      gap: 9px;
+    }
+    .howto-grid-6 .hk-row { font-size: 12.5px; color: #cbd5e1; line-height: 1.55; }
+    .howto-grid-6 kbd, .pause-keys-list kbd {
+      display: inline-block; padding: 2px 7px; margin: 0 2px; border-radius: 6px;
+      background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.55);
+      font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 800; color: #f8fafc;
+    }
+
+    /* ---- Multiplayer Tactical Role Pills ---- */
+    .mp-role-badge {
+      padding: 3px 10px; border-radius: 6px;
+      font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 900; letter-spacing: 0.1em;
+    }
+    .mp-role-badge.host { background: rgba(250, 204, 21, 0.18); border: 1px solid #facc15; color: #fde047; }
+    .mp-role-badge.guest { background: rgba(56, 189, 248, 0.18); border: 1px solid #38bdf8; color: #7dd3fc; }
+
+    /* ---- Essential Full-Screen Combat Vignettes (RESTORED!) ---- */
     #fps-zone-vignette {
-      position: fixed; inset: 0; pointer-events: none; opacity: 0;
+      position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 33;
       transition: opacity 0.25s ease;
       background: radial-gradient(circle at center, transparent 42%, rgba(14, 165, 233, 0.58) 100%);
     }
     #fps-zone-vignette.active { opacity: 1; }
+    #fps-lowhp-vignette {
+      position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 33;
+      background: radial-gradient(circle at center, transparent 44%, rgba(185, 28, 28, 0.72) 100%);
+      transition: opacity 0.25s ease;
+    }
+    #fps-lowhp-vignette.active { animation: lowHpPulse 1.05s ease-in-out infinite; }
+    @keyframes lowHpPulse {
+      0%, 100% { opacity: 0.42; }
+      50%      { opacity: 0.92; }
+    }
+    #fps-heal-vignette {
+      position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 34;
+      background: radial-gradient(circle at center, transparent 48%, rgba(16, 185, 129, 0.52) 100%);
+    }
+    #fps-heal-vignette.pulse { animation: healPulseAnim 0.75s ease-out forwards; }
+    @keyframes healPulseAnim {
+      0%   { opacity: 0.95; }
+      100% { opacity: 0; }
+    }
+    #fps-death-vignette {
+      position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 45;
+      background: radial-gradient(circle at center, rgba(127, 29, 29, 0.25) 20%, rgba(10, 4, 6, 0.92) 100%);
+      transition: opacity 0.4s ease;
+    }
+    #fps-death-vignette.active { opacity: 1; }
+    body.death-cine #canvas-container { filter: saturate(0.18) contrast(1.25) brightness(0.75); transition: filter 0.65s ease; }
+
     #fps-zone-status {
       font-family: 'Orbitron', 'GmarketSans', sans-serif;
       font-size: 13px; font-weight: 900; letter-spacing: 0.06em; color: #38bdf8;
     }
 
-    /* ALL Modals Replaced with Clean 100vw x 100vh Full-Screen Views (ZERO floating popups!) */
-    #fps-armory,
-    #roguelike-draft-overlay,
-    #match-result-overlay {
-      position: fixed !important; inset: 0 !important;
-      width: 100vw !important; height: 100vh !important;
-      background: rgba(7, 11, 20, 0.96) !important;
-      backdrop-filter: none !important;
-      padding: 28px 36px !important;
-      overflow-y: auto !important;
+    /* ---- Center Crosshair Radial Reload Ring ---- */
+    #fps-reload-ring {
+      position: fixed; left: 50%; top: 50%; width: 58px; height: 58px;
+      transform: translate(-50%, -50%) rotate(-90deg);
+      pointer-events: none; z-index: 37; opacity: 0; transition: opacity 0.12s ease;
     }
-    #fps-armory .armory-modal,
-    #roguelike-draft-overlay .draft-modal,
-    #match-result-overlay .mr-card {
-      width: 100% !important; max-width: 1320px !important;
-      min-height: calc(100vh - 56px) !important;
-      border-radius: 0 !important; border: none !important;
-      background: transparent !important; box-shadow: none !important;
-      padding: 8px 0 !important;
-      justify-content: center !important;
+    #fps-reload-ring.active { opacity: 1; }
+    #fps-reload-ring .rl-bg { fill: none; stroke: rgba(255,255,255,0.22); stroke-width: 3.2; }
+    #fps-reload-ring .rl-fg {
+      fill: none; stroke: #facc15; stroke-width: 3.6; stroke-linecap: round;
+      stroke-dasharray: 150.8; stroke-dashoffset: 150.8;
+      filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.85));
     }
-    #fps-armory .armory-grid {
-      display: grid !important;
-      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)) !important;
-      gap: 20px !important;
-      margin-top: 20px !important;
-    }
-    .armory-card {
-      padding: 16px !important; border-radius: 16px !important;
-      background: rgba(15, 23, 42, 0.92) !important;
-      border: 2px solid rgba(148, 163, 184, 0.28) !important;
-      display: flex !important; flex-direction: column !important; gap: 12px !important;
-    }
-    .armory-card.equipped { border-color: #38bdf8 !important; }
-    .armory-preview-box {
-      position: relative; width: 100%; height: 140px; border-radius: 12px;
-      background: radial-gradient(circle at 50% 45%, #172542 0%, #090e1a 100%);
-      overflow: hidden; display: flex; align-items: center; justify-content: center;
-    }
-    .armory-preview-img {
-      width: 100%; height: 100%; object-fit: contain;
-    }
-    .armory-preview-fallback {
-      font-size: 28px; font-weight: 900; color: #94a3b8;
-    }
-    .gear-icon-box {
-      font-size: 64px; font-weight: 900;
-    }
-    .armory-slot-tag {
-      position: absolute; top: 8px; left: 10px;
-      font-family: 'Orbitron', sans-serif; font-size: 13px; font-weight: 900;
-      color: #94a3b8;
-    }
-    .armory-ammo-pill {
-      position: absolute; bottom: 8px; right: 10px;
-      font-family: 'Orbitron', 'GmarketSans', sans-serif; font-size: 13px; font-weight: 900;
-      color: #facc15;
-    }
-    .armory-name {
-      font-size: 20px !important; font-weight: 900 !important; color: #ffffff !important;
-      text-align: left;
-    }
-    .armory-act-btn {
-      padding: 13px 12px !important; font-size: 14px !important;
-    }
-    .draft-card {
-      padding: 36px 26px !important; align-items: center !important; text-align: center !important;
-    }
-    .dc-icon { font-size: 56px !important; }
-    .dc-title { font-size: 26px !important; }
-    .dc-desc { font-size: 16px !important; font-weight: 700 !important; }
 
-    /* Full-Screen [B] Gunsmith Parts Shop Styling */
-    .armory-mode-tabs {
-      display: flex; gap: 12px; margin-top: 10px;
+    /* ---- UN-HIDDEN Killstreak & Headshot Center Banner (Zero Background!) ---- */
+    #fps-streak-banner {
+      display: block !important;
+      position: fixed; left: 50%; top: 23%; transform: translate(-50%, -50%);
+      z-index: 43; pointer-events: none; opacity: 0;
+      font-family: 'Orbitron', 'GmarketSans', sans-serif;
+      font-size: clamp(24px, 3.6vw, 44px); font-weight: 900;
+      letter-spacing: 0.12em; color: #facc15;
+      text-shadow: 0 4px 20px rgba(0,0,0,1), 0 0 24px rgba(250, 204, 21, 0.85);
     }
+
+    /* ---- Dramatic Sector-8 Entry / Mission Roll / Blast Door / Boss Callout (Zero BG!) ---- */
+    #fps-sector-callout {
+      position: fixed; left: 50%; top: 15.5%; transform: translate(-50%, -18px);
+      z-index: 44; pointer-events: none; opacity: 0; text-align: center;
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      transition: opacity 0.25s ease, transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #fps-sector-callout.show { opacity: 1; transform: translate(-50%, 0); }
+    .sc-eyebrow {
+      font-family: 'Orbitron', sans-serif; font-size: 12px; font-weight: 900;
+      letter-spacing: 0.26em; color: #00f5d4;
+      text-shadow: 0 2px 12px rgba(0,0,0,1);
+    }
+    .sc-title {
+      font-family: 'GmarketSans', 'Orbitron', sans-serif; font-size: clamp(22px, 3vw, 34px);
+      font-weight: 900; color: #ffffff; letter-spacing: 0.06em;
+      text-shadow: 0 4px 18px rgba(0,0,0,1), 0 0 18px rgba(56, 189, 248, 0.55);
+    }
+    .sc-sub {
+      font-size: 13.5px; font-weight: 800; color: #fde047;
+      text-shadow: 0 2px 12px rgba(0,0,0,1);
+    }
+    #fps-sector-callout.warn .sc-eyebrow, #fps-sector-callout.warn .sc-title { color: #ff4d5a; text-shadow: 0 4px 18px rgba(0,0,0,1), 0 0 20px rgba(239,68,68,0.85); }
+    #fps-sector-callout.clear .sc-eyebrow { color: #4ade80; }
+    #fps-sector-callout.clear .sc-title { color: #facc15; text-shadow: 0 4px 18px rgba(0,0,0,1), 0 0 22px rgba(250,204,21,0.8); }
+
+    /* ---- Tactical Match Deploy Curtain (1.25s) ---- */
+    #fps-deploy-overlay {
+      position: fixed; inset: 0; z-index: 88; pointer-events: none;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(circle at center, rgba(8,14,26,0.58) 0%, rgba(3,6,14,0.92) 100%);
+      opacity: 0; visibility: hidden;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    #fps-deploy-overlay.active { opacity: 1; visibility: visible; }
+    .dep-core { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .dep-eyebrow { font-family: 'Orbitron', sans-serif; font-size: 12px; font-weight: 900; letter-spacing: 0.34em; color: #38bdf8; }
+    .dep-title { font-family: 'Orbitron', 'GmarketSans', sans-serif; font-size: clamp(32px, 5.2vw, 58px); font-weight: 900; color: #ffffff; letter-spacing: 0.08em; text-shadow: 0 0 32px rgba(56,189,248,0.5); }
+    .dep-sub { font-size: 14px; font-weight: 800; color: #cbd5e1; letter-spacing: 0.06em; }
+    .dep-line { width: min(560px, 82vw); height: 2px; margin: 18px 0; background: linear-gradient(90deg, transparent, #38bdf8, #facc15, transparent); }
+
+    /* ---- Multiplayer Round Transition Overlay ---- */
+    #fps-round-overlay {
+      position: fixed; inset: 0; z-index: 86; pointer-events: none;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at center, rgba(10,16,30,0.68), rgba(4,7,15,0.90));
+      opacity: 0; visibility: hidden; transition: opacity 0.25s ease, visibility 0.25s ease;
+    }
+    #fps-round-overlay.active { opacity: 1; visibility: visible; }
+    .rnd-core { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .rnd-eyebrow { font-family: 'Orbitron', sans-serif; font-size: 13px; font-weight: 900; letter-spacing: 0.26em; color: #38bdf8; }
+    .rnd-title { font-family: 'Orbitron', sans-serif; font-size: clamp(36px, 5.5vw, 62px); font-weight: 900; letter-spacing: 0.08em; }
+    #fps-round-overlay.won .rnd-title { color: #facc15; text-shadow: 0 0 28px rgba(250,204,21,0.7); }
+    #fps-round-overlay.lost .rnd-title { color: #ef4444; text-shadow: 0 0 28px rgba(239,68,68,0.7); }
+    .rnd-score { font-family: 'Orbitron', sans-serif; font-size: 32px; font-weight: 900; color: #ffffff; letter-spacing: 0.14em; }
+    .rnd-sub { font-size: 14px; font-weight: 700; color: #cbd5e1; }
+
+    /* ---- Full-Screen Tactical Pause & Settings Menu ---- */
+    #fps-pause-overlay {
+      position: fixed; inset: 0; z-index: 76;
+      display: none; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 50% 35%, rgba(12, 20, 36, 0.90), rgba(4, 7, 15, 0.96));
+      padding: 28px;
+    }
+    #fps-pause-overlay.open { display: flex; }
+    .pause-panel {
+      width: min(920px, 94vw); display: flex; flex-direction: column; gap: 22px;
+    }
+    .pause-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      padding-bottom: 16px; border-bottom: 1px solid rgba(148,163,184,0.22);
+    }
+    .pause-eyebrow { font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 800; letter-spacing: 0.22em; color: #38bdf8; }
+    .pause-title { margin: 4px 0 0; font-size: 30px; font-weight: 900; color: #ffffff; }
+    .pause-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; }
+    @media (max-width: 720px) { .pause-grid { grid-template-columns: 1fr; } }
+    .pause-card {
+      padding: 20px 22px; border-radius: 14px;
+      background: rgba(15, 23, 42, 0.82); border: 1px solid rgba(148,163,184,0.22);
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .pause-card-title { font-family: 'Orbitron', 'GmarketSans', sans-serif; font-size: 13px; font-weight: 900; letter-spacing: 0.08em; color: #facc15; }
+    .pause-slider-row {
+      display: grid; grid-template-columns: 120px 1fr 56px; align-items: center; gap: 12px;
+      font-size: 13px; font-weight: 700; color: #e2e8f0;
+    }
+    .pause-slider-row input[type="range"] { accent-color: #38bdf8; cursor: pointer; }
+    .pause-slider-row b { font-family: 'Orbitron', sans-serif; text-align: right; color: #38bdf8; }
+    .pause-toggle-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px; }
+    .pause-toggle-btn {
+      padding: 10px 8px; border-radius: 10px; cursor: pointer;
+      background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(148,163,184,0.3);
+      color: #f8fafc; font-size: 12px; font-weight: 800; transition: all 0.14s ease;
+    }
+    .pause-toggle-btn:hover { border-color: #38bdf8; color: #38bdf8; }
+    .pause-keys-list { display: flex; flex-direction: column; gap: 9px; }
+    .pause-keys-list div { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #cbd5e1; }
+    .pause-actions { display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap; }
+    .btn-arcade.danger {
+      background: linear-gradient(135deg, #991b1b, #ef4444); color: #ffffff;
+      border-color: rgba(248, 113, 113, 0.75);
+    }
+
+    /* ---- Precision Vector Optical Scope Overlay ---- */
+    #fps-sniper-scope {
+      position: fixed; inset: 0; z-index: 39; pointer-events: none;
+      opacity: 0; transition: opacity 0.10s ease;
+      background: none !important;
+    }
+    #fps-sniper-scope.active { opacity: 1; }
+    #scope-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .scope-hud-bottom {
+      position: fixed; left: 50%; top: calc(50% + 27vmin); transform: translateX(-50%);
+      display: flex; align-items: center; gap: 22px;
+      font-family: 'Orbitron', sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.14em;
+      color: rgba(226, 232, 240, 0.90); text-shadow: 0 2px 8px rgba(0,0,0,1);
+    }
+    .scope-range { color: #38bdf8; min-width: 96px; text-align: center; }
+    .scope-range.locked { color: #ff4d5a; text-shadow: 0 0 12px rgba(255,42,60,0.9); }
+    .scope-zero { color: rgba(148,163,184,0.75); }
+
+    /* ---- Authoritative Full-Screen AAA Armory Workbench [B] ---- */
+    #fps-armory {
+      position: fixed !important; inset: 0 !important; z-index: 72 !important;
+      width: 100vw !important; height: 100vh !important;
+      display: none; align-items: stretch; justify-content: center;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(16, 32, 58, 0.97) 0%, rgba(6, 10, 19, 0.99) 70%),
+        repeating-linear-gradient(90deg, rgba(56,189,248,0.03) 0 1px, transparent 1px 44px) !important;
+      backdrop-filter: none !important;
+      padding: 0 !important; overflow: hidden !important;
+    }
+    #fps-armory.open { display: flex !important; }
+    #fps-armory .armory-modal {
+      width: min(1380px, 100vw) !important; height: 100vh !important;
+      max-width: 1380px !important; min-height: 0 !important;
+      border: none !important; border-radius: 0 !important;
+      background: transparent !important; box-shadow: none !important;
+      padding: clamp(18px, 2.4vw, 30px) clamp(20px, 3.2vw, 44px) !important;
+      display: flex !important; flex-direction: column !important;
+      justify-content: flex-start !important; gap: 14px !important;
+    }
+    .armory-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      padding-bottom: 14px; border-bottom: 1px solid rgba(56, 189, 248, 0.22);
+    }
+    .armory-eyebrow { font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 800; letter-spacing: 0.22em; color: #38bdf8; }
+    .armory-title { margin: 2px 0 0; font-size: clamp(22px, 2.4vw, 30px); font-weight: 900; color: #ffffff; }
+    .armory-header-right { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .armory-pts-wrap { position: relative; display: flex; align-items: center; }
+    .armory-points-pill {
+      padding: 8px 20px; border-radius: 10px;
+      background: rgba(250, 204, 21, 0.14); border: 1.5px solid rgba(250, 204, 21, 0.72);
+      font-family: 'Orbitron', sans-serif; font-size: 17px; font-weight: 900; color: #fde047;
+    }
+    .armory-pts-delta {
+      position: absolute; right: 8px; top: -18px; pointer-events: none; opacity: 0;
+      font-family: 'Orbitron', sans-serif; font-size: 13px; font-weight: 900; color: #ff4d5a;
+    }
+    .armory-pts-delta.pop { animation: ptsSpendPop 0.72s ease-out forwards; }
+    @keyframes ptsSpendPop {
+      0%   { opacity: 1; transform: translateY(8px); }
+      100% { opacity: 0; transform: translateY(-16px); }
+    }
+    .armory-key-hint { font-size: 12px; font-weight: 700; color: #94a3b8; }
+    .armory-close-btn {
+      padding: 9px 18px !important; border-radius: 10px !important;
+      background: rgba(56, 189, 248, 0.16) !important; border: 1px solid rgba(56, 189, 248, 0.65) !important;
+      color: #f8fafc !important; font-size: 13.5px !important; font-weight: 800 !important;
+    }
+    .armory-mode-tabs { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 !important; }
     .armory-mode-tab {
-      padding: 12px 26px; border-radius: 12px; cursor: pointer;
-      font-family: 'Orbitron', 'GmarketSans', sans-serif; font-size: 16px; font-weight: 900;
-      background: rgba(30, 41, 59, 0.72); color: #94a3b8;
-      border: 2px solid rgba(148, 163, 184, 0.25);
+      padding: 10px 22px; border-radius: 10px; cursor: pointer;
+      background: rgba(15, 23, 42, 0.85); border: 1.5px solid rgba(148, 163, 184, 0.25);
+      color: #94a3b8; font-family: 'GmarketSans', 'Orbitron', sans-serif; font-size: 14px; font-weight: 900;
+      transition: all 0.14s ease;
     }
+    .armory-mode-tab:hover { color: #ffffff; border-color: rgba(56, 189, 248, 0.55); }
     .armory-mode-tab.active {
-      background: rgba(56, 189, 248, 0.22); color: #ffffff; border-color: #38bdf8;
+      background: linear-gradient(135deg, #0ea5e9, #38bdf8); color: #04101c; border-color: transparent;
+      box-shadow: 0 6px 20px rgba(56, 189, 248, 0.32);
     }
-    .gunsmith-weapon-bar {
-      display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0 6px;
+
+    /* Gunsmith 5-Slot Live Loadout & Stat Bar */
+    .armory-bench-bar {
+      display: flex; flex-direction: column; gap: 10px;
+      padding: 12px 16px; border-radius: 14px;
+      background: rgba(12, 20, 36, 0.88); border: 1px solid rgba(56, 189, 248, 0.26);
     }
+    .bench-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+    .bench-weapons { display: flex; gap: 8px; flex-wrap: wrap; }
     .gunsmith-wbtn {
-      padding: 10px 18px; border-radius: 10px; cursor: pointer;
-      font-size: 15px; font-weight: 900; color: #cbd5e1;
-      background: rgba(15, 23, 42, 0.85); border: 1.5px solid rgba(148, 163, 184, 0.3);
+      display: flex; align-items: center; gap: 8px;
+      padding: 6px 12px 6px 6px; border-radius: 10px; cursor: pointer;
+      background: rgba(15, 23, 42, 0.9); border: 1.5px solid rgba(148,163,184,0.24);
+      color: #cbd5e1; font-size: 13px; font-weight: 800; transition: all 0.14s ease;
     }
-    .gunsmith-wbtn.active { border-color: #facc15; color: #facc15; background: rgba(250, 204, 21, 0.14); }
-    .part-slot-tag {
-      font-size: 12px; font-weight: 900; color: #38bdf8; letter-spacing: 0.08em;
+    .gunsmith-wbtn img { width: 52px; height: 32px; object-fit: contain; border-radius: 6px; background: #090f1d; }
+    .gunsmith-wbtn.active { border-color: #facc15; color: #facc15; background: rgba(250,204,21,0.14); }
+    .bench-live-stats { display: flex; gap: 14px; flex-wrap: wrap; font-family: 'Orbitron', 'GmarketSans', sans-serif; font-size: 12px; font-weight: 800; color: #cbd5e1; }
+    .bench-live-stats span b { color: #38bdf8; margin-left: 4px; }
+    .bench-live-stats span b.boosted { color: #4ade80; }
+    .bench-slots-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+    @media (max-width: 720px) { .bench-slots-row { grid-template-columns: repeat(2, 1fr); } }
+    .bench-slot-pill {
+      padding: 7px 10px; border-radius: 8px;
+      background: rgba(8, 13, 25, 0.85); border: 1px solid rgba(148,163,184,0.18);
+      display: flex; flex-direction: column; gap: 2px;
     }
-    .part-effect-txt {
-      font-size: 14px; font-weight: 700; color: #cbd5e1;
+    .bench-slot-pill.filled { border-color: rgba(250, 204, 21, 0.72); background: rgba(250, 204, 21, 0.08); }
+    .bench-slot-pill small { font-size: 10px; font-weight: 800; color: #64748b; letter-spacing: 0.06em; }
+    .bench-slot-pill.filled small { color: #facc15; }
+    .bench-slot-pill strong { font-size: 12px; font-weight: 800; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    #fps-armory .armory-grid {
+      flex: 1; overflow-y: auto; display: grid !important;
+      grid-template-columns: repeat(auto-fill, minmax(238px, 1fr)) !important;
+      align-content: start; gap: 14px !important; margin-top: 0 !important; padding: 2px 6px 24px 0;
     }
+    .shop-tile {
+      position: relative; display: flex; flex-direction: column; padding: 0; border-radius: 14px; overflow: hidden;
+      background: linear-gradient(165deg, #111b2e 0%, #080d18 100%);
+      border: 1.5px solid rgba(148, 163, 184, 0.22); cursor: pointer; text-align: left; color: #f8fafc;
+      transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .shop-tile:hover { transform: translateY(-3px); border-color: #38bdf8; box-shadow: 0 12px 28px rgba(0,0,0,0.55), 0 0 18px rgba(56,189,248,0.22); }
+    .shop-tile:active { transform: scale(0.97); }
+    .shop-tile.equipped { border-color: #facc15; box-shadow: 0 8px 24px rgba(250, 204, 21, 0.20); }
+    .shop-tile.dim { border-color: rgba(148,163,184,0.12); opacity: 0.70; }
+    .shop-tile.dim .shop-tile-price { color: #f87171; border-color: rgba(248,113,113,0.45); }
+    .shop-tile.just-bought { animation: tileBuyFlash 0.42s ease-out; }
+    @keyframes tileBuyFlash {
+      0%   { box-shadow: 0 0 0 3px #4ade80, 0 0 28px rgba(74, 222, 128, 0.85); }
+      100% { box-shadow: none; }
+    }
+    .shop-tile-media {
+      position: relative; width: 100%; aspect-ratio: 16 / 9.5;
+      background: radial-gradient(circle at 50% 48%, #16233c 0%, #0a101d 100%);
+      overflow: hidden; display: flex; align-items: center; justify-content: center; padding: 6px;
+    }
+    .shop-tile-media img { width: 100%; height: 100%; object-fit: contain; display: block; transition: transform 0.2s ease; }
+    .shop-tile:hover .shop-tile-media img { transform: scale(1.06); }
+    .shop-tile-badge {
+      position: absolute; left: 9px; top: 9px; padding: 3px 9px; border-radius: 6px;
+      background: rgba(6, 11, 22, 0.86); border: 1px solid rgba(255,255,255,0.16);
+      font-size: 10.5px; font-weight: 800; color: #cbd5e1;
+    }
+    .shop-tile.equipped .shop-tile-badge { background: #facc15; color: #090d16; border-color: transparent; }
+    .shop-tile-price {
+      position: absolute; right: 9px; bottom: 9px; padding: 4px 10px; border-radius: 6px;
+      background: rgba(6, 11, 22, 0.90); border: 1px solid rgba(250, 204, 21, 0.55);
+      font-family: 'Orbitron', sans-serif; font-size: 12px; font-weight: 900; color: #facc15;
+    }
+    .shop-tile-body { padding: 10px 13px 12px; display: flex; flex-direction: column; gap: 6px; }
+    .shop-tile-name { font-family: 'GmarketSans', 'Orbitron', sans-serif; font-size: 14px; font-weight: 900; color: #ffffff; }
+    .shop-tile-meta { font-size: 11.5px; font-weight: 700; color: #38bdf8; }
+    .shop-mini-bars { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
+    .shop-mini-row { display: grid; grid-template-columns: 32px 1fr; align-items: center; gap: 6px; font-size: 10px; font-weight: 800; color: #94a3b8; }
+    .shop-mini-track { height: 4px; border-radius: 999px; background: rgba(148,163,184,0.2); overflow: hidden; }
+    .shop-mini-track i { display: block; height: 100%; background: linear-gradient(90deg, #38bdf8, #facc15); }
+
+    /* ---- Cinematic Full-Screen Death (KIA) & Victory After-Action Report ---- */
+    #match-result-overlay {
+      position: fixed !important; inset: 0 !important; z-index: 90 !important;
+      width: 100vw !important; height: 100vh !important;
+      display: none; align-items: center; justify-content: center;
+      padding: 28px !important; overflow-y: auto !important;
+      background: radial-gradient(circle at 50% 35%, rgba(12, 20, 38, 0.94), rgba(4, 6, 13, 0.98)) !important;
+    }
+    #match-result-overlay.open { display: flex !important; }
+    #match-result-overlay.is-wasted {
+      background: radial-gradient(circle at 50% 38%, rgba(72, 12, 18, 0.92), rgba(7, 3, 5, 0.98)) !important;
+    }
+    #match-result-overlay.is-victory {
+      background: radial-gradient(circle at 50% 35%, rgba(16, 40, 56, 0.93), rgba(5, 9, 18, 0.98)) !important;
+    }
+    .mr-backdrop-fx {
+      position: fixed; inset: 0; pointer-events: none;
+      background: repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 4px);
+    }
+    #match-result-overlay .mr-card {
+      position: relative; z-index: 2; width: min(760px, 94vw) !important; max-width: 760px !important;
+      min-height: 0 !important; padding: 34px 38px !important; border-radius: 18px !important;
+      background: rgba(10, 15, 28, 0.88) !important;
+      border: 1.5px solid rgba(56, 189, 248, 0.35) !important;
+      box-shadow: 0 28px 80px rgba(0,0,0,0.75) !important;
+      text-align: left !important; display: flex; flex-direction: column; gap: 18px;
+      animation: mrCardIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    #match-result-overlay.is-wasted .mr-card { border-color: rgba(239, 68, 68, 0.58) !important; box-shadow: 0 28px 80px rgba(0,0,0,0.82), 0 0 42px rgba(239,68,68,0.22) !important; }
+    #match-result-overlay.is-victory .mr-card { border-color: rgba(250, 204, 21, 0.62) !important; box-shadow: 0 28px 80px rgba(0,0,0,0.82), 0 0 42px rgba(250,204,21,0.20) !important; }
+    @keyframes mrCardIn {
+      0%   { opacity: 0; transform: translateY(22px) scale(0.96); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .mr-top-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+    .mr-eyebrow { font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 800; letter-spacing: 0.24em; color: #38bdf8; }
+    #match-result-overlay.is-wasted .mr-eyebrow { color: #f87171; }
+    .mr-title { margin: 4px 0 0; font-family: 'Orbitron', sans-serif; font-size: clamp(32px, 5vw, 50px); font-weight: 900; letter-spacing: 0.06em; line-height: 1.04; }
+    .mr-subtitle { margin-top: 6px; font-size: 14px; font-weight: 700; color: #cbd5e1; }
+    .mr-rank-stamp {
+      width: 96px; height: 96px; border-radius: 16px; flex-shrink: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      border: 2.5px solid #facc15; background: rgba(250, 204, 21, 0.10);
+      box-shadow: 0 0 28px rgba(250, 204, 21, 0.28);
+      animation: rankStampSlam 0.55s 0.16s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    #match-result-overlay.is-wasted .mr-rank-stamp { border-color: #ef4444; background: rgba(239,68,68,0.12); box-shadow: 0 0 28px rgba(239,68,68,0.28); }
+    @keyframes rankStampSlam {
+      0%   { opacity: 0; transform: scale(2.4) rotate(-14deg); }
+      65%  { opacity: 1; transform: scale(0.92) rotate(3deg); }
+      100% { opacity: 1; transform: scale(1) rotate(-3deg); }
+    }
+    .mr-rank-lbl { font-family: 'Orbitron', sans-serif; font-size: 10px; font-weight: 800; letter-spacing: 0.18em; color: #94a3b8; }
+    #mr-rank-letter { font-family: 'Orbitron', sans-serif; font-size: 44px; font-weight: 900; line-height: 1; color: #facc15; }
+    #match-result-overlay.is-wasted #mr-rank-letter { color: #f87171; }
+    .mr-rank { font-family: 'Orbitron', 'GmarketSans', sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.12em; color: #94a3b8; padding-bottom: 12px; border-bottom: 1px solid rgba(148,163,184,0.2); }
+    .mr-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 620px) { .mr-stats { grid-template-columns: repeat(2, 1fr); } }
+    .mr-stats div {
+      display: flex; flex-direction: column; gap: 4px; padding: 13px 15px; border-radius: 10px;
+      background: rgba(15, 23, 42, 0.84); border: 1px solid rgba(148,163,184,0.18);
+    }
+    .mr-stats span { font-size: 11px; font-weight: 700; color: #94a3b8; }
+    .mr-stats b { font-family: 'Orbitron', 'GmarketSans', sans-serif; font-size: 18px; font-weight: 900; color: #ffffff; }
+    .mr-stats div.highlight b { color: #facc15; }
+    .mr-actions { display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap; margin-top: 6px; }
 
     /* =========================================================
-       v14.0 STRICT ZERO-BACKGROUND AAA TACTICAL FPS HUD + RED HP!
+       STRICT ZERO-BACKGROUND IN-GAME HUD (BUG-FREE EXEMPTIONS!)
+       Preserves ALL hitmarkers, vignettes, bars & reload ring!
        ========================================================= */
+    body.in-game #global-utils { display: none !important; }
+    body.in-game #version-splash.docked .ver-badge-core {
+      background: transparent !important; border-color: transparent !important;
+      box-shadow: none !important; backdrop-filter: none !important; padding: 2px 4px;
+    }
+    body.in-game #version-splash.docked .ver-num { font-size: 12px; opacity: 0.65; }
+
     body.in-game #fps-hud,
-    body.in-game #fps-hud *:not(#fps-hp-bar):not(#fps-ap-bar):not(#fps-bt-bar):not(.ch-line):not(.ch-dot),
+    body.in-game #fps-hud *:not(#fps-hp-bar):not(#fps-ap-bar):not(#fps-bt-bar):not(#fps-obj-fill):not(.recon-hp-fill):not(#fps-damage-vignette):not(#fps-lowhp-vignette):not(#fps-heal-vignette):not(#fps-bt-vignette):not(#fps-zone-vignette):not(#fps-flash-overlay):not(#fps-kill-flash):not(#fps-death-vignette):not(#fps-dir-dmg):not(.ch-line):not(.ch-dot):not(.hm-prong):not(.hm-ring):not(#fps-reload-ring):not(#fps-reload-ring *),
     body.in-game #hud-minimap,
     body.in-game #hud-minimap *,
     body.in-game #hud-wanted,
@@ -4692,11 +5065,7 @@
     body.in-game #hud-boss-wrap,
     body.in-game #hud-boss-wrap *:not(#hud-boss-bar),
     body.in-game #hud-mp-score,
-    body.in-game #hud-mp-score *,
-    body.in-game #global-utils,
-    body.in-game #global-utils *,
-    body.in-game #version-splash.docked,
-    body.in-game #version-splash.docked * {
+    body.in-game #hud-mp-score * {
       background: transparent !important;
       background-color: transparent !important;
       background-image: none !important;
@@ -4704,71 +5073,82 @@
       -webkit-backdrop-filter: none !important;
       box-shadow: none !important;
     }
-    body.in-game .liquid-glass::before,
-    body.in-game .liquid-glass::after,
     body.in-game #fps-vitals-panel::before,
     body.in-game #fps-vitals-panel::after,
     body.in-game #fps-weapon-panel::before,
     body.in-game #fps-weapon-panel::after,
     body.in-game #fps-top-bar::before,
     body.in-game #fps-top-bar::after {
-      display: none !important;
-      content: none !important;
+      display: none !important; content: none !important;
     }
+
+    /* Clean Zero-Background Left Vitals Stack (AP / RED HP / Bullet-Time / Dash) */
     body.in-game #fps-vitals-panel {
-      left: 34px; bottom: 54px; width: 280px; padding: 6px 8px; gap: 7px;
-      border: none !important; overflow: visible !important;
-      transform: none !important;
+      left: 30px; bottom: 48px; width: 288px; padding: 0; gap: 6px;
+      border: none !important; overflow: visible !important; transform: none !important;
     }
     body.in-game #fps-hp-val {
-      font-size: 15px; font-weight: 900; color: #f87171;
-      letter-spacing: 0.06em; line-height: 1.3; transform: none !important;
+      font-size: 14px; font-weight: 900; color: #f87171;
+      letter-spacing: 0.06em; line-height: 1.3;
     }
+    .vitals-row { display: flex; align-items: center; gap: 8px; width: 100%; }
+    .vitals-tag {
+      width: 24px; font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 900;
+      letter-spacing: 0.06em; flex-shrink: 0;
+    }
+    .vitals-tag.ap { color: #38bdf8; }
+    .vitals-tag.hp { color: #f87171; }
     body.in-game .vitals-track {
-      height: 10px; border-radius: 2px; overflow: hidden;
-      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      flex: 1; height: 9px; border-radius: 2px; overflow: hidden;
+      border: 1.5px solid rgba(255, 255, 255, 0.42);
       transform: skewX(-12deg);
     }
-    body.in-game .vitals-track.hp {
-      height: 13px; border-color: rgba(248, 113, 113, 0.9);
+    body.in-game .vitals-track.ap { border-color: rgba(56, 189, 248, 0.72); }
+    body.in-game .vitals-track.hp { height: 13px; border-color: rgba(248, 113, 113, 0.92); }
+    body.in-game .vitals-track.bt { height: 6px; border-color: rgba(0, 245, 212, 0.72); }
+
+    /* Clean Zero-Background Right Weapon Dock + Owned Weapon Strip [1..5] */
+    #fps-weapon-dock {
+      position: fixed; right: 30px; bottom: 34px;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+      pointer-events: none;
     }
-    body.in-game .vitals-track.bt {
-      height: 7px; border-color: rgba(0, 245, 212, 0.78);
+    #fps-weapon-strip {
+      display: flex; align-items: center; gap: 10px;
+      font-family: 'Orbitron', 'GmarketSans', sans-serif; font-size: 11px; font-weight: 800;
     }
-    body.in-game #fps-bt-label,
-    body.in-game #fps-dash-pips {
-      transform: none !important; line-height: 1.3;
-    }
+    .ws-item { color: rgba(203, 213, 225, 0.48); letter-spacing: 0.04em; transition: color 0.12s; }
+    .ws-item b { color: rgba(148, 163, 184, 0.65); margin-right: 3px; }
+    .ws-item.active { color: #facc15; font-size: 12px; }
+    .ws-item.active b { color: #38bdf8; }
     body.in-game #fps-weapon-panel {
-      right: 32px; bottom: 40px; padding: 4px; gap: 18px;
-      border: none !important; overflow: visible !important;
-      align-items: flex-end;
+      position: static !important; padding: 0 !important; gap: 18px;
+      border: none !important; overflow: visible !important; align-items: flex-end;
     }
-    body.in-game #fps-weapon-name {
-      font-size: 22px; font-weight: 900; color: #ffffff; letter-spacing: 0.04em;
-    }
-    body.in-game #fps-weapon-cat {
-      font-size: 12px; font-weight: 800; color: #38bdf8;
-    }
-    body.in-game #fps-ammo-cur {
-      font-family: 'Orbitron', sans-serif; font-size: 52px; font-weight: 900;
-      line-height: 0.92; color: #ffffff;
-    }
-    body.in-game #fps-ammo-max {
-      font-family: 'Orbitron', sans-serif; font-size: 20px; font-weight: 700;
-      color: #cbd5e1;
-    }
-    body.in-game #fps-top-bar {
-      top: 16px; left: 50%; transform: translateX(-50%);
-      padding: 0; gap: 18px;
-    }
-    body.in-game #fps-target-score {
-      font-family: 'Orbitron', 'GmarketSans', sans-serif;
-      font-size: 16px; font-weight: 900; color: #facc15;
-    }
+    body.in-game #fps-weapon-name { font-size: 21px; font-weight: 900; color: #ffffff; letter-spacing: 0.04em; }
+    body.in-game #fps-weapon-cat { font-size: 12px; font-weight: 800; color: #38bdf8; }
+    body.in-game #fps-ammo-cur { font-family: 'Orbitron', sans-serif; font-size: 52px; font-weight: 900; line-height: 0.92; color: #ffffff; }
+    body.in-game #fps-ammo-max { font-family: 'Orbitron', sans-serif; font-size: 20px; font-weight: 700; color: #cbd5e1; }
+
+    /* Top Bar & Minimap (Supports BOTH Circular Urban AND Rectangular Sector-8!) */
+    body.in-game #fps-top-bar { top: 16px; left: 50%; transform: translateX(-50%); padding: 0; gap: 16px; }
+    body.in-game #fps-target-score { font-family: 'Orbitron', 'GmarketSans', sans-serif; font-size: 15.5px; font-weight: 900; color: #facc15; }
     body.in-game #hud-minimap {
-      border: 1.5px solid rgba(56, 189, 248, 0.55) !important;
+      top: 18px !important; right: 20px !important; width: 176px !important; height: 176px !important; padding: 6px !important;
+      border: 1.5px solid rgba(56, 189, 248, 0.55) !important; border-radius: 50% !important;
     }
+    body.in-game #hud-minimap.rect-mode {
+      border-radius: 10px !important; width: 192px !important; height: 192px !important;
+      border-color: rgba(0, 245, 212, 0.65) !important;
+    }
+    body.in-game #fps-killfeed { top: 214px; right: 20px; }
+    body.in-game #hud-wanted.hidden-mode { display: none !important; }
+
+    /* Cleaner Recon Waypoint & Enemy HP Bar Readability */
+    .recon-lbl { font-size: 10.5px; font-weight: 900; letter-spacing: 0.04em; }
+    .recon-hp-track { width: 46px; height: 4px; border: 1px solid rgba(255,255,255,0.55); border-radius: 2px; overflow: hidden; }
+    .recon-hp-fill { height: 100%; background: linear-gradient(90deg, #dc2626, #f87171); }
+
     /* Zero-Background Live Multiplayer Round Scoreboard */
     #hud-mp-score {
       position: fixed; left: 50%; top: 54px; transform: translateX(-50%);
@@ -4781,3 +5161,7 @@
     #mp-hud-round { font-size: 13px; font-weight: 800; color: #38bdf8; }
     #mp-hud-vs { font-size: 22px; font-weight: 900; color: #ffffff; letter-spacing: 0.06em; }
     #mp-hud-mode { font-size: 12px; font-weight: 800; color: #facc15; }
+
+    /* Mobile Pure-FPS 3-Column Utility Action Grid */
+    body.in-game #mfps-actions { grid-template-columns: repeat(3, 58px); gap: 8px; bottom: 88px; }
+    body.in-game #mfps-actions .mfps-btn.fire { grid-column: span 3; }

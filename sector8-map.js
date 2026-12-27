@@ -175,8 +175,70 @@
       heli:     makeValorantFloorTex('#242d38', 'rgba(250,204,21,0.24)', '#facc15', 88)
     };
 
+    function makeBlastDoorTex() {
+      const W = 512, H = 256;
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#1e2733'; ctx.fillRect(0, 0, W, H);
+      // Heavy vertical hydraulic blast ribs & rivets
+      for (let x = 0; x < W; x += 64) {
+        ctx.fillStyle = '#141b24'; ctx.fillRect(x, 0, 8, H);
+        ctx.fillStyle = '#334155'; ctx.fillRect(x + 8, 0, 10, H);
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(x + 28, 22, 6, 6); ctx.fillRect(x + 28, H - 56, 6, 6);
+      }
+      // Horizontal reinforcement seam
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(0, H * 0.48, W, 10);
+      // Industrial yellow-black hazard chevron stripe along bottom edge
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, H - 38, W, 38); ctx.clip();
+      ctx.fillStyle = '#eab308'; ctx.fillRect(0, H - 38, W, 38);
+      ctx.fillStyle = '#0b0f17';
+      for (let x = -64; x < W + 64; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, H - 38); ctx.lineTo(x + 20, H - 38); ctx.lineTo(x - 10, H); ctx.lineTo(x - 30, H); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+      // Center blast lock stencil
+      ctx.fillStyle = 'rgba(226,232,240,0.45)';
+      ctx.font = 'bold 24px monospace'; ctx.textAlign = 'center';
+      ctx.fillText('HYDRAULIC BLAST GATE · SEC-8', W * 0.5, H * 0.42);
+      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    function makeSectorSignTex(code, name, accentHex) {
+      const W = 512, H = 160;
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0c1220'; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = accentHex; ctx.lineWidth = 6; ctx.strokeRect(6, 6, W - 12, H - 12);
+      ctx.fillStyle = accentHex; ctx.fillRect(14, 14, 118, H - 28);
+      ctx.fillStyle = '#070b14'; ctx.font = '900 66px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(code, 73, H * 0.52);
+      ctx.fillStyle = '#f8fafc'; ctx.textAlign = 'left'; ctx.font = 'bold 22px monospace';
+      ctx.fillText(`SECTOR ${code}`, 152, 54);
+      ctx.fillStyle = accentHex; ctx.font = 'bold 28px sans-serif';
+      ctx.fillText(name, 152, 106);
+      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    function makeDoorSignTex(unlocked, nextCode = '') {
+      const W = 512, H = 96;
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = unlocked ? '#052e2b' : '#2a090e'; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = unlocked ? '#00f5d4' : '#ef4444'; ctx.lineWidth = 6; ctx.strokeRect(4, 4, W - 8, H - 8);
+      ctx.fillStyle = unlocked ? '#00f5d4' : '#ff4d5a';
+      ctx.font = '900 38px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(unlocked ? `EXIT OPEN ▸ SECTOR ${nextCode}` : 'LOCKED · CLEAR MISSION', W * 0.5, H * 0.52);
+      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
     const serverTex = makeServerRackTex();
     const breachTex = makeBreachWallTex();
+    const blastDoorTex = makeBlastDoorTex();
 
     const MAT = {
       wallOuter: new THREE.MeshStandardMaterial({ map: boardConc.map, bumpMap: boardConc.bumpMap, bumpScale: 0.03, color: 0x4b5563, roughness: 0.85, metalness: 0.14 }),
@@ -184,8 +246,10 @@
       concrete:  new THREE.MeshStandardMaterial({ map: boardConc.map, bumpMap: boardConc.bumpMap, bumpScale: 0.02, color: 0x87909e, roughness: 0.86, metalness: 0.08 }),
       radCrate:  new THREE.MeshStandardMaterial({ map: steelOlv.map, bumpMap: steelOlv.bumpMap, bumpScale: 0.035, color: 0x10b981, roughness: 0.42, metalness: 0.45 }),
       steelDark: new THREE.MeshStandardMaterial({ color: 0x1e2530, roughness: 0.42, metalness: 0.74 }),
+      roofDeck:  new THREE.MeshStandardMaterial({ color: 0x141a24, roughness: 0.68, metalness: 0.55, side: THREE.DoubleSide }),
+      skylight:  new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.14, side: THREE.DoubleSide }),
       steelDeck: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.54, metalness: 0.58 }),
-      blastDoor: new THREE.MeshStandardMaterial({ color: 0x263140, roughness: 0.36, metalness: 0.82 }),
+      blastDoor: new THREE.MeshStandardMaterial({ map: blastDoorTex, roughness: 0.36, metalness: 0.78 }),
       shutter:   new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.42, metalness: 0.76 }),
       breachWall:new THREE.MeshStandardMaterial({ map: breachTex, roughness: 0.90, metalness: 0.05 }),
       contBlue:  new THREE.MeshStandardMaterial({ map: steelBlue.map, bumpMap: steelBlue.bumpMap, bumpScale: 0.04, roughness: 0.62, metalness: 0.36 }),
@@ -482,6 +546,10 @@
         led.position.y = 0.25;
         g.add(body, led);
         arenaGroup.add(g);
+        // Vertical high-visibility yellow power conduit rising to overhead trusses so players immediately read "Power Box"!
+        const conduit = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, Math.max(2, wallH - y), 8), MAT.pipeYel);
+        conduit.position.set(0, (wallH - y) * 0.5 + 0.5, 0);
+        g.add(conduit);
         const fb = { id: fuseBoxes.length, roomId, x, y, z, broken: false, group: g, bodyMesh: body, ledMesh: led };
         body.userData.surfaceMat = 'metal';
         body.userData.fuseBox = fb;
@@ -665,7 +733,7 @@
         flMesh.position.set(cx, -0.1, cz); flMesh.receiveShadow = true; flMesh.userData.surfaceMat = 'concrete';
         arenaGroup.add(flMesh); coverMeshes.push(flMesh);
 
-        // Overhead Steel Trusses & Shootable Fluorescent Lights
+        // Overhead Steel Trusses, Industrial Enclosed Ceiling Deck (Rooms 01-07) & Diegetic Wall Sector Signage!
         const trussCount = Math.max(2, Math.round(rd / 28));
         for (let t = 0; t < trussCount; t++) {
           const tz = z0 + rd * ((t + 0.5) / trussCount);
@@ -675,6 +743,32 @@
           spawnLamp(cx - rw * 0.24, wallH - 0.95, tz, id === 2 || id === 6);
           spawnLamp(cx + rw * 0.24, wallH - 0.95, tz, id === 2 || id === 6);
         }
+        // Rooms 01..07 are enclosed indoor military/tech bunker halls with central framed skylights; Room 08 is open-sky Helipad!
+        if (id < 7) {
+          const skyW = rw * 0.36, skyD = rd * 0.36;
+          const sideW = (rw - skyW) * 0.5;
+          const deckL = new THREE.Mesh(new THREE.BoxGeometry(sideW, 0.35, rd), MAT.roofDeck);
+          deckL.position.set(x0 + sideW * 0.5, wallH + 0.18, cz);
+          const deckR = new THREE.Mesh(new THREE.BoxGeometry(sideW, 0.35, rd), MAT.roofDeck);
+          deckR.position.set(x1 - sideW * 0.5, wallH + 0.18, cz);
+          const endD = (rd - skyD) * 0.5;
+          const deckN = new THREE.Mesh(new THREE.BoxGeometry(skyW, 0.35, endD), MAT.roofDeck);
+          deckN.position.set(cx, wallH + 0.18, z0 + endD * 0.5);
+          const deckS = new THREE.Mesh(new THREE.BoxGeometry(skyW, 0.35, endD), MAT.roofDeck);
+          deckS.position.set(cx, wallH + 0.18, z1 - endD * 0.5);
+          const skyPane = new THREE.Mesh(new THREE.PlaneGeometry(skyW, skyD), MAT.skylight);
+          skyPane.rotation.x = Math.PI * 0.5; skyPane.position.set(cx, wallH + 0.08, cz);
+          arenaGroup.add(deckL, deckR, deckN, deckS, skyPane);
+        }
+        // Physical 3D Stencil Sector Identification Signboard mounted high on interior wall!
+        const accentCss = '#' + accent.toString(16).padStart(6, '0');
+        const signMat = new THREE.MeshBasicMaterial({ map: makeSectorSignTex(code, name, accentCss), side: THREE.DoubleSide });
+        const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 3.0), signMat);
+        if (exitSide === 'N') { signMesh.position.set(cx, 7.6, z1 - 0.85); signMesh.rotation.y = Math.PI; }
+        else if (exitSide === 'S') { signMesh.position.set(cx, 7.6, z0 + 0.85); }
+        else if (exitSide === 'E') { signMesh.position.set(x0 + 0.85, 7.6, cz); signMesh.rotation.y = Math.PI * 0.5; }
+        else { signMesh.position.set(x1 - 0.85, 7.6, cz); signMesh.rotation.y = -Math.PI * 0.5; }
+        arenaGroup.add(signMesh);
 
         // Compute Shared Edge Overlaps with EARLIER Rooms (j < idx) to Guarantee Zero Duplicate Walls & Zero Gaps!
         const cutsN = [], cutsS = [], cutsW = [], cutsE = [];
@@ -730,7 +824,7 @@
             inPt = { x: dx + 9, z: dz }; outPt = { x: dx - 7, z: dz };
           }
 
-          // Solid Sliding Hydraulic Blast Door Leaf + Glowing Status Strip (Red Locked -> Green/Cyan Open!)
+          // Solid Sliding Hydraulic Blast Door Leaf + Glowing Status Strip + Physical Overhead LOCKED / EXIT OPEN Signboard!
           const dBox = addCoverOBB(dx, dz, dw, DOOR_H, dd, 0, MAT.blastDoor, 'metal', `blast_door_${id}`, { baseY: 0, isBlastDoor: true, roomId: id });
           const stripMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
           const strip = new THREE.Mesh(
@@ -739,6 +833,19 @@
           );
           strip.position.set(dx, DOOR_H + 0.28, dz);
           arenaGroup.add(strip);
+
+          const nextSpec = ROOM_SPECS[id + 1];
+          const nextCode = nextSpec ? nextSpec.code : '08';
+          const lockedTex = makeDoorSignTex(false, nextCode);
+          const openTex = makeDoorSignTex(true, nextCode);
+          const doorSignMat = new THREE.MeshBasicMaterial({ map: lockedTex, side: THREE.DoubleSide });
+          const doorSign = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.35), doorSignMat);
+          const off = T * 0.5 + 0.14;
+          if (exitSide === 'N') { doorSign.position.set(dx, DOOR_H + 1.32, dz + off); }
+          else if (exitSide === 'S') { doorSign.position.set(dx, DOOR_H + 1.32, dz - off); doorSign.rotation.y = Math.PI; }
+          else if (exitSide === 'E') { doorSign.position.set(dx - off, DOOR_H + 1.32, dz); doorSign.rotation.y = -Math.PI * 0.5; }
+          else { doorSign.position.set(dx + off, DOOR_H + 1.32, dz); doorSign.rotation.y = Math.PI * 0.5; }
+          arenaGroup.add(doorSign);
 
           // Glowing Animated Floor Chevron Guide Path Leading Straight Through the Unlocked Exit!
           const guideGrp = new THREE.Group();
@@ -783,7 +890,7 @@
           doorObj = {
             roomId: id, nextRoomId: id + 1, exitSide, x: dx, z: dz, w: dw, d: dd,
             mesh: dBox.mesh, baseY: DOOR_H * 0.5, box: dBox,
-            stripMat, guideGrp, vault: vaultObj,
+            stripMat, doorSignMat, openTex, guideGrp, vault: vaultObj,
             unlocked: false, openProgress: 0, inPt, outPt
           };
           blastDoors.push(doorObj);
@@ -1064,20 +1171,37 @@
           addFuseBox(7, -26, 2.2, -92);
           addTeleporter(7, -22, 0, -90, 48, 0, -154, Math.PI * 0.75);
 
-          // FINAL EXTRACTION POD (Powers up during Room-8 30s Extraction Countdown!)
+          // FINAL EXTRACTION POD (Sculpted Armoured VTOL Extraction Capsule + 4 Landing Struts + Amber Flood-Beacons + Sky Beam!)
           const ex = 44, ez = -152;
           const podGrp = new THREE.Group();
           podGrp.position.set(ex, 0, ez);
-          const podBase = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5.2, 0.45, 24), MAT.steelDark);
+          const podBase = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 5.4, 0.45, 24), MAT.steelDark);
           podBase.position.y = 0.22;
-          const podRing = new THREE.Mesh(new THREE.RingGeometry(4.2, 5.0, 32), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+          const podRing = new THREE.Mesh(new THREE.RingGeometry(4.3, 5.2, 32), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false }));
           podRing.rotation.x = -Math.PI * 0.5; podRing.position.y = 0.48;
-          const podBeam = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 4.2, 18.0, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0x00f5d4, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }));
-          podBeam.position.y = 9.0;
-          podGrp.add(podBase, podRing, podBeam);
+          // Armoured Hovering Extraction Capsule Canopy + 4 Hydraulic Struts + Floodlight Beacons!
+          const podCapsule = new THREE.Group();
+          podCapsule.position.y = 4.6;
+          const capHull = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 3.1, 2.2, 8), MAT.steelDeck);
+          const capDome = new THREE.Mesh(new THREE.SphereGeometry(2.4, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), MAT.steelDark);
+          capDome.position.y = 1.1;
+          const capGlow = new THREE.Mesh(new THREE.TorusGeometry(2.85, 0.14, 8, 24), new THREE.MeshBasicMaterial({ color: 0x00f5d4 }));
+          capGlow.rotation.x = Math.PI * 0.5; capGlow.position.y = -0.95;
+          podCapsule.add(capHull, capDome, capGlow);
+          for (let s = 0; s < 4; s++) {
+            const sa = (s / 4) * Math.PI * 2 + Math.PI * 0.25;
+            const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.45, 3.4, 0.45), MAT.steelDark);
+            pylon.position.set(Math.cos(sa) * 4.5, 1.7, Math.sin(sa) * 4.5);
+            const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+            beacon.position.set(Math.cos(sa) * 4.5, 3.55, Math.sin(sa) * 4.5);
+            podGrp.add(pylon, beacon);
+          }
+          const podBeam = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 4.4, 24.0, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0x00f5d4, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false }));
+          podBeam.position.y = 12.0;
+          podGrp.add(podBase, podRing, podCapsule, podBeam);
           podGrp.visible = false;
           arenaGroup.add(podGrp);
-          extractionPod = { x: ex, y: 0, z: ez, r: 5.0, active: false, group: podGrp, ringMesh: podRing, beamMesh: podBeam };
+          extractionPod = { x: ex, y: 0, z: ez, r: 5.2, active: false, group: podGrp, ringMesh: podRing, capsuleMesh: podCapsule, beamMesh: podBeam };
           rmMeta.hvtSpot = { x: 16, y: 0, z: -126 };
         }
       });
@@ -1093,6 +1217,10 @@
       if (!door || door.unlocked) return false;
       door.unlocked = true;
       if (door.stripMat) door.stripMat.color.setHex(0x00f5d4);
+      if (door.doorSignMat && door.openTex) {
+        door.doorSignMat.map = door.openTex;
+        door.doorSignMat.needsUpdate = true;
+      }
       if (door.guideGrp) door.guideGrp.visible = true;
       if (door.vault) {
         door.vault.active = true;
@@ -1339,6 +1467,10 @@
       });
       if (extractionPod && extractionPod.active) {
         extractionPod.ringMesh.rotation.z = now * 2.2;
+        if (extractionPod.capsuleMesh) {
+          extractionPod.capsuleMesh.position.y = 4.6 + Math.sin(now * 2.8) * 0.32;
+          extractionPod.capsuleMesh.rotation.y = now * 0.65;
+        }
       }
 
       // 4) Step Shattered Wall / Glass / Concrete Breach Debris!

@@ -664,10 +664,196 @@
       const ctx = ctxReady(); if (!ctx) return;
       try {
         const t = ctx.currentTime;
+        const out = getMasterBus(ctx);
         [523.25, 659.25, 783.99, 1046.5].forEach((hz, i) => {
           const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(hz, t + i * 0.075);
-          const g = ctx.createGain(); g.gain.setValueAtTime(0.20, t + i * 0.075); g.gain.exponentialRampToValueAtTime(0.001, t + 0.45 + i * 0.075);
-          o.connect(g); g.connect(ctx.destination); o.start(t + i * 0.075); o.stop(t + 0.48 + i * 0.075);
+          const g = ctx.createGain(); g.gain.setValueAtTime(0.24, t + i * 0.075); g.gain.exponentialRampToValueAtTime(0.001, t + 0.45 + i * 0.075);
+          o.connect(g); g.connect(out); o.start(t + i * 0.075); o.stop(t + 0.48 + i * 0.075);
+        });
+      } catch (e) {}
+    }
+
+    // 30) Cinematic KIA Death Drop + Tinnitus + Flatline Monitor Tone!
+    function playDeathFlatline() {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const out = getMasterBus(ctx);
+        // Heavy bass collapse drop
+        const sub = ctx.createOscillator(); sub.type = 'sine';
+        sub.frequency.setValueAtTime(115, t); sub.frequency.exponentialRampToValueAtTime(24, t + 0.85);
+        const sg = ctx.createGain(); sg.gain.setValueAtTime(0.65, t); sg.gain.exponentialRampToValueAtTime(0.001, t + 0.92);
+        sub.connect(sg); sg.connect(out); sub.start(t); sub.stop(t + 0.95);
+        // Muffled blast wind
+        const n = ctx.createBufferSource(); n.buffer = noiseBuf(ctx);
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(620, t); lp.frequency.exponentialRampToValueAtTime(90, t + 0.85);
+        const ng = ctx.createGain(); ng.gain.setValueAtTime(0.32, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+        n.connect(lp); lp.connect(ng); ng.connect(out); n.start(t, 0, 0.95);
+        // Flatline heart monitor tone after brief heartbeat drop
+        const flat = ctx.createOscillator(); flat.type = 'sine';
+        flat.frequency.setValueAtTime(985, t + 0.35);
+        const fg = ctx.createGain();
+        fg.gain.setValueAtTime(0.0001, t);
+        fg.gain.setValueAtTime(0.0001, t + 0.34);
+        fg.gain.linearRampToValueAtTime(0.11, t + 0.42);
+        fg.gain.setValueAtTime(0.11, t + 1.35);
+        fg.gain.exponentialRampToValueAtTime(0.0005, t + 2.15);
+        flat.connect(fg); fg.connect(out); flat.start(t + 0.34); flat.stop(t + 2.2);
+      } catch (e) {}
+    }
+
+    // 31) AAA Mission Victory Triumph Synth-Brass Fanfare!
+    function playVictoryFanfare() {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const out = getMasterBus(ctx);
+        // Deep celebratory impact sub
+        const sub = ctx.createOscillator(); sub.type = 'sine';
+        sub.frequency.setValueAtTime(98, t); sub.frequency.exponentialRampToValueAtTime(36, t + 0.65);
+        const sg = ctx.createGain(); sg.gain.setValueAtTime(0.52, t); sg.gain.exponentialRampToValueAtTime(0.001, t + 0.72);
+        sub.connect(sg); sg.connect(out); sub.start(t); sub.stop(t + 0.75);
+        // Heroic rising major 9th brass-synth chord
+        const seq = [
+          { hz: 261.63, d: 0.00, dur: 1.45, g: 0.22 },
+          { hz: 329.63, d: 0.08, dur: 1.40, g: 0.20 },
+          { hz: 392.00, d: 0.16, dur: 1.35, g: 0.22 },
+          { hz: 523.25, d: 0.26, dur: 1.35, g: 0.26 },
+          { hz: 659.25, d: 0.38, dur: 1.25, g: 0.20 },
+          { hz: 783.99, d: 0.50, dur: 1.20, g: 0.18 }
+        ];
+        seq.forEach(n => {
+          const o = ctx.createOscillator(); o.type = 'sawtooth';
+          o.frequency.setValueAtTime(n.hz, t + n.d);
+          const lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(1800, t + n.d); lp.frequency.exponentialRampToValueAtTime(680, t + n.d + n.dur);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.001, t + n.d);
+          g.gain.linearRampToValueAtTime(n.g, t + n.d + 0.05);
+          g.gain.exponentialRampToValueAtTime(0.001, t + n.d + n.dur);
+          o.connect(lp); lp.connect(g); g.connect(out);
+          o.start(t + n.d); o.stop(t + n.d + n.dur + 0.04);
+        });
+      } catch (e) {}
+    }
+
+    // 32) Armory Hydraulic Workbench Latch + Pause Click + Deploy Cue + Blast Door + Boss Horn + Mission Alert!
+    function playArmoryToggle(open = true) {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const out = getMasterBus(ctx);
+        const o = ctx.createOscillator(); o.type = 'triangle';
+        o.frequency.setValueAtTime(open ? 320 : 620, t);
+        o.frequency.exponentialRampToValueAtTime(open ? 740 : 260, t + 0.09);
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+        o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.12);
+        const s = ctx.createBufferSource(); s.buffer = noiseBuf(ctx);
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = open ? 2400 : 1500;
+        const ng = ctx.createGain(); ng.gain.setValueAtTime(0.14, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+        s.connect(bp); bp.connect(ng); ng.connect(out); s.start(t, 0.02, 0.08);
+      } catch (e) {}
+    }
+
+    function playPauseClick(paused = true) {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const out = getMasterBus(ctx);
+        const o = ctx.createOscillator(); o.type = 'sine';
+        o.frequency.setValueAtTime(paused ? 520 : 780, t);
+        o.frequency.exponentialRampToValueAtTime(paused ? 310 : 1040, t + 0.06);
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
+        o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.08);
+      } catch (e) {}
+    }
+
+    function playDeployCue() {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const out = getMasterBus(ctx);
+        [660, 880, 1320].forEach((hz, i) => {
+          const o = ctx.createOscillator(); o.type = 'triangle';
+          o.frequency.setValueAtTime(hz, t + i * 0.055);
+          const g = ctx.createGain(); g.gain.setValueAtTime(0.14, t + i * 0.055); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.055 + 0.14);
+          o.connect(g); g.connect(out); o.start(t + i * 0.055); o.stop(t + i * 0.055 + 0.16);
+        });
+      } catch (e) {}
+    }
+
+    function playBlastDoorOpen() {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const out = getMasterBus(ctx);
+        // Pneumatic hiss
+        const n = ctx.createBufferSource(); n.buffer = noiseBuf(ctx);
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(2200, t); bp.frequency.exponentialRampToValueAtTime(520, t + 0.65);
+        const ng = ctx.createGain(); ng.gain.setValueAtTime(0.28, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.72);
+        n.connect(bp); bp.connect(ng); ng.connect(out); n.start(t, 0, 0.76);
+        // Heavy hydraulic bass slide
+        const sub = ctx.createOscillator(); sub.type = 'sawtooth';
+        sub.frequency.setValueAtTime(68, t); sub.frequency.linearRampToValueAtTime(42, t + 0.75);
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 180;
+        const sg = ctx.createGain(); sg.gain.setValueAtTime(0.32, t); sg.gain.exponentialRampToValueAtTime(0.001, t + 0.82);
+        sub.connect(lp); lp.connect(sg); sg.connect(out); sub.start(t); sub.stop(t + 0.86);
+        // Green-clear 2-tone lock release chime
+        [784, 1174.6].forEach((hz, i) => {
+          const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(hz, t + 0.14 + i * 0.09);
+          const g = ctx.createGain(); g.gain.setValueAtTime(0.22, t + 0.14 + i * 0.09); g.gain.exponentialRampToValueAtTime(0.001, t + 0.45 + i * 0.09);
+          o.connect(g); g.connect(out); o.start(t + 0.14 + i * 0.09); o.stop(t + 0.48 + i * 0.09);
+        });
+      } catch (e) {}
+    }
+
+    function playBossArrival() {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const out = getMasterBus(ctx);
+        // Deep ominous war-horn + warning double klaxon
+        const horn = ctx.createOscillator(); horn.type = 'sawtooth';
+        horn.frequency.setValueAtTime(82, t); horn.frequency.linearRampToValueAtTime(55, t + 1.35);
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 340;
+        const hg = ctx.createGain(); hg.gain.setValueAtTime(0.01, t); hg.gain.linearRampToValueAtTime(0.38, t + 0.18); hg.gain.exponentialRampToValueAtTime(0.001, t + 1.45);
+        horn.connect(lp); lp.connect(hg); hg.connect(out); horn.start(t); horn.stop(t + 1.5);
+        [0.05, 0.45].forEach(d => {
+          const k = ctx.createOscillator(); k.type = 'square';
+          k.frequency.setValueAtTime(520, t + d); k.frequency.linearRampToValueAtTime(380, t + d + 0.25);
+          const kf = ctx.createBiquadFilter(); kf.type = 'lowpass'; kf.frequency.value = 1100;
+          const kg = ctx.createGain(); kg.gain.setValueAtTime(0.16, t + d); kg.gain.exponentialRampToValueAtTime(0.001, t + d + 0.28);
+          k.connect(kf); kf.connect(kg); kg.connect(out); k.start(t + d); k.stop(t + d + 0.30);
+        });
+      } catch (e) {}
+    }
+
+    function playMissionReset() {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const out = getMasterBus(ctx);
+        [340, 220].forEach((hz, i) => {
+          const o = ctx.createOscillator(); o.type = 'sawtooth';
+          o.frequency.setValueAtTime(hz, t + i * 0.08);
+          const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+          const g = ctx.createGain(); g.gain.setValueAtTime(0.22, t + i * 0.08); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.08 + 0.14);
+          o.connect(lp); lp.connect(g); g.connect(out); o.start(t + i * 0.08); o.stop(t + i * 0.08 + 0.16);
+        });
+      } catch (e) {}
+    }
+
+    function playRoundBanner(won = true) {
+      const ctx = ctxReady(); if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const out = getMasterBus(ctx);
+        const notes = won ? [440, 554.37, 659.25] : [330, 277.18, 220];
+        notes.forEach((hz, i) => {
+          const o = ctx.createOscillator(); o.type = 'triangle';
+          o.frequency.setValueAtTime(hz, t + i * 0.08);
+          const g = ctx.createGain(); g.gain.setValueAtTime(0.24, t + i * 0.08); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.08 + 0.35);
+          o.connect(g); g.connect(out); o.start(t + i * 0.08); o.stop(t + i * 0.08 + 0.38);
         });
       } catch (e) {}
     }
@@ -676,7 +862,9 @@
       playGunshot, playDryFire, playReloadStage, playAimSfx, playEquipSfx, playShellClink,
       playFootstep, playDash, playBulletTime, playImpact, playGlassShatter, playHit, playHelmetPop, playKillStreak,
       playExplosion, playHeal, playPurchase, playZoneHorn, playZoneZap, playHeartbeat,
-      playGrenadeBounce, playFlashbang, playSmokeHiss, playReconPulse, playC4Beep, playKnifeSlash, playObjectiveClear
+      playGrenadeBounce, playFlashbang, playSmokeHiss, playReconPulse, playC4Beep, playKnifeSlash, playObjectiveClear,
+      playDeathFlatline, playVictoryFanfare, playArmoryToggle, playPauseClick, playDeployCue,
+      playBlastDoorOpen, playBossArrival, playMissionReset, playRoundBanner
     };
   }
 

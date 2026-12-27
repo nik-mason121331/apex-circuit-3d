@@ -9,16 +9,19 @@
     const {
       scene,
       arenaSystem,
+      getArenaSystem,
       getAudioCtx,
       isSoundOn,
       onExplosion,
       onDamagePlayer,
       onAwardPoints,
-      onSpawnAirdrop,
-      onApplyUpgrade,
       onBossReinforce,
+      onBossArrival,
+      onMatchEndCinematic,
+      getMatchMetrics,
       showToast
     } = deps;
+    const curArena = () => (getArenaSystem ? getArenaSystem() : arenaSystem);
 
     const director = {
       matchState: 'idle', // 'idle' | 'playing' | 'victory' | 'wasted'
@@ -168,68 +171,96 @@
     let boss = null;
     const bossHitMeshes = [];
     const missileWarnings = []; // { ring, pos, timer, maxTimer }
+    const bossDamageFx = [];    // Live rising smoke/fire particles when boss HP < 55%!
+    const dmgPuffGeo = new THREE.DodecahedronGeometry(0.65, 0);
 
     function spawnGunshipBoss() {
       if (boss && boss.alive) return;
       director.bossSpawned = true;
       const root = new THREE.Group();
-      root.position.set(0, 38, -145);
+      root.position.set(0, 96, -240); // Dramatic high-altitude fly-in entrance!
 
-      // Sculpted 16m Attack Helicopter Fuselage
-      const hull = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.9, 10.5), DMAT.bossHull);
-      const nose = new THREE.Mesh(new THREE.ConeGeometry(1.9, 3.8, 6), DMAT.bossHull);
-      nose.rotation.x = Math.PI / 2; nose.position.set(0, -0.2, 6.8);
-      const cockpit = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.5, 3.6), DMAT.bossGlass);
-      cockpit.position.set(0, 0.6, 4.2);
-      const tailBoom = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.2, 8.8), DMAT.bossHull);
-      tailBoom.position.set(0, 0.6, -8.8);
-      const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.4, 2.2), DMAT.bossTrim);
-      tailFin.position.set(0, 2.2, -12.6);
-      const wingL = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.45, 2.4), DMAT.bossTrim); wingL.position.set(-3.9, 0.2, 0.4);
-      const wingR = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.45, 2.4), DMAT.bossTrim); wingR.position.set( 3.9, 0.2, 0.4);
+      // Sculpted Stealth Apache / Valkyrie MK-II Attack Gunship Silhouette
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.5, 11.2), DMAT.bossHull);
+      const dorsalSpine = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.1, 8.6), DMAT.bossTrim);
+      dorsalSpine.position.set(0, 1.55, -0.4);
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(1.95, 4.4, 6), DMAT.bossHull);
+      nose.rotation.x = Math.PI / 2; nose.position.set(0, -0.15, 7.6);
+      const radome = new THREE.Mesh(new THREE.SphereGeometry(0.75, 12, 8), DMAT.bossTrim);
+      radome.position.set(0, -0.65, 8.9);
+      const cockpit = new THREE.Mesh(new THREE.BoxGeometry(2.55, 1.45, 4.0), DMAT.bossGlass);
+      cockpit.position.set(0, 0.72, 4.3); cockpit.rotation.x = 0.16;
+      const tailBoom = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.15, 9.6), DMAT.bossHull);
+      tailBoom.position.set(0, 0.55, -9.2);
+      const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.38, 3.8, 2.5), DMAT.bossTrim);
+      tailFin.position.set(0, 2.35, -13.4); tailFin.rotation.x = -0.22;
+      const hStab = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.25, 1.3), DMAT.bossTrim);
+      hStab.position.set(0, 0.85, -12.8);
 
-      // 2 GLOWING ORANGE TURBINE WEAKPOINTS (2× CRIT DAMAGE!)
-      const weakL = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 2.8, 12), DMAT.bossWeak);
-      weakL.rotation.x = Math.PI / 2; weakL.position.set(-2.4, 1.2, 0.6);
-      const weakR = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 2.8, 12), DMAT.bossWeak);
-      weakR.rotation.x = Math.PI / 2; weakR.position.set( 2.4, 1.2, 0.6);
+      // Swept Stub Weapons Wings + Dual 4-Tube Rocket Pods
+      const wingL = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.42, 2.5), DMAT.bossTrim); wingL.position.set(-4.1, 0.12, 0.5); wingL.rotation.z = -0.09;
+      const wingR = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.42, 2.5), DMAT.bossTrim); wingR.position.set( 4.1, 0.12, 0.5); wingR.rotation.z =  0.09;
+      const podGeo = new THREE.CylinderGeometry(0.46, 0.46, 2.4, 12); podGeo.rotateX(Math.PI / 2);
+      const podL = new THREE.Mesh(podGeo, DMAT.bossHull); podL.position.set(-5.6, -0.45, 0.8);
+      const podR = new THREE.Mesh(podGeo, DMAT.bossHull); podR.position.set( 5.6, -0.45, 0.8);
 
-      // Spinning 15m Main Rotor & Tail Rotor
-      const mainRotor = new THREE.Group(); mainRotor.position.set(0, 2.2, 0.2);
-      mainRotor.add(new THREE.Mesh(new THREE.BoxGeometry(15.5, 0.14, 0.58), DMAT.rotorMat));
-      mainRotor.add(new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.14, 15.5), DMAT.rotorMat));
-      const tailRotor = new THREE.Group(); tailRotor.position.set(0.65, 2.4, -12.6);
-      tailRotor.add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.2, 0.32), DMAT.rotorMat));
+      // Twin Chin Rotary Minigun Barrels
+      const gunTurret = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.65, 1.2), DMAT.bossTrim);
+      gunTurret.position.set(0, -1.35, 5.4);
+      const barrelGeo = new THREE.CylinderGeometry(0.11, 0.11, 2.6, 8); barrelGeo.rotateX(Math.PI / 2);
+      const gunL = new THREE.Mesh(barrelGeo, DMAT.rotorMat); gunL.position.set(-0.36, -1.42, 6.7);
+      const gunR = new THREE.Mesh(barrelGeo, DMAT.rotorMat); gunR.position.set( 0.36, -1.42, 6.7);
 
-      // Sweeping Red Searchlight Cone + Twin Minigun Barrels + Thermal Laser Beam!
-      const searchCone = new THREE.Mesh(new THREE.ConeGeometry(8.5, 28, 16, 1, true), DMAT.searchCone);
-      searchCone.position.set(0, -14.5, 4.5); searchCone.rotation.x = 0.28;
+      // 2 GLOWING ORANGE TURBINE WEAKPOINTS + Rear Jet Exhaust Rings (2× CRIT DAMAGE!)
+      const weakL = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.88, 3.0, 14), DMAT.bossWeak);
+      weakL.rotation.x = Math.PI / 2; weakL.position.set(-2.45, 1.2, 0.5);
+      const weakR = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.88, 3.0, 14), DMAT.bossWeak);
+      weakR.rotation.x = Math.PI / 2; weakR.position.set( 2.45, 1.2, 0.5);
+      const exhaustMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending });
+      const exhL = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.22, 1.5, 10), exhaustMat); exhL.rotation.x = Math.PI / 2; exhL.position.set(-2.45, 1.2, -1.6);
+      const exhR = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.22, 1.5, 10), exhaustMat); exhR.rotation.x = Math.PI / 2; exhR.position.set( 2.45, 1.2, -1.6);
+
+      // Spinning 16m 4-Blade Stealth Main Rotor & Tail Rotor
+      const mainRotor = new THREE.Group(); mainRotor.position.set(0, 2.35, 0.1);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.78, 0.6, 12), DMAT.bossTrim);
+      mainRotor.add(hub);
+      mainRotor.add(new THREE.Mesh(new THREE.BoxGeometry(16.4, 0.14, 0.62), DMAT.rotorMat));
+      mainRotor.add(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 16.4), DMAT.rotorMat));
+      const tailRotor = new THREE.Group(); tailRotor.position.set(0.62, 2.45, -13.4);
+      tailRotor.add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.4, 0.34), DMAT.rotorMat));
+      tailRotor.add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34, 3.4), DMAT.rotorMat));
+
+      // Sweeping Red Searchlight Cone + Thermal Laser Beam
+      const searchCone = new THREE.Mesh(new THREE.ConeGeometry(9.2, 30, 18, 1, true), DMAT.searchCone);
+      searchCone.position.set(0, -15.2, 4.8); searchCone.rotation.x = 0.28;
       const laserGeo = new THREE.CylinderGeometry(0.18, 0.32, 1, 8);
       laserGeo.rotateX(Math.PI / 2);
       laserGeo.translate(0, 0, 0.5);
       const laserMat = new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
       const laserBeam = new THREE.Mesh(laserGeo, laserMat);
-      laserBeam.position.set(0, -1.2, 5.2);
+      laserBeam.position.set(0, -1.35, 6.2);
       laserBeam.visible = false;
 
-      root.add(hull, nose, cockpit, tailBoom, tailFin, wingL, wingR, weakL, weakR, mainRotor, tailRotor, searchCone, laserBeam);
+      root.add(hull, dorsalSpine, nose, radome, cockpit, tailBoom, tailFin, hStab, wingL, wingR, podL, podR, gunTurret, gunL, gunR, weakL, weakR, exhL, exhR, mainRotor, tailRotor, searchCone, laserBeam);
       directorGroup.add(root);
 
       boss = {
         root, mainRotor, tailRotor, laserBeam, laserMat,
-        pos: new THREE.Vector3(0, 34, -95),
+        pos: new THREE.Vector3(0, 96, -240),
         orbitAngle: 0, hp: 4200, maxHp: 4200, alive: true,
-        patternIdx: 0, patternCd: 2.6,
+        arrivalTimer: 2.5, smokeAcc: 0,
+        patternIdx: 0, patternCd: 3.1,
         burstLeft: 0, burstTick: 0,
         laserPhase: 0, laserTimer: 0, laserTarget: new THREE.Vector3(),
         phase2Done: false, phase3Done: false,
         dyingTimer: 0
       };
-      [hull, nose, cockpit, tailBoom, wingL, wingR].forEach(m => { m.userData.bossRef = boss; m.userData.isWeakpoint = false; });
+      [hull, dorsalSpine, nose, cockpit, tailBoom, wingL, wingR, podL, podR].forEach(m => { m.userData.bossRef = boss; m.userData.isWeakpoint = false; });
       [weakL, weakR].forEach(m => { m.userData.bossRef = boss; m.userData.isWeakpoint = true; });
       bossHitMeshes.length = 0;
-      bossHitMeshes.push(hull, nose, cockpit, tailBoom, wingL, wingR, weakL, weakR);
+      bossHitMeshes.push(hull, dorsalSpine, nose, cockpit, tailBoom, wingL, wingR, podL, podR, weakL, weakR);
       director.wantedLevel = 5;
+      if (onBossArrival) onBossArrival();
       syncHud();
     }
 
@@ -335,41 +366,95 @@
       return false;
     }
 
+    let pendingEndTimer = null;
+
+    function revealMatchResultOverlay(outcome) {
+      if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
+      const ov = document.getElementById('match-result-overlay');
+      const eyebrow = document.getElementById('mr-eyebrow');
+      const title = document.getElementById('mr-title');
+      const subtitle = document.getElementById('mr-subtitle');
+      const rank = document.getElementById('mr-rank');
+      const rankLetter = document.getElementById('mr-rank-letter');
+      const stats = document.getElementById('mr-stats');
+      if (!ov || !title || !rank || !stats) return;
+
+      const isWin = outcome === 'victory';
+      const met = getMatchMetrics ? (getMatchMetrics() || {}) : {};
+      const isS8 = !!met.isSector8;
+      const isMp = !!met.isMp;
+
+      ov.classList.remove('is-victory', 'is-wasted');
+      ov.classList.add(isWin ? 'is-victory' : 'is-wasted');
+
+      const shotsFired = Math.max(0, met.shotsFired || 0);
+      const shotsHit = Math.max(0, met.shotsHit || 0);
+      const accPct = shotsFired > 0 ? Math.min(100, Math.round((shotsHit / shotsFired) * 100)) : 0;
+      const hsPct = director.kills > 0 ? Math.min(100, Math.round((director.headshots / director.kills) * 100)) : 0;
+      const ptsEarned = Math.max(0, met.sessionScore || 0) + (isWin ? (director.bossKilled ? 350 : (isS8 ? 500 : 0)) : 0);
+
+      let grade = 'C';
+      if (isWin) {
+        if (hsPct >= 40 && director.matchTime < 240) grade = 'S+';
+        else if (director.matchTime < 300 || hsPct >= 30) grade = 'S';
+        else grade = 'A';
+      } else {
+        if (director.kills >= 20 || (isS8 && (met.clearedRooms || 0) >= 5)) grade = 'A';
+        else if (director.kills >= 8 || (isS8 && (met.clearedRooms || 0) >= 2)) grade = 'B';
+        else grade = 'C';
+      }
+
+      if (eyebrow) eyebrow.textContent = isWin ? 'OPERATION COMPLETE · AFTER ACTION REPORT' : 'KIA · OPERATOR DOWN';
+      title.textContent = isWin ? (isS8 ? 'EXTRACTION SUCCESS' : (isMp ? 'MATCH VICTORY' : 'MISSION CLEARED')) : 'WASTED';
+      title.style.color = isWin ? '#facc15' : '#ef4444';
+      if (subtitle) {
+        subtitle.textContent = isWin
+          ? (isS8 ? '8섹터 미로 전 구역 돌파 및 최종 탈출 성공' : (isMp ? `멀티플레이 최종 승리 (${met.mpMyWins || 0} : ${met.mpRivalWins || 0})` : 'APEX VALKYRIE MK-II 최종 보스 격파 완료'))
+          : (isS8 ? `8섹터 작전 중 전사 · ${met.clearedRooms || 0}/8 방 돌파` : (isMp ? `멀티플레이 패배 (${met.mpMyWins || 0} : ${met.mpRivalWins || 0})` : '교전 중 전사 — 장비를 재정비하고 다시 투입하세요'));
+      }
+      if (rankLetter) rankLetter.textContent = grade;
+      rank.textContent = isS8
+        ? `SECTOR-8 LABYRINTH · CLEAR ${met.clearedRooms || 0}/8 ROOMS`
+        : (isMp ? `ONLINE 2P ARENA · ${met.mpMode === 'pve' ? 'PVE 처치 경쟁' : '1:1 결투'}` : `URBAN WARZONE · ${WANTED_LABELS[director.wantedLevel]}`);
+
+      const m = Math.floor(director.matchTime / 60), s = Math.floor(director.matchTime % 60);
+      const modeCardLabel = isS8 ? '돌파한 섹터' : (isMp ? '라운드 스코어' : '최종 보스');
+      const modeCardVal = isS8
+        ? `${met.clearedRooms || 0} / ${met.totalRooms || 8} 방`
+        : (isMp ? `${met.mpMyWins || 0}승 : ${met.mpRivalWins || 0}패` : (director.bossKilled ? '격파 (+350P)' : (director.bossSpawned ? '교전 중 전사' : '미출현')));
+
+      stats.innerHTML = `
+        <div><span>총 처치 수</span><b>${director.kills} KILLS</b></div>
+        <div><span>헤드샷 (비율)</span><b>${director.headshots} (${hsPct}%)</b></div>
+        <div><span>사격 명중률</span><b>${accPct}%</b></div>
+        <div><span>최대 연속 킬</span><b>${director.maxStreak} STREAK</b></div>
+        <div><span>작전 시간</span><b>${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}</b></div>
+        <div class="${isWin ? 'highlight' : ''}"><span>${modeCardLabel} · 획득</span><b>${modeCardVal} · +${ptsEarned.toLocaleString()}P</b></div>
+      `;
+      ov.classList.add('open');
+    }
+
     function endMatch(outcome) {
       if (director.matchState !== 'playing') return;
       director.matchState = outcome;
-      if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
-
-      const ov = document.getElementById('match-result-overlay');
-      const title = document.getElementById('mr-title');
-      const rank = document.getElementById('mr-rank');
-      const stats = document.getElementById('mr-stats');
-      if (ov && title && rank && stats) {
-        const isWin = outcome === 'victory';
-        title.textContent = isWin ? 'MISSION CLEARED!' : 'WASTED';
-        title.style.color = isWin ? '#facc15' : '#ef4444';
-        const rGrade = isWin ? (director.matchTime < 150 ? 'S' : 'A') : (director.wantedLevel >= 4 ? 'B' : 'C');
-        rank.textContent = `RANK ${rGrade} · ${WANTED_LABELS[director.wantedLevel]}`;
-        const m = Math.floor(director.matchTime / 60), s = Math.floor(director.matchTime % 60);
-        stats.innerHTML = `
-          <div><span>처치 수</span><b>${director.kills} KILLS</b></div>
-          <div><span>헤드샷</span><b>${director.headshots}</b></div>
-          <div><span>로드킬</span><b>${director.roadkills}</b></div>
-          <div><span>최대 연속 킬</span><b>${director.maxStreak} STREAK</b></div>
-          <div><span>생존 시간</span><b>${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}</b></div>
-          <div><span>보스 격파 보상</span><b>${isWin ? '+2,500 P' : '도전 실패'}</b></div>
-        `;
-        ov.classList.add('open');
-      }
+      if (pendingEndTimer) { clearTimeout(pendingEndTimer); pendingEndTimer = null; }
+      if (onMatchEndCinematic) onMatchEndCinematic(outcome);
+      const delayMs = outcome === 'wasted' ? 1150 : 950;
+      pendingEndTimer = setTimeout(() => {
+        pendingEndTimer = null;
+        if (director.matchState === outcome) revealMatchResultOverlay(outcome);
+      }, delayMs);
     }
 
     function startMatch() {
+      if (pendingEndTimer) { clearTimeout(pendingEndTimer); pendingEndTimer = null; }
       while (directorGroup.children.length) directorGroup.remove(directorGroup.children[0]);
       pursuitCars.length = 0; pursuitHitMeshes.length = 0;
       boss = null; bossHitMeshes.length = 0;
       missileWarnings.length = 0;
       bossBullets.length = 0;
       empWaves.length = 0;
+      bossDamageFx.length = 0;
 
       director.matchState = 'playing';
       director.matchTime = 0;
@@ -380,24 +465,27 @@
       director.draftOpen = false;
 
       const ov = document.getElementById('match-result-overlay');
-      if (ov) ov.classList.remove('open');
-      const dov = document.getElementById('roguelike-draft-overlay');
-      if (dov) dov.classList.remove('open');
+      if (ov) { ov.classList.remove('open', 'is-victory', 'is-wasted'); }
       syncHud();
     }
 
     function stopMatch() {
+      if (pendingEndTimer) { clearTimeout(pendingEndTimer); pendingEndTimer = null; }
       director.matchState = 'idle';
       director.draftOpen = false;
       const ov = document.getElementById('match-result-overlay');
-      if (ov) ov.classList.remove('open');
-      const dov = document.getElementById('roguelike-draft-overlay');
-      if (dov) dov.classList.remove('open');
+      if (ov) ov.classList.remove('open', 'is-victory', 'is-wasted');
       const bw = document.getElementById('hud-boss-wrap');
       if (bw) bw.classList.remove('active');
     }
 
     function syncHud() {
+      const ar = curArena();
+      const met = getMatchMetrics ? (getMatchMetrics() || {}) : {};
+      const hideWanted = !!(ar && ar.isSector8) || !!met.isMp;
+      const wantedWrap = document.getElementById('hud-wanted');
+      if (wantedWrap) wantedWrap.classList.toggle('hidden-mode', hideWanted);
+
       const starsEl = document.getElementById('hud-wanted-stars');
       const labelEl = document.getElementById('hud-wanted-label');
       if (starsEl) {
@@ -416,7 +504,7 @@
         bw.classList.toggle('active', !!showBoss);
         if (showBoss) {
           bb.style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
-          bt.textContent = `APEX GUNSHIP · ${Math.ceil(boss.hp)} / ${boss.maxHp}`;
+          bt.textContent = `APEX VALKYRIE MK-II · ${Math.ceil(boss.hp)} / ${boss.maxHp}`;
         }
       }
     }
@@ -473,21 +561,49 @@
         }
       }
 
-      // 2) Update ★5 APEX VALKYRIE MK-II MULTI-PATTERN BOSS (4 Attack Patterns!)
+      // 2) Update ★5 APEX VALKYRIE MK-II MULTI-PATTERN BOSS (Fly-In Entrance + Damage Smoke/Fire + 4 Attack Patterns!)
       if (boss) {
-        boss.mainRotor.rotation.y += dt * 28;
-        boss.tailRotor.rotation.x += dt * 34;
+        boss.mainRotor.rotation.y += dt * 30;
+        boss.tailRotor.rotation.x += dt * 36;
         if (boss.alive) {
-          const enraged = boss.hp < boss.maxHp * 0.5;
-          boss.orbitAngle += dt * (enraged ? 0.52 : 0.38);
-          const r = enraged ? 38 : 44;
-          const tx = Math.cos(boss.orbitAngle) * r;
-          const tz = Math.sin(boss.orbitAngle) * r;
-          boss.pos.x += (tx - boss.pos.x) * Math.min(1, dt * 2.1);
-          boss.pos.z += (tz - boss.pos.z) * Math.min(1, dt * 2.1);
-          boss.pos.y += ((enraged ? 19.5 : 22.5) + Math.sin(tSec * 1.9) * 2.4 - boss.pos.y) * Math.min(1, dt * 2.0);
+          const hpFrac = boss.hp / boss.maxHp;
+          const enraged = hpFrac < 0.5;
+          if (boss.arrivalTimer > 0) {
+            boss.arrivalTimer = Math.max(0, boss.arrivalTimer - dt);
+            boss.pos.x += (0 - boss.pos.x) * Math.min(1, dt * 1.6);
+            boss.pos.z += (-52 - boss.pos.z) * Math.min(1, dt * 1.5);
+            boss.pos.y += (24 - boss.pos.y) * Math.min(1, dt * 1.5);
+          } else {
+            boss.orbitAngle += dt * (enraged ? 0.52 : 0.38);
+            const r = enraged ? 38 : 44;
+            const tx = Math.cos(boss.orbitAngle) * r;
+            const tz = Math.sin(boss.orbitAngle) * r;
+            boss.pos.x += (tx - boss.pos.x) * Math.min(1, dt * 2.1);
+            boss.pos.z += (tz - boss.pos.z) * Math.min(1, dt * 2.1);
+            boss.pos.y += ((enraged ? 19.5 : 22.5) + Math.sin(tSec * 1.9) * 2.4 - boss.pos.y) * Math.min(1, dt * 2.0);
+          }
           boss.root.position.copy(boss.pos);
           boss.root.lookAt(targetPos.x, 1.5, targetPos.z);
+
+          // Live Hull Damage Smoke (<55% HP) & Burning Turbine Fire Plumes (<28% HP)!
+          if (hpFrac < 0.55) {
+            boss.smokeAcc += dt;
+            const rate = hpFrac < 0.28 ? 0.055 : 0.11;
+            if (boss.smokeAcc >= rate) {
+              boss.smokeAcc = 0;
+              const isFire = hpFrac < 0.28 && Math.random() < 0.52;
+              const fm = new THREE.Mesh(dmgPuffGeo, new THREE.MeshBasicMaterial({
+                color: isFire ? (Math.random() < 0.5 ? 0xff771a : 0xffcc33) : 0x1e222b,
+                transparent: true, opacity: isFire ? 0.92 : 0.62, depthWrite: false,
+                blending: isFire ? THREE.AdditiveBlending : THREE.NormalBlending
+              }));
+              const side = Math.random() < 0.5 ? -2.4 : 2.4;
+              fm.position.set(boss.pos.x + side + (Math.random() - 0.5) * 1.2, boss.pos.y + 1.0, boss.pos.z + (Math.random() - 0.5) * 1.5);
+              fm.scale.setScalar(isFire ? 0.75 : 1.05);
+              directorGroup.add(fm);
+              bossDamageFx.push({ mesh: fm, vy: isFire ? 3.5 : 5.2, life: isFire ? 0.45 : 1.05, maxLife: isFire ? 0.45 : 1.05 });
+            }
+          }
 
           // Phase Threshold EMP Shockwave + Elite Reinforcements (< 68% & < 32% HP)!
           if (!boss.phase2Done && boss.hp <= boss.maxHp * 0.68) {
@@ -617,6 +733,16 @@
           }
         }
         if (ew.radius >= ew.maxRadius) { directorGroup.remove(ew.mesh); ew.mesh.material.dispose(); empWaves.splice(i, 1); }
+      }
+
+      // 3B) Step Live Boss Damage Smoke & Fire Embers!
+      for (let i = bossDamageFx.length - 1; i >= 0; i--) {
+        const fx = bossDamageFx[i];
+        fx.life -= dt;
+        fx.mesh.position.y += fx.vy * dt;
+        fx.mesh.scale.addScalar(dt * 1.8);
+        if (fx.mesh.material) fx.mesh.material.opacity = Math.max(0, (fx.life / fx.maxLife) * 0.72);
+        if (fx.life <= 0) { directorGroup.remove(fx.mesh); if (fx.mesh.material) fx.mesh.material.dispose(); bossDamageFx.splice(i, 1); }
       }
 
       // 3) Update Telegraphed Boss Missile Strikes!

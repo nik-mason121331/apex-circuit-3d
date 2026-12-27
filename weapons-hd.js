@@ -228,28 +228,28 @@
 
     const ATTACHMENT_CATALOG = [
       // Muzzle (4)
-      { id: 'suppressor',  slot: 'muzzle',      name: '소음기',          price: 90,  recoilMult: 0.80, suppressed: true },
-      { id: 'compensator', slot: 'muzzle',      name: '보정기',          price: 80,  recoilMult: 0.65, spreadMult: 0.82 },
-      { id: 'flashhider',  slot: 'muzzle',      name: '소염기',          price: 65,  recoilMult: 0.82, spreadMult: 0.88 },
-      { id: 'muzzlebrake', slot: 'muzzle',      name: '머즐 브레이크',    price: 115, recoilMult: 0.52, spreadMult: 0.90 },
+      { id: 'suppressor',  slot: 'muzzle',      name: '소음기',          price: 90,  recoilMult: 0.80, suppressed: true, summary: '저소음 · 반동 -20%' },
+      { id: 'compensator', slot: 'muzzle',      name: '보정기',          price: 80,  recoilMult: 0.65, spreadMult: 0.82, summary: '반동 -35% · 집탄 +18%' },
+      { id: 'flashhider',  slot: 'muzzle',      name: '소염기',          price: 65,  recoilMult: 0.82, spreadMult: 0.88, summary: '반동 -18% · 집탄 +12%' },
+      { id: 'muzzlebrake', slot: 'muzzle',      name: '머즐 브레이크',    price: 115, recoilMult: 0.52, spreadMult: 0.90, summary: '반동 -48% · 집탄 +10%' },
       // Optic (5) — mutually exclusive in optic slot!
-      { id: 'reddot',      slot: 'optic',       name: '레드닷',          price: 70,  adsFovDelta: -8, adsSpeedMult: 1.35 },
-      { id: 'holo',        slot: 'optic',       name: '홀로그램',        price: 85,  adsFovDelta: -10, adsSpeedMult: 1.25 },
-      { id: 'acog4x',      slot: 'optic',       name: '4배율 스코프',     price: 130, adsFovOverride: 24 },
-      { id: 'scope8x',     slot: 'optic',       name: '8배율 스코프',     price: 190, adsFovOverride: 15 },
-      { id: 'scope16x',    slot: 'optic',       name: '16배율 스코프',    price: 280, adsFovOverride: 9 },
+      { id: 'reddot',      slot: 'optic',       name: '레드닷',          price: 70,  adsFovDelta: -8, adsSpeedMult: 1.35, summary: '조준 속도 +35% · 근중거리' },
+      { id: 'holo',        slot: 'optic',       name: '홀로그램',        price: 85,  adsFovDelta: -10, adsSpeedMult: 1.25, summary: '광시야 조준 · 속도 +25%' },
+      { id: 'acog4x',      slot: 'optic',       name: '4배율 스코프',     price: 130, adsFovOverride: 24, summary: '4× ACOG 쉐브론 광학' },
+      { id: 'scope8x',     slot: 'optic',       name: '8배율 스코프',     price: 190, adsFovOverride: 15, summary: '8× 밀도트 정밀 저격' },
+      { id: 'scope16x',    slot: 'optic',       name: '16배율 스코프',    price: 280, adsFovOverride: 9,  summary: '16× 초장거리 거리계' },
       // Underbarrel (4)
-      { id: 'vgrip',       slot: 'underbarrel', name: '수직 손잡이',      price: 75,  spreadMult: 0.58, recoilMult: 0.86 },
-      { id: 'agrip',       slot: 'underbarrel', name: '앵글 그립',        price: 85,  adsSpeedMult: 1.38, recoilMult: 0.90 },
-      { id: 'laser',       slot: 'underbarrel', name: '전술 레이저',      price: 95,  spreadMult: 0.42 },
-      { id: 'bipod',       slot: 'underbarrel', name: '접이식 양각대',    price: 110, recoilMult: 0.60, spreadMult: 0.72 },
+      { id: 'vgrip',       slot: 'underbarrel', name: '수직 손잡이',      price: 75,  spreadMult: 0.58, recoilMult: 0.86, summary: '집탄 +42% · 반동 -14%' },
+      { id: 'agrip',       slot: 'underbarrel', name: '앵글 그립',        price: 85,  adsSpeedMult: 1.38, recoilMult: 0.90, summary: '조준 속도 +38% · 반동 -10%' },
+      { id: 'laser',       slot: 'underbarrel', name: '전술 레이저',      price: 95,  spreadMult: 0.42, summary: '지향사격 집탄 +58% · 3D빔' },
+      { id: 'bipod',       slot: 'underbarrel', name: '접이식 양각대',    price: 110, recoilMult: 0.60, spreadMult: 0.72, summary: '반동 -40% · 집탄 +28%' },
       // Stock (2)
-      { id: 'tacstock',    slot: 'stock',       name: '전술 개머리판',    price: 90,  adsSpeedMult: 1.30, recoilMult: 0.82 },
-      { id: 'heavystock',  slot: 'stock',       name: '저격용 개머리판',  price: 135, recoilMult: 0.64, spreadMult: 0.78 },
+      { id: 'tacstock',    slot: 'stock',       name: '전술 개머리판',    price: 90,  adsSpeedMult: 1.30, recoilMult: 0.82, summary: '조준 속도 +30% · 반동 -18%' },
+      { id: 'heavystock',  slot: 'stock',       name: '저격용 개머리판',  price: 135, recoilMult: 0.64, spreadMult: 0.78, summary: '반동 -36% · 집탄 +22%' },
       // Magazine (3)
-      { id: 'extmag',      slot: 'mag',         name: '대용량 탄창',      price: 100, magMult: 1.50 },
-      { id: 'quickmag',    slot: 'mag',         name: '고속 결합 탄창',   price: 95,  reloadMult: 0.62 },
-      { id: 'drum',        slot: 'mag',         name: '60발 드럼 탄창',   price: 180, magMult: 2.00, reloadMult: 1.12 }
+      { id: 'extmag',      slot: 'mag',         name: '대용량 탄창',      price: 100, magMult: 1.50, summary: '장탄 수 +50%' },
+      { id: 'quickmag',    slot: 'mag',         name: '고속 결합 탄창',   price: 95,  reloadMult: 0.62, summary: '재장전 시간 -38%' },
+      { id: 'drum',        slot: 'mag',         name: '60발 드럼 탄창',   price: 180, magMult: 2.00, reloadMult: 1.12, summary: '장탄 수 ×2.0 (초대용량)' }
     ];
 
     const AMMO_CATALOG = [
@@ -1213,14 +1213,16 @@
     function renderWeaponPreviews(mainRenderer) {
       if (!mainRenderer || typeof document === 'undefined') return previewCache;
       try {
-        const W = 320, H = 200;
+        const W = 520, H = 300;
         const pScene = new THREE.Scene();
-        pScene.background = new THREE.Color(0x0b101b);
-        const pCam = new THREE.PerspectiveCamera(34, W / H, 0.02, 20);
-        const keyL = new THREE.DirectionalLight(0xfff5e4, 2.35); keyL.position.set(2.2, 2.8, 2.5);
-        const rimL = new THREE.DirectionalLight(0x38bdf8, 1.45); rimL.position.set(-2.5, 1.5, -2.0);
-        const ambL = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.2);
-        pScene.add(keyL, rimL, ambL);
+        pScene.background = new THREE.Color(0x0c1322);
+        const pCam = new THREE.PerspectiveCamera(32, W / H, 0.02, 20);
+        // 3-Point AAA Tactical Studio Lighting + Subtle Floor Grid Reflection Plane!
+        const keyL = new THREE.DirectionalLight(0xfff6e8, 2.75); keyL.position.set(2.4, 3.0, 2.6);
+        const rimL = new THREE.DirectionalLight(0x38bdf8, 2.10); rimL.position.set(-2.6, 1.8, -2.2);
+        const goldL = new THREE.DirectionalLight(0xfacc15, 0.85); goldL.position.set(1.2, -1.6, 2.4);
+        const ambL = new THREE.HemisphereLight(0xe0f2fe, 0x162033, 1.35);
+        pScene.add(keyL, rimL, goldL, ambL);
 
         const prevTarget = mainRenderer.getRenderTarget();
         const prevSize = new THREE.Vector2();
@@ -1235,18 +1237,19 @@
         mainRenderer.toneMapping = THREE.ACESFilmicToneMapping;
         mainRenderer.outputEncoding = THREE.sRGBEncoding;
 
+        // Generous Studio Framing so Long Weapons (Barrett / RPG-7 / M870) NEVER clip edges!
         const views = [
-          { cam: [0.34, 0.08, -0.02], look: [0, 0.01, -0.02] },   // Pistol
-          { cam: [0.82, 0.14, -0.14], look: [0, 0.02, -0.18] },   // M4A1
-          { cam: [0.85, 0.14, -0.12], look: [0, 0.02, -0.18] },   // M870
-          { cam: [1.18, 0.18, -0.22], look: [0, 0.03, -0.26] },   // Barrett
-          { cam: [0.98, 0.16, -0.18], look: [0, 0.04, -0.22] }    // RPG-7
+          { cam: [0.42, 0.08, -0.02], look: [0, 0.01, -0.03] },   // Pistol M9A3
+          { cam: [1.05, 0.16, -0.14], look: [0, 0.01, -0.18] },   // M4A1
+          { cam: [1.08, 0.16, -0.13], look: [0, 0.01, -0.19] },   // M870
+          { cam: [1.46, 0.20, -0.22], look: [0, 0.02, -0.28] },   // Barrett M82
+          { cam: [1.26, 0.18, -0.18], look: [0, 0.03, -0.22] }    // RPG-7
         ];
 
         for (let id = 0; id < WEAPON_CATALOG.length; id++) {
           const grp = buildWeaponModel(WEAPON_CATALOG[id], false).group;
-          grp.rotation.y = 0.22;
-          grp.rotation.z = -0.05;
+          grp.rotation.y = 0.24;
+          grp.rotation.z = -0.04;
           pScene.add(grp);
           const v = views[id] || views[1];
           pCam.position.set(v.cam[0], v.cam[1], v.cam[2]);
@@ -1258,19 +1261,18 @@
           pScene.remove(grp);
         }
 
-        // Render all 18 Gunsmith Parts + 3 Ammo Types + 2 Utilities + 2 Gear Items!
+        // Render all 18 Gunsmith Parts + 2 Utilities + 2 Gear Items (NO dead ammo renders!)
         const itemKeys = [
           ...ATTACHMENT_CATALOG.map(a => `p_${a.id}`),
-          'a_light', 'a_shell', 'a_heavy',
           'u_frag', 'u_recon', 'g_medkit', 'g_armor'
         ];
         itemKeys.forEach(k => {
           const grp = buildShopItem3D(k);
-          grp.rotation.y = -0.45;
+          grp.rotation.y = -0.44;
           grp.rotation.x = 0.18;
           pScene.add(grp);
-          const dist = (k === 'p_scope16x' || k === 'p_suppressor' || k === 'p_scope8x') ? 0.56 : 0.44;
-          pCam.position.set(0.0, 0.06, dist);
+          const dist = (k === 'p_scope16x' || k === 'p_suppressor' || k === 'p_scope8x') ? 0.68 : 0.52;
+          pCam.position.set(0.0, 0.07, dist);
           pCam.lookAt(0, 0, 0);
           mainRenderer.render(pScene, pCam);
           shopPreviewCache[k] = mainRenderer.domElement.toDataURL('image/png');
