@@ -1585,25 +1585,45 @@
           });
         }
 
-        // Rotate dead-flat side profile (Muzzle -Z -> +X RIGHT, Stock +Z -> -X LEFT) and auto-frame!
+        // Rotate dead-flat side profile (Muzzle -Z -> +X RIGHT, Stock +Z -> -X LEFT) and auto-frame VISIBLE meshes ONLY!
         const holder = new THREE.Group();
         built.group.rotation.y = -Math.PI * 0.5;
         holder.add(built.group);
         holder.updateMatrixWorld(true);
 
-        const box = new THREE.Box3().setFromObject(holder);
-        const size = new THREE.Vector3();
-        const center = new THREE.Vector3();
-        box.getSize(size);
-        box.getCenter(center);
-        built.group.position.sub(center);
+        // Box3.setFromObject includes invisible meshes (like the 36m hidden laser beam!), so expand ONLY over visible meshes!
+        const box = new THREE.Box3();
+        const tmpBox = new THREE.Box3();
+        const isChainVisible = (node) => {
+          let cur = node;
+          while (cur) {
+            if (!cur.visible) return false;
+            cur = cur.parent;
+          }
+          return true;
+        };
+        holder.traverse(obj => {
+          if (!obj.isMesh || !obj.geometry || !isChainVisible(obj)) return;
+          if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+          if (!obj.geometry.boundingBox) return;
+          tmpBox.copy(obj.geometry.boundingBox).applyMatrix4(obj.matrixWorld);
+          box.union(tmpBox);
+        });
 
-        // Compute exact studio camera distance so gun + any long suppressor / 16x scope / drum mag fills frame cleanly!
+        const size = new THREE.Vector3(0.8, 0.25, 0.08);
+        const center = new THREE.Vector3();
+        if (!box.isEmpty()) {
+          box.getSize(size);
+          box.getCenter(center);
+          built.group.position.sub(center);
+        }
+
+        // Compute exact studio camera distance (clamped safely inside pCam near=0.02..far=20!)
         const fovRad = (studioCtx.pCam.fov * Math.PI) / 180;
         const aspect = STUDIO_W / STUDIO_H;
-        const distH = (size.y * 0.62) / Math.tan(fovRad * 0.5);
-        const distW = (size.x * 0.58) / (Math.tan(fovRad * 0.5) * aspect);
-        const dist = Math.max(0.38, Math.max(distH, distW));
+        const distH = (Math.max(0.14, size.y) * 0.64) / Math.tan(fovRad * 0.5);
+        const distW = (Math.max(0.28, size.x) * 0.58) / (Math.tan(fovRad * 0.5) * aspect);
+        const dist = Math.max(0.42, Math.min(2.2, Math.max(distH, distW)));
 
         const url = captureStudioModel(studioCtx, holder, [0, 0.005, dist], [0, 0, 0]);
         if (url) {
