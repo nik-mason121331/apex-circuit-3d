@@ -3631,12 +3631,13 @@
           return;
         }
 
-        // Armory Tab Quick Shortcuts: [1] Weapons / [2] Parts / [3] Gear / [B/Tab] Close!
+        // Armory Tab Quick Shortcuts: [1] Weapons / [2] Parts / [3] Gunsmith Attach / [4] Gear / [B/Tab] Close!
         if (gameScreen === 'race' && fpsSystem && fpsSystem.fps.armoryOpen) {
           if ((code === 'KeyB' || code === 'Tab') && !e.repeat) { e.preventDefault(); fpsSystem.toggleArmory(); return; }
           if (code === 'Digit1' && !e.repeat) { fpsSystem.setArmoryTab('weapons'); return; }
           if (code === 'Digit2' && !e.repeat) { fpsSystem.setArmoryTab('parts'); return; }
-          if (code === 'Digit3' && !e.repeat) { fpsSystem.setArmoryTab('gear'); return; }
+          if (code === 'Digit3' && !e.repeat) { fpsSystem.setArmoryTab('attach'); return; }
+          if (code === 'Digit4' && !e.repeat) { fpsSystem.setArmoryTab('gear'); return; }
           return;
         }
 
@@ -4291,8 +4292,9 @@
             audio.boostGain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.05);
           }
           if (fpsSystem) {
-            // Slower, rewarding tactical economy: start with 60P (earn M4A1/parts through combat!)
-            if ((player.points || 0) < 60) { player.points = 60; saveProfile(); }
+            // Every match starts cleanly at 0 P — earn weapons & attachments through combat!
+            player.points = 0;
+            syncEconomyUI();
             const chosenKind = (mp.inRace && mp.mpMapKind) ? mp.mpMapKind : state.mapKind;
             activeArenaImpl = (chosenKind === 'sector8' && sector8Arena) ? sector8Arena : urbanArena;
             syncEnvMap();
@@ -4563,7 +4565,7 @@
         const btn = e.target && e.target.closest ? e.target.closest('button') : null;
         if (!btn) return;
         if (btn.id && (btn.id.startsWith('mfps-') || btn.id === 'btn-close-armory' || btn.id === 'btn-pause-resume')) return;
-        if (btn.classList && (btn.classList.contains('arm-card') || btn.classList.contains('gs-part-card') || btn.classList.contains('util-buy-card'))) return;
+        if (btn.classList && (btn.classList.contains('arm-card') || btn.classList.contains('gs-part-card') || btn.classList.contains('util-buy-card') || btn.classList.contains('shop-tile') || btn.classList.contains('gs-hotspot') || btn.classList.contains('gs-drawer-item'))) return;
         initAudio();
         const _s = fpsSystem && fpsSystem.getSoundEngine ? fpsSystem.getSoundEngine() : null;
         if (_s && _s.playUiClick) _s.playUiClick();

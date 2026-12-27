@@ -6101,3 +6101,386 @@
     body.in-game #mobile-fps-controls .mfps-btn.gold {
       border-color: var(--hazard) !important; color: var(--hazard-hi) !important;
     }
+
+
+    /* =========================================================================
+       v30.0 INTERACTIVE GUNSMITH WORKBENCH ([3] 총기 부착)
+       - Side-Profile Center Stage w/ Smooth Camera Zoom-In
+       - Danger-Red Pulsing Hotspots when Compatible Owned Parts Exist
+       - Cascading "좌라락" Staggered Attachment Drawer Beside Zoomed Slot
+       - Right-Side Owned Parts Locker w/ Exact Counts & Smooth Drag-and-Drop
+       ========================================================================= */
+    .armory-mode-tab.attach-tab:not(.active) {
+      border-color: var(--danger) !important;
+      color: #fca5a5 !important;
+    }
+
+    .armory-attach-workspace {
+      flex: 1; min-height: 0;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .gs-topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 10px 14px;
+      background: var(--brushed-dark);
+      border: 1.5px solid var(--metal-edge);
+      border-left: 4px solid var(--hazard);
+      box-shadow: var(--bevel-in);
+    }
+    .gs-body {
+      flex: 1; min-height: 0;
+      display: grid; grid-template-columns: 1fr 315px; gap: 14px;
+    }
+    @media (max-width: 900px) {
+      .gs-body { grid-template-columns: 1fr; grid-template-rows: 1fr 220px; }
+    }
+
+    /* Center Weapon Side-Profile Workbench Stage */
+    .gs-center-stage {
+      position: relative; overflow: hidden; min-height: 360px;
+      display: flex; align-items: center; justify-content: center;
+      background:
+        radial-gradient(circle at 50% 48%, rgba(255,255,255,0.045) 0%, transparent 62%),
+        radial-gradient(#060709 1.6px, transparent 1.6px) 0 0 / 14px 14px,
+        repeating-linear-gradient(90deg, rgba(224,161,0,0.03) 0 1px, transparent 1px 64px),
+        repeating-linear-gradient(0deg, rgba(224,161,0,0.03) 0 1px, transparent 1px 64px),
+        linear-gradient(180deg, #16191e 0%, #0d0f12 100%);
+      border: 2px solid var(--metal-edge);
+      border-top: 4px solid var(--hazard);
+      box-shadow: var(--bevel-in);
+    }
+    .gs-stage-hud-tl {
+      position: absolute; left: 14px; top: 12px; z-index: 6; pointer-events: none;
+      display: flex; flex-direction: column; gap: 3px;
+    }
+    .gs-st-code {
+      font-family: var(--font-display); font-size: 13px; font-weight: 800;
+      letter-spacing: 0.14em; color: var(--hazard-hi);
+    }
+    .gs-st-hint {
+      font-size: 11.5px; font-weight: 700; color: var(--steel-txt);
+    }
+    .gs-zoom-reset {
+      position: absolute; left: 14px; bottom: 14px; z-index: 12;
+      padding: 8px 16px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--brushed-steel);
+      border: 1.5px solid var(--hazard);
+      color: var(--hazard-hi);
+      font-family: var(--font-kr); font-size: 13px; font-weight: 900;
+      box-shadow: var(--bevel-out);
+    }
+    .gs-zoom-reset:hover { background: var(--hazard); color: #0b0d0f; }
+
+    /* Hardware-Accelerated Smooth Camera Zoom Layer */
+    .gs-zoom-layer {
+      position: relative;
+      width: min(86%, 780px);
+      aspect-ratio: 520 / 300;
+      transform-origin: center center;
+      transition: transform 0.52s cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: transform;
+    }
+    .gs-side-img {
+      width: 100%; height: 100%; object-fit: contain; display: block;
+      filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.85));
+      pointer-events: none; user-select: none;
+    }
+
+    /* 5 Interactive Attachment Mount Points */
+    .gs-hotspot {
+      position: absolute; transform: translate(-50%, -50%);
+      width: 34px; height: 34px; padding: 0;
+      background: transparent; border: none; cursor: pointer; z-index: 5;
+      display: flex; align-items: center; justify-content: center;
+      transition: opacity 0.2s ease, transform 0.18s ease;
+    }
+    .gs-center-stage.is-zoomed .gs-hotspot:not(.is-selected) { opacity: 0.34; }
+    .gs-hotspot.drop-dim { opacity: 0.22; }
+    .gs-hs-ring {
+      position: absolute; inset: 0;
+      border: 2px solid #59616d;
+      background: rgba(14, 17, 21, 0.72);
+      transform: rotate(45deg);
+      transition: all 0.18s ease;
+    }
+    .gs-hs-core {
+      position: relative; width: 8px; height: 8px;
+      background: #8a929e;
+      transition: all 0.18s ease;
+    }
+    .gs-hs-tag {
+      position: absolute; top: calc(100% + 7px); left: 50%; transform: translateX(-50%);
+      white-space: nowrap; pointer-events: none;
+      display: flex; flex-direction: column; align-items: center; gap: 1px;
+      padding: 3px 8px;
+      background: rgba(11, 13, 16, 0.92);
+      border: 1px solid #3f4650;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.85);
+    }
+    .gs-hs-tag b {
+      font-family: var(--font-kr); font-size: 10.5px; font-weight: 900; color: var(--chalk);
+    }
+    .gs-hs-tag i {
+      font-style: normal; font-size: 9.5px; font-weight: 700; color: var(--steel-muted);
+    }
+    .gs-center-stage.is-zoomed .gs-hs-tag {
+      transform: translateX(-50%) scale(0.58);
+      transform-origin: top center;
+    }
+
+    /* Mounted State (Amber Lock) */
+    .gs-hotspot.is-mounted .gs-hs-ring { border-color: var(--hazard); background: rgba(42, 31, 8, 0.82); }
+    .gs-hotspot.is-mounted .gs-hs-core { background: var(--hazard-hi); }
+    .gs-hotspot.is-mounted .gs-hs-tag { border-color: var(--hazard-dim); }
+    .gs-hotspot.is-mounted .gs-hs-tag i { color: var(--hazard-hi); }
+
+    /* DANGER RED HIGHLIGHT when Player Owns Compatible Part(s) for This Mount Slot! */
+    .gs-hotspot.has-available .gs-hs-ring {
+      border-color: #ef4444;
+      background: rgba(153, 27, 27, 0.42);
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.28);
+      animation: gsRedPulse 1.35s ease-in-out infinite;
+    }
+    .gs-hotspot.has-available .gs-hs-core {
+      background: #ef4444;
+      width: 10px; height: 10px;
+    }
+    .gs-hotspot.has-available .gs-hs-tag {
+      border-color: #dc2626;
+      border-left: 3px solid #ef4444;
+    }
+    .gs-hotspot.has-available .gs-hs-tag b { color: #fca5a5; }
+    .gs-hotspot.has-available:not(.is-mounted) .gs-hs-tag i { color: #f87171; }
+    @keyframes gsRedPulse {
+      0%, 100% { transform: rotate(45deg) scale(1); box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.35); }
+      50%      { transform: rotate(45deg) scale(1.18); box-shadow: 0 0 0 8px rgba(239, 68, 68, 0.08); }
+    }
+
+    /* Selected / Zoomed Hotspot */
+    .gs-hotspot.is-selected .gs-hs-ring {
+      border-color: var(--hazard-hi) !important;
+      border-width: 2.5px;
+      transform: rotate(45deg) scale(1.22);
+      animation: none;
+    }
+    .gs-hotspot.is-selected .gs-hs-core { background: var(--hazard-hi) !important; }
+
+    /* Drag-and-Drop Magnetic Target Highlight */
+    .gs-hotspot.drop-target { opacity: 1 !important; z-index: 9; }
+    .gs-hotspot.drop-target .gs-hs-ring {
+      border-color: #ef4444 !important;
+      background: rgba(220, 38, 38, 0.48) !important;
+      transform: rotate(45deg) scale(1.45) !important;
+      box-shadow: 0 0 0 10px rgba(220, 38, 38, 0.22) !important;
+      animation: none !important;
+    }
+    .gs-hotspot.drop-hover .gs-hs-ring {
+      border-color: var(--hazard-hi) !important;
+      background: rgba(224, 161, 0, 0.55) !important;
+      transform: rotate(45deg) scale(1.65) !important;
+      box-shadow: 0 0 0 12px rgba(224, 161, 0, 0.30) !important;
+    }
+    .gs-hotspot.lock-flash .gs-hs-ring {
+      animation: gsLockSnap 0.42s ease-out !important;
+    }
+    @keyframes gsLockSnap {
+      0%   { transform: rotate(45deg) scale(1.9); border-color: #ffffff; background: rgba(242, 183, 5, 0.85); }
+      100% { transform: rotate(45deg) scale(1); }
+    }
+
+    /* Cascading "좌라락" Staggered Slide-In Attachment Drawer Beside Zoomed Slot! */
+    .gs-slot-drawer {
+      position: absolute; right: 16px; top: 50%; transform: translateY(-50%);
+      width: min(310px, 46%); max-height: calc(100% - 28px);
+      display: none; flex-direction: column; gap: 8px;
+      z-index: 15; pointer-events: auto;
+      padding: 12px;
+      background: var(--brushed-dark);
+      border: 2px solid var(--hazard);
+      border-left: 6px solid var(--danger-hi);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.92);
+    }
+    .gs-slot-drawer.open {
+      display: flex;
+      animation: gsDrawerIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes gsDrawerIn {
+      0%   { opacity: 0; transform: translate(26px, -50%); }
+      100% { opacity: 1; transform: translate(0, -50%); }
+    }
+    .gs-drawer-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding-bottom: 8px; border-bottom: 1px solid #353b44;
+    }
+    .gs-dh-tag {
+      display: block; font-family: var(--font-mono); font-size: 9.5px;
+      letter-spacing: 0.16em; color: var(--danger-hi);
+    }
+    .gs-drawer-head h3 {
+      margin: 2px 0 0; font-family: var(--font-kr); font-size: 15px; font-weight: 900; color: var(--chalk);
+    }
+    .gs-drawer-close {
+      width: 28px; height: 28px; cursor: pointer;
+      background: #171a1f; border: 1px solid var(--metal-edge); color: var(--chalk);
+      font-weight: 900;
+    }
+    .gs-drawer-close:hover { border-color: var(--danger-hi); color: #fca5a5; }
+    .gs-drawer-list {
+      overflow-y: auto; display: flex; flex-direction: column; gap: 7px; padding-right: 2px;
+    }
+    .gs-drawer-item {
+      display: flex; align-items: center; gap: 10px;
+      width: 100%; padding: 8px 10px; text-align: left; cursor: pointer;
+      background: var(--brushed-steel);
+      border: 1.5px solid #444b55;
+      color: var(--chalk);
+      opacity: 0;
+      animation: gsCascadeItem 0.30s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation-delay: calc(var(--i, 0) * 48ms);
+      transition: border-color 0.14s ease, transform 0.12s ease;
+    }
+    @keyframes gsCascadeItem {
+      0%   { opacity: 0; transform: translateX(22px) scale(0.96); }
+      100% { opacity: 1; transform: translateX(0) scale(1); }
+    }
+    .gs-drawer-item:hover {
+      border-color: var(--hazard); transform: translateX(-3px);
+    }
+    .gs-drawer-item.mounted {
+      border-color: var(--hazard);
+      border-left: 4px solid var(--hazard-hi);
+      background: linear-gradient(180deg, #2b2514 0%, #19160e 100%);
+    }
+    .gs-drawer-item.detach {
+      border-color: var(--danger);
+      background: linear-gradient(180deg, #2d1212 0%, #1b0b0b 100%);
+    }
+    .gs-di-x {
+      width: 44px; height: 32px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; font-weight: 900; color: #f87171;
+      background: #140808; border: 1px solid #7f1d1d;
+    }
+    .gs-di-thumb {
+      width: 54px; height: 36px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(#07080a 1.4px, transparent 1.4px) 0 0 / 8px 8px, #121519;
+      border: 1px solid #353b44; padding: 2px;
+    }
+    .gs-di-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .gs-di-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .gs-di-info strong { font-size: 13px; font-weight: 900; color: var(--chalk); }
+    .gs-di-info small { font-size: 10.5px; color: var(--steel-txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gs-di-cnt {
+      padding: 3px 7px; font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+      background: #0d0f12; border: 1px solid var(--hazard-dim); color: var(--hazard-hi);
+      flex-shrink: 0;
+    }
+    .gs-drawer-item.mounted .gs-di-cnt {
+      background: var(--hazard); color: #0b0d0f; border-color: transparent; font-weight: 900;
+    }
+    .gs-drawer-empty {
+      padding: 14px 10px; text-align: center;
+      display: flex; flex-direction: column; gap: 10px; align-items: center;
+      font-size: 12.5px; color: var(--steel-txt);
+      opacity: 0; animation: gsCascadeItem 0.25s ease forwards;
+    }
+    .gs-go-shop-btn {
+      padding: 8px 14px; cursor: pointer;
+      background: linear-gradient(180deg, #e5a500 0%, #b88100 100%);
+      border: 1px solid #f5cc4d; color: #0b0d0f;
+      font-family: var(--font-kr); font-size: 12px; font-weight: 900;
+    }
+
+    /* Right-Side Owned Parts Locker Panel */
+    .gs-right-inv {
+      display: flex; flex-direction: column; min-height: 0;
+      background: var(--brushed-dark);
+      border: 1.5px solid var(--metal-edge);
+      border-top: 4px solid var(--danger);
+      box-shadow: var(--bevel-out);
+    }
+    .gs-inv-head {
+      padding: 12px 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      border-bottom: 1.5px solid #30353e;
+      background: linear-gradient(180deg, #1d2126 0%, #14171b 100%);
+    }
+    .gs-ih-tag {
+      display: block; font-family: var(--font-mono); font-size: 9.5px;
+      letter-spacing: 0.16em; color: var(--hazard-hi);
+    }
+    .gs-inv-head h3 {
+      margin: 2px 0 0; font-family: var(--font-kr); font-size: 15px; font-weight: 900; color: var(--chalk);
+    }
+    .gs-inv-meta {
+      padding: 4px 8px; font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+      background: #0d0f12; border: 1px solid #444b55; color: var(--hazard-hi);
+    }
+    .gs-inv-list {
+      flex: 1; overflow-y: auto; padding: 10px;
+      display: flex; flex-direction: column; gap: 8px;
+      scrollbar-width: thin; scrollbar-color: #49505a #0f1114;
+    }
+    .gs-inv-empty {
+      margin: auto; padding: 20px 14px; text-align: center;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      color: var(--steel-txt); font-size: 13px;
+    }
+    .gs-ie-icon { font-size: 26px; color: var(--danger-hi); }
+    .gs-inv-empty small { font-size: 11.5px; color: var(--steel-muted); line-height: 1.45; }
+
+    .gs-inv-card {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 10px; cursor: grab; touch-action: none;
+      background: var(--brushed-steel);
+      border: 1.5px solid #3f4650;
+      border-left: 4px solid var(--danger);
+      box-shadow: var(--bevel-out);
+      transition: transform 0.12s ease, border-color 0.14s ease;
+    }
+    .gs-inv-card:hover {
+      border-color: var(--hazard);
+      transform: translateX(-3px);
+    }
+    .gs-inv-card:active { cursor: grabbing; }
+    .gs-inv-card.mounted {
+      border-left-color: var(--hazard-hi);
+      border-color: var(--hazard-dim);
+      background: linear-gradient(180deg, #272214 0%, #17150e 100%);
+    }
+    .gs-ic-thumb {
+      width: 64px; height: 42px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(#060709 1.4px, transparent 1.4px) 0 0 / 8px 8px, #101317;
+      border: 1px solid #353b44; padding: 2px;
+    }
+    .gs-ic-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+    .gs-ic-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .gs-ic-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .gs-ic-slot {
+      font-size: 10px; font-weight: 800; color: #fca5a5;
+      background: #2a1010; border: 1px solid #7f1d1d; padding: 1px 6px;
+    }
+    .gs-inv-card.mounted .gs-ic-slot { color: var(--hazard-hi); background: #261d09; border-color: var(--hazard-dim); }
+    .gs-ic-count {
+      font-family: var(--font-mono); font-size: 13px; font-weight: 900; color: var(--hazard-hi);
+    }
+    .gs-ic-name { font-size: 13px; font-weight: 900; color: var(--chalk); }
+    .gs-ic-sub { font-size: 10.5px; color: var(--steel-txt); }
+
+    /* Floating Heavy-Metal Drag Ghost Following Pointer */
+    #gs-drag-ghost {
+      position: fixed; z-index: 200; pointer-events: none;
+      transform: translate(-50%, -50%) scale(1.04);
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 12px;
+      background: rgba(18, 21, 25, 0.96);
+      border: 2px solid var(--hazard-hi);
+      border-left: 5px solid #ef4444;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.9);
+    }
+    #gs-drag-ghost img { width: 58px; height: 38px; object-fit: contain; display: block; }
+    #gs-drag-ghost b { display: block; font-size: 13px; font-weight: 900; color: var(--chalk); }
+    #gs-drag-ghost small { display: block; font-size: 10.5px; font-weight: 700; color: #f87171; }

@@ -1371,6 +1371,38 @@
       if (!rig) return '';
       const A3D = window.ApexAssets3D;
 
+      // Dedicated flat side-profile render (Stock LEFT, Muzzle RIGHT) for Interactive Gunsmith Workbench!
+      if (key.startsWith('side_w')) {
+        const wKey = key.slice(5); // 'w0'..'w4'
+        const id = Number(wKey.slice(1));
+        if (A3D && A3D.has(wKey)) {
+          const spec = A3D.MANIFEST[wKey];
+          const glb = A3D.cloneNormalized(wKey, {
+            targetLen: id === 0 ? 0.44 : 0.78,
+            rotY: Math.PI * 0.5 // +Z muzzle -> +X (RIGHT), -Z stock -> -X (LEFT)
+          });
+          if (glb) {
+            const dist = id === 0 ? 0.72 : 1.06;
+            const url = captureStudioModel(rig, glb, [0, 0.01, dist], [0, 0, 0]);
+            if (url) { shopPreviewCache[key] = url; return url; }
+          }
+        }
+        // Fallback procedural dead-flat side profile (muzzle -Z rotated -PI/2 -> +X RIGHT!)
+        const grp = buildWeaponModel(WEAPON_CATALOG[id], false).group;
+        grp.rotation.y = -Math.PI * 0.5;
+        const pViews = [
+          { cam: [0.02, 0.01, 0.46], look: [0.02, 0.0, 0] },
+          { cam: [0.16, 0.02, 1.12], look: [0.16, 0.01, 0] },
+          { cam: [0.18, 0.02, 1.14], look: [0.18, 0.01, 0] },
+          { cam: [0.24, 0.03, 1.50], look: [0.24, 0.02, 0] },
+          { cam: [0.20, 0.03, 1.32], look: [0.20, 0.03, 0] }
+        ];
+        const pv = pViews[id] || pViews[1];
+        const url = captureStudioModel(rig, grp, pv.cam, pv.look);
+        if (url) shopPreviewCache[key] = url;
+        return url;
+      }
+
       // 1) If real high-detail PBR GLB asset is loaded, photograph THAT in the transparent steel studio!
       if (A3D && A3D.has(key)) {
         const spec = A3D.MANIFEST[key];
@@ -1423,6 +1455,7 @@
       try {
         const allKeys = [
           ...WEAPON_CATALOG.map(w => `w${w.id}`),
+          ...WEAPON_CATALOG.map(w => `side_w${w.id}`),
           ...ATTACHMENT_CATALOG.map(a => `p_${a.id}`),
           'u_frag', 'u_recon', 'g_medkit', 'g_armor'
         ];
@@ -1447,6 +1480,7 @@
           try {
             if (key !== 'p_helmet') {
               renderSingleShopKey(mainRenderer, key);
+              if (key.startsWith('w')) renderSingleShopKey(mainRenderer, `side_${key}`);
               notifyPreviewListeners();
             }
           } catch (e) {}

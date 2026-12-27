@@ -150,11 +150,13 @@
       ejectVelZ: 0,
       fovKick: 0,
 
-      // Shared Gunsmith Parts Inventory + Per-Weapon 5-Slot Mounts (muzzle, optic, underbarrel, stock, mag)!
+      // Shared Gunsmith Parts Inventory (Exact Quantity per Part!) + Per-Weapon 5-Slot Mounts + Interactive Workbench!
       ownedParts: new Set(),
+      partCounts: {},
       equippedAttachments: weaponsHD.WEAPON_CATALOG.map(() => ({ muzzle: null, optic: null, underbarrel: null, stock: null, mag: null })),
       shopTab: 'weapons',
       gunsmithWeaponId: 0,
+      gunsmithZoomSlot: null,
 
       // v18.0 2 Tactical Utilities (Frag + Recon) + Knife Melee + Recon Scan + Directional Damage + Kill Streak!
       utilities: { frag: 2, recon: 2 },
@@ -2617,35 +2619,101 @@
       };
     }
 
-    function buyOrToggleAttachment(wId, attId) {
-      if (!fps.ownedWeapons.has(wId)) return false;
+    function getPartOwnedCount(attId) {
+      return (fps.partCounts && fps.partCounts[attId]) || 0;
+    }
+
+    function getPartUsedCount(attId) {
+      let c = 0;
+      for (let i = 0; i < fps.equippedAttachments.length; i++) {
+        const eq = fps.equippedAttachments[i];
+        if (!eq) continue;
+        if (Object.values(eq).includes(attId)) c++;
+      }
+      return c;
+    }
+
+    function buyPartUnit(attId) {
       const cat = weaponsHD.ATTACHMENT_CATALOG || [];
       const part = cat.find(x => x.id === attId);
       if (!part) return false;
+      const curPts = getPoints ? getPoints() : 0;
+      if (curPts < part.price) { if (sfx) sfx.playDryFire(); return false; }
+      if (onSpendPoints && !onSpendPoints(part.price)) return false;
+      fps.partCounts[attId] = (fps.partCounts[attId] || 0) + 1;
+      fps.ownedParts.add(attId);
+      if (sfx) sfx.playPurchase();
+      flashArmorySpend(part.price);
+      updateFPSHud();
+      renderArmoryGrid(`p_${attId}`);
+      return true;
+    }
+
+    function applyWeaponAttachmentSideEffects(wId, partId) {
       const eq = fps.equippedAttachments[wId];
-
-      // Shared Parts Inventory: buy ONCE, equip freely onto ANY of your weapons (mutually exclusive within same slot only)!
-      if (!fps.ownedParts.has(attId)) {
-        const curPts = getPoints ? getPoints() : 0;
-        if (curPts < part.price) { if (sfx) sfx.playDryFire(); return false; }
-        if (onSpendPoints && !onSpendPoints(part.price)) return false;
-        fps.ownedParts.add(attId);
-        eq[part.slot] = attId;
-        if (sfx) sfx.playPurchase();
-      } else {
-        eq[part.slot] = (eq[part.slot] === attId) ? null : attId;
-        if (sfx) sfx.playEquipSfx();
-      }
-
       const mods = getWeaponMods(wId);
       if (fps.mags[wId] > mods.magSize) fps.mags[wId] = mods.magSize;
-      if ((part.id === 'extmag' || part.id === 'drum') && eq.mag === part.id) fps.mags[wId] = mods.magSize;
+      if ((partId === 'extmag' || partId === 'drum') && eq.mag === partId) fps.mags[wId] = mods.magSize;
       if (wId === fps.weaponIdx && currentVM && weaponsHD.applyAttachmentsToModel) {
         weaponsHD.applyAttachmentsToModel(currentVM, eq);
         fps.ammo = fps.mags[wId];
       }
       updateFPSHud();
-      renderArmoryGrid();
+    }
+
+    function equipPartOnWeapon(wId, attId) {
+      if (!fps.ownedWeapons.has(wId)) return false;
+      const cat = weaponsHD.ATTACHMENT_CATALOG || [];
+      const part = cat.find(x => x.id === attId);
+      if (!part) return false;
+      const owned = getPartOwnedCount(attId);
+      if (owned <= 0) { if (sfx) sfx.playDryFire(); return false; }
+      const eq = fps.equippedAttachments[wId];
+      if (eq[part.slot] === attId) return true;
+
+      // If all owned copies are mounted on other weapons, cleanly transfer 1 copy from another weapon!
+      if (getPartUsedCount(attId) >= owned) {
+        for (let i = 0; i < fps.equippedAttachments.length; i++) {
+          if (i === wId) continue;
+          if (fps.equippedAttachments[i][part.slot] === attId) {
+            fps.equippedAttachments[i][part.slot] = null;
+            applyWeaponAttachmentSideEffects(i, null);
+            break;
+          }
+        }
+      }
+
+      eq[part.slot] = attId;
+      if (sfx) sfx.playEquipSfx();
+      applyWeaponAttachmentSideEffects(wId, attId);
+      return true;
+    }
+
+    function detachSlotOnWeapon(wId, slot) {
+      if (!fps.ownedWeapons.has(wId)) return false;
+      const eq = fps.equippedAttachments[wId];
+      if (!eq || !eq[slot]) return false;
+      eq[slot] = null;
+      if (sfx) sfx.playAimSfx(false);
+      applyWeaponAttachmentSideEffects(wId, null);
+      return true;
+    }
+
+    function buyOrToggleAttachment(wId, attId) {
+      if (!fps.ownedWeapons.has(wId)) return false;
+      const cat = weaponsHD.ATTACHMENT_CATALOG || [];
+      const part = cat.find(x => x.id === attId);
+      if (!part) return false;
+      if (getPartOwnedCount(attId) <= 0) {
+        if (!buyPartUnit(attId)) return false;
+        equipPartOnWeapon(wId, attId);
+        renderArmoryGrid(`p_${attId}`);
+        return true;
+      }
+      const eq = fps.equippedAttachments[wId];
+      if (eq[part.slot] === attId) detachSlotOnWeapon(wId, part.slot);
+      else equipPartOnWeapon(wId, attId);
+      renderArmoryGrid(`p_${attId}`);
       return true;
     }
 
@@ -2843,8 +2911,9 @@
       fps.maxDashCharges = 2; fps.dashCharges = 2; fps.dashTimer = 0; fps.dashInvuln = 0;
       fps.slideTimer = 0; fps.maxAirJumps = 1; fps.airJumpsLeft = 1; fps.fovKick = 0;
       fps.ownedParts = new Set();
+      fps.partCounts = {};
       fps.equippedAttachments = weaponsHD.WEAPON_CATALOG.map(() => ({ muzzle: null, optic: null, underbarrel: null, stock: null, mag: null }));
-      fps.shopTab = 'weapons'; fps.gunsmithWeaponId = 0;
+      fps.shopTab = 'weapons'; fps.gunsmithWeaponId = 0; fps.gunsmithZoomSlot = null;
       fps.utilities = { frag: 2, recon: 2 };
       fps.reconTimer = 0; fps.flashBlind = 0; fps.knifeTimer = 0; fps.knifeCd = 0;
       fps.dirDmgTimer = 0; fps.killStreakCount = 0; fps.killStreakTimer = 0; fps.breachCleared = 0;
@@ -3452,30 +3521,471 @@
     function buyAmmoPool() { return false; }
     function buyAllAmmo() { return false; }
 
+    // Exact Side-Profile Attachment Anchor Coordinates (Stock LEFT -> Muzzle RIGHT) per Weapon!
+    const GUNSMITH_ANCHORS = {
+      0: { muzzle: { x: 75, y: 37 }, optic: { x: 47, y: 28 }, underbarrel: { x: 61, y: 50 }, stock: { x: 24, y: 42 }, mag: { x: 35, y: 74 } },
+      1: { muzzle: { x: 87, y: 43 }, optic: { x: 48, y: 30 }, underbarrel: { x: 67, y: 51 }, stock: { x: 16, y: 46 }, mag: { x: 52, y: 69 } },
+      2: { muzzle: { x: 89, y: 44 }, optic: { x: 46, y: 38 }, underbarrel: { x: 68, y: 52 }, stock: { x: 16, y: 51 }, mag: { x: 52, y: 56 } },
+      3: { muzzle: { x: 90, y: 45 }, optic: { x: 47, y: 29 }, underbarrel: { x: 68, y: 57 }, stock: { x: 15, y: 50 }, mag: { x: 50, y: 64 } },
+      4: { muzzle: { x: 87, y: 47 }, optic: { x: 52, y: 34 }, underbarrel: { x: 64, y: 57 }, stock: { x: 17, y: 49 }, mag: { x: 47, y: 66 } }
+    };
+    const SLOT_LABELS = { muzzle: '총구', optic: '조준경', underbarrel: '하부', stock: '개머리판', mag: '탄창' };
+    const SLOT_ORDER = ['muzzle', 'optic', 'underbarrel', 'stock', 'mag'];
+
+    // Active pointer drag-and-drop state for Gunsmith right-panel -> weapon side-profile!
+    let gsDrag = null;
+    let gsBuiltWId = -1;
+
+    function cleanupGsDrag() {
+      if (!gsDrag) return;
+      if (gsDrag.ghost && gsDrag.ghost.parentNode) gsDrag.ghost.parentNode.removeChild(gsDrag.ghost);
+      document.querySelectorAll('.gs-hotspot.drop-target, .gs-hotspot.drop-hover, .gs-hotspot.drop-dim').forEach(el => {
+        el.classList.remove('drop-target', 'drop-hover', 'drop-dim');
+      });
+      if (gsDrag.onMove) window.removeEventListener('pointermove', gsDrag.onMove);
+      if (gsDrag.onUp) {
+        window.removeEventListener('pointerup', gsDrag.onUp);
+        window.removeEventListener('pointercancel', gsDrag.onUp);
+      }
+      gsDrag = null;
+    }
+
+    function applyGunsmithZoom(ws, wId) {
+      const zoomLayer = ws ? ws.querySelector('#gs-zoom-layer') : null;
+      const resetBtn = ws ? ws.querySelector('#gs-zoom-reset') : null;
+      const stageEl = ws ? ws.querySelector('#gs-center-stage') : null;
+      if (!zoomLayer) return;
+      const slot = fps.gunsmithZoomSlot;
+      if (!slot) {
+        zoomLayer.style.transform = 'translate(0%, 0%) scale(1)';
+        if (resetBtn) resetBtn.style.display = 'none';
+        if (stageEl) stageEl.classList.remove('is-zoomed');
+      } else {
+        const anchors = GUNSMITH_ANCHORS[wId] || GUNSMITH_ANCHORS[1];
+        const pt = anchors[slot] || { x: 50, y: 50 };
+        // Smoothly pan the clicked mount point slightly left-of-center so the cascading slot drawer fits cleanly beside it!
+        const tx = Math.max(-52, Math.min(46, (38 - pt.x) * 1.45));
+        const ty = Math.max(-44, Math.min(44, (50 - pt.y) * 1.45));
+        zoomLayer.style.transform = `translate(${tx.toFixed(1)}%, ${ty.toFixed(1)}%) scale(2.15)`;
+        if (resetBtn) resetBtn.style.display = 'inline-flex';
+        if (stageEl) stageEl.classList.add('is-zoomed');
+      }
+    }
+
+    function renderGunsmithSlotDrawer(ws, wId) {
+      const drawer = ws ? ws.querySelector('#gs-slot-drawer') : null;
+      if (!drawer) return;
+      const slot = fps.gunsmithZoomSlot;
+      if (!slot) {
+        drawer.classList.remove('open');
+        drawer.innerHTML = '';
+        return;
+      }
+      const getImg = (k) => (weaponsHD.getShopPreview ? weaponsHD.getShopPreview(k) : '');
+      const eq = fps.equippedAttachments[wId] || {};
+      const curMountedId = eq[slot] || null;
+      const ownedCompat = (weaponsHD.ATTACHMENT_CATALOG || []).filter(p => p.slot === slot && getPartOwnedCount(p.id) > 0);
+
+      let cardsHtml = '';
+      let animIdx = 0;
+      if (curMountedId) {
+        cardsHtml += `
+          <button type="button" class="gs-drawer-item detach" style="--i:${animIdx++}" data-action="detach">
+            <span class="gs-di-x">✕</span>
+            <div class="gs-di-info"><strong>현재 파츠 장착 해제</strong><small>${SLOT_LABELS[slot]} 슬롯 비우기</small></div>
+          </button>
+        `;
+      }
+      if (ownedCompat.length === 0) {
+        cardsHtml += `
+          <div class="gs-drawer-empty" style="--i:${animIdx++}">
+            <div>보유한 <b>${SLOT_LABELS[slot]}</b> 파츠가 없습니다.</div>
+            <button type="button" class="gs-go-shop-btn" data-action="go-parts">[2] 파츠 구매로 이동 →</button>
+          </div>
+        `;
+      } else {
+        ownedCompat.forEach(p => {
+          const cnt = getPartOwnedCount(p.id);
+          const isEq = curMountedId === p.id;
+          const img = getImg(`p_${p.id}`);
+          cardsHtml += `
+            <button type="button" class="gs-drawer-item${isEq ? ' mounted' : ''}" style="--i:${animIdx++}" data-part="${p.id}">
+              <div class="gs-di-thumb">${img ? `<img src="${img}" alt="${p.name}">` : ''}</div>
+              <div class="gs-di-info">
+                <strong>${p.name}</strong>
+                <small>${p.summary || SLOT_LABELS[slot]}</small>
+              </div>
+              <span class="gs-di-cnt">${isEq ? '장착됨' : `×${cnt}`}</span>
+            </button>
+          `;
+        });
+      }
+
+      drawer.innerHTML = `
+        <div class="gs-drawer-head">
+          <div>
+            <span class="gs-dh-tag">MOUNT POINT // ${slot.toUpperCase()}</span>
+            <h3>${SLOT_LABELS[slot]} 부착물 선택</h3>
+          </div>
+          <button type="button" class="gs-drawer-close" data-action="close">✕</button>
+        </div>
+        <div class="gs-drawer-list">${cardsHtml}</div>
+      `;
+      drawer.classList.remove('open');
+      // Force reflow so staggered "좌라락" slide-in replays cleanly when switching slots!
+      void drawer.offsetWidth;
+      drawer.classList.add('open');
+
+      drawer.querySelectorAll('[data-action="close"]').forEach(b => b.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        fps.gunsmithZoomSlot = null;
+        syncGunsmithDynamicParts(ws, wId);
+      }));
+      drawer.querySelectorAll('[data-action="detach"]').forEach(b => b.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        detachSlotOnWeapon(wId, slot);
+        syncGunsmithDynamicParts(ws, wId, slot);
+      }));
+      drawer.querySelectorAll('[data-action="go-parts"]').forEach(b => b.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        fps.gunsmithZoomSlot = null;
+        fps.shopTab = 'parts';
+        renderArmoryGrid();
+      }));
+      drawer.querySelectorAll('[data-part]').forEach(b => b.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const pid = b.dataset.part;
+        if (equipPartOnWeapon(wId, pid)) {
+          syncGunsmithDynamicParts(ws, wId, slot);
+        }
+      }));
+    }
+
+    function syncGunsmithDynamicParts(ws, wId, flashSlot = null) {
+      if (!ws) return;
+      const getImg = (k) => (weaponsHD.getShopPreview ? weaponsHD.getShopPreview(k) : '');
+      const wmCur = weaponsHD.WEAPON_CATALOG[wId];
+      const eq = fps.equippedAttachments[wId] || {};
+      const mods = getWeaponMods(wId);
+      const cat = weaponsHD.ATTACHMENT_CATALOG || [];
+
+      // 1) Update Weapon Side-Profile Image (in case real PBR GLB finished async render!)
+      const sideImg = ws.querySelector('#gs-side-img');
+      const sideUrl = getImg(`side_w${wId}`) || getImg(`w${wId}`);
+      if (sideImg && sideUrl && sideImg.src !== sideUrl) sideImg.src = sideUrl;
+
+      // 2) Update Live Telemetry Bar
+      const statsEl = ws.querySelector('#gs-live-stats');
+      if (statsEl) {
+        const recRed = Math.round((1 - mods.recoilMult) * 100);
+        const accBoost = Math.round((1 - mods.spreadMult) * 100);
+        const relRed = Math.round((1 - mods.reloadSec / wmCur.reloadSec) * 100);
+        statsEl.innerHTML = `
+          <span>탄창 <b class="${mods.magSize > wmCur.magSize ? 'boosted' : ''}">${mods.magSize}발</b></span>
+          <span>장전 <b class="${relRed > 0 ? 'boosted' : ''}">${mods.reloadSec.toFixed(2)}s</b></span>
+          <span>반동 <b class="${recRed > 0 ? 'boosted' : ''}">${recRed > 0 ? '-' + recRed + '%' : '기본'}</b></span>
+          <span>집탄 <b class="${accBoost > 0 ? 'boosted' : ''}">${accBoost > 0 ? '+' + accBoost + '%' : '기본'}</b></span>
+          ${mods.suppressed ? '<span><b class="boosted">소음기 ON</b></span>' : ''}
+        `;
+      }
+
+      // 3) Update 5 Hotspots on Side-Profile (RED if player owns compatible part(s) for that slot!)
+      SLOT_ORDER.forEach(slot => {
+        const hs = ws.querySelector(`.gs-hotspot[data-slot="${slot}"]`);
+        if (!hs) return;
+        const ownedForSlot = cat.filter(p => p.slot === slot && getPartOwnedCount(p.id) > 0);
+        const hasAvail = ownedForSlot.length > 0;
+        const mountedId = eq[slot];
+        const mountedObj = mountedId ? cat.find(p => p.id === mountedId) : null;
+        hs.classList.toggle('has-available', hasAvail);
+        hs.classList.toggle('is-mounted', !!mountedObj);
+        hs.classList.toggle('is-selected', fps.gunsmithZoomSlot === slot);
+        if (flashSlot === slot) {
+          hs.classList.remove('lock-flash');
+          void hs.offsetWidth;
+          hs.classList.add('lock-flash');
+        }
+        const lbl = hs.querySelector('.gs-hs-val');
+        if (lbl) lbl.textContent = mountedObj ? mountedObj.name : (hasAvail ? `${ownedForSlot.length}종 장착가능` : '비어있음');
+      });
+
+      // 4) Update Smooth Zoom & Cascading Side Drawer
+      applyGunsmithZoom(ws, wId);
+      renderGunsmithSlotDrawer(ws, wId);
+
+      // 5) Update Right-Side Owned Parts Inventory (Kind + Exact Count + Drag-to-Attach!)
+      const invList = ws.querySelector('#gs-inv-list');
+      const invMeta = ws.querySelector('#gs-inv-meta');
+      if (invList) {
+        const ownedList = cat.filter(p => getPartOwnedCount(p.id) > 0);
+        const totalUnits = ownedList.reduce((acc, p) => acc + getPartOwnedCount(p.id), 0);
+        if (invMeta) invMeta.textContent = `${ownedList.length}종 · 총 ${totalUnits}개`;
+
+        if (ownedList.length === 0) {
+          invList.innerHTML = `
+            <div class="gs-inv-empty">
+              <div class="gs-ie-icon">⚠</div>
+              <div>구매한 총기 파츠가 없습니다.</div>
+              <small>전투로 포인트를 모아 <b>[2] 파츠 구매</b>에서 파츠를 구입하세요.</small>
+              <button type="button" class="gs-go-shop-btn" id="gs-inv-go-buy">[2] 파츠 구매로 이동 →</button>
+            </div>
+          `;
+          const gb = invList.querySelector('#gs-inv-go-buy');
+          if (gb) gb.addEventListener('click', () => { fps.shopTab = 'parts'; renderArmoryGrid(); });
+        } else {
+          invList.innerHTML = ownedList.map(p => {
+            const cnt = getPartOwnedCount(p.id);
+            const used = getPartUsedCount(p.id);
+            const isEqHere = eq[p.slot] === p.id;
+            const img = getImg(`p_${p.id}`);
+            return `
+              <div class="gs-inv-card${isEqHere ? ' mounted' : ''}" data-part="${p.id}" data-slot="${p.slot}">
+                <div class="gs-ic-thumb">${img ? `<img src="${img}" alt="${p.name}" draggable="false">` : ''}</div>
+                <div class="gs-ic-body">
+                  <div class="gs-ic-top">
+                    <span class="gs-ic-slot">${SLOT_LABELS[p.slot]}</span>
+                    <span class="gs-ic-count">×${cnt}</span>
+                  </div>
+                  <div class="gs-ic-name">${p.name}</div>
+                  <div class="gs-ic-sub">${isEqHere ? '현재 총기 장착 중' : (used > 0 ? `다른 총기 장착 (${used}/${cnt})` : '드래그하여 총기에 부착')}</div>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          // Attach Smooth Pointer Drag-and-Drop (Works seamlessly on mouse, trackpad & touch!)
+          invList.querySelectorAll('.gs-inv-card').forEach(card => {
+            card.addEventListener('pointerdown', (e) => {
+              if (e.button && e.button !== 0) return;
+              e.preventDefault();
+              cleanupGsDrag();
+              const pid = card.dataset.part;
+              const slot = card.dataset.slot;
+              const pObj = cat.find(x => x.id === pid);
+              if (!pObj) return;
+              const startX = e.clientX, startY = e.clientY;
+              let dragging = false;
+
+              const onMove = (me) => {
+                const dist = Math.hypot(me.clientX - startX, me.clientY - startY);
+                if (!dragging && dist > 6) {
+                  dragging = true;
+                  const ghost = document.createElement('div');
+                  ghost.id = 'gs-drag-ghost';
+                  const img = getImg(`p_${pid}`);
+                  ghost.innerHTML = `${img ? `<img src="${img}" alt="">` : ''}<div><b>${pObj.name}</b><small>${SLOT_LABELS[slot]} 위치에 놓기</small></div>`;
+                  document.body.appendChild(ghost);
+                  gsDrag.ghost = ghost;
+                  // Highlight matching hotspot on weapon side-profile!
+                  ws.querySelectorAll('.gs-hotspot').forEach(hs => {
+                    if (hs.dataset.slot === slot) hs.classList.add('drop-target');
+                    else hs.classList.add('drop-dim');
+                  });
+                }
+                if (dragging && gsDrag && gsDrag.ghost) {
+                  gsDrag.ghost.style.left = `${me.clientX}px`;
+                  gsDrag.ghost.style.top = `${me.clientY}px`;
+                  const targetHs = ws.querySelector(`.gs-hotspot[data-slot="${slot}"]`);
+                  if (targetHs) {
+                    const r = targetHs.getBoundingClientRect();
+                    const cx = r.left + r.width * 0.5, cy = r.top + r.height * 0.5;
+                    const near = Math.hypot(me.clientX - cx, me.clientY - cy) < 88;
+                    targetHs.classList.toggle('drop-hover', near);
+                    gsDrag.overTarget = near;
+                  }
+                }
+              };
+
+              const onUp = (ue) => {
+                const wasDragging = dragging;
+                let droppedOk = false;
+                if (wasDragging) {
+                  const targetHs = ws.querySelector(`.gs-hotspot[data-slot="${slot}"]`);
+                  const stageEl = ws.querySelector('#gs-center-stage');
+                  if (targetHs) {
+                    const r = targetHs.getBoundingClientRect();
+                    const near = Math.hypot(ue.clientX - (r.left + r.width * 0.5), ue.clientY - (r.top + r.height * 0.5)) < 96;
+                    if (near) droppedOk = true;
+                  }
+                  // Also allow dropping anywhere inside the center stage if already zoomed into that slot or dropped near center!
+                  if (!droppedOk && stageEl) {
+                    const sr = stageEl.getBoundingClientRect();
+                    const inStage = ue.clientX >= sr.left && ue.clientX <= sr.right && ue.clientY >= sr.top && ue.clientY <= sr.bottom;
+                    if (inStage && fps.gunsmithZoomSlot === slot) droppedOk = true;
+                  }
+                }
+                cleanupGsDrag();
+                if (wasDragging) {
+                  if (droppedOk) {
+                    if (equipPartOnWeapon(wId, pid)) {
+                      syncGunsmithDynamicParts(ws, wId, slot);
+                    }
+                  }
+                } else {
+                  // Short click on right inventory card -> smoothly zoom straight into that part's mount slot!
+                  fps.gunsmithZoomSlot = slot;
+                  syncGunsmithDynamicParts(ws, wId);
+                }
+              };
+
+              gsDrag = { pid, slot, ghost: null, overTarget: false, onMove, onUp };
+              window.addEventListener('pointermove', onMove);
+              window.addEventListener('pointerup', onUp);
+              window.addEventListener('pointercancel', onUp);
+            });
+          });
+        }
+      }
+    }
+
+    function renderAttachWorkbench(ws) {
+      if (!ws) return;
+      if (!fps.ownedWeapons.has(fps.gunsmithWeaponId)) fps.gunsmithWeaponId = fps.weaponIdx;
+      const wId = fps.gunsmithWeaponId;
+      const getImg = (k) => (weaponsHD.getShopPreview ? weaponsHD.getShopPreview(k) : '');
+      const anchors = GUNSMITH_ANCHORS[wId] || GUNSMITH_ANCHORS[1];
+      const ownedWeaponList = Array.from(fps.ownedWeapons).sort((a, b) => a - b);
+
+      // Rebuild stage skeleton only when switching weapon or entering attach tab (preserves smooth CSS zoom transitions!)
+      if (gsBuiltWId !== wId || !ws.querySelector('#gs-zoom-layer')) {
+        gsBuiltWId = wId;
+        const wBtnsHtml = ownedWeaponList.map(oid => {
+          const wm = weaponsHD.WEAPON_CATALOG[oid];
+          const img = getImg(`w${oid}`);
+          return `<button type="button" class="gunsmith-wbtn${oid === wId ? ' active' : ''}" data-wid="${oid}">${img ? `<img src="${img}" alt="${wm.name}">` : ''}<span>${wm.name}</span></button>`;
+        }).join('');
+
+        const hotspotsHtml = SLOT_ORDER.map(slot => {
+          const pt = anchors[slot] || { x: 50, y: 50 };
+          return `
+            <button type="button" class="gs-hotspot" data-slot="${slot}" style="left:${pt.x}%; top:${pt.y}%;">
+              <span class="gs-hs-ring"></span>
+              <span class="gs-hs-core"></span>
+              <span class="gs-hs-tag"><b>${SLOT_LABELS[slot]}</b><i class="gs-hs-val">비어있음</i></span>
+            </button>
+          `;
+        }).join('');
+
+        const wmCur = weaponsHD.WEAPON_CATALOG[wId];
+        const sideUrl = getImg(`side_w${wId}`) || getImg(`w${wId}`);
+
+        ws.innerHTML = `
+          <div class="gs-topbar">
+            <div class="bench-weapons">${wBtnsHtml}</div>
+            <div id="gs-live-stats" class="bench-live-stats"></div>
+          </div>
+          <div class="gs-body">
+            <div id="gs-center-stage" class="gs-center-stage">
+              <div class="gs-stage-hud-tl">
+                <span class="gs-st-code">PROFILE // ${wmCur.name}</span>
+                <span class="gs-st-hint">빨강 부위 클릭: 줌인 부착 · 우측 파츠 드래그: 직접 장착</span>
+              </div>
+              <button type="button" id="gs-zoom-reset" class="gs-zoom-reset" style="display:none;">◀ 전체 보기</button>
+              <div id="gs-zoom-layer" class="gs-zoom-layer">
+                <img id="gs-side-img" class="gs-side-img" src="${sideUrl}" alt="${wmCur.name}" draggable="false">
+                ${hotspotsHtml}
+              </div>
+              <div id="gs-slot-drawer" class="gs-slot-drawer"></div>
+            </div>
+            <aside class="gs-right-inv">
+              <div class="gs-inv-head">
+                <div>
+                  <span class="gs-ih-tag">OWNED PARTS LOCKER</span>
+                  <h3>보유 파츠 보관함</h3>
+                </div>
+                <span id="gs-inv-meta" class="gs-inv-meta">0종 · 0개</span>
+              </div>
+              <div id="gs-inv-list" class="gs-inv-list"></div>
+            </aside>
+          </div>
+        `;
+
+        ws.querySelectorAll('.gunsmith-wbtn').forEach(b => {
+          b.addEventListener('click', () => {
+            const oid = Number(b.dataset.wid);
+            fps.gunsmithWeaponId = oid;
+            fps.gunsmithZoomSlot = null;
+            equipWeapon(oid, true);
+            renderAttachWorkbench(ws);
+          });
+        });
+
+        ws.querySelectorAll('.gs-hotspot').forEach(hs => {
+          hs.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const sl = hs.dataset.slot;
+            fps.gunsmithZoomSlot = (fps.gunsmithZoomSlot === sl) ? null : sl;
+            if (sfx) sfx.playAimSfx(!!fps.gunsmithZoomSlot);
+            syncGunsmithDynamicParts(ws, wId);
+          });
+        });
+
+        const resetBtn = ws.querySelector('#gs-zoom-reset');
+        if (resetBtn) resetBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          fps.gunsmithZoomSlot = null;
+          if (sfx) sfx.playAimSfx(false);
+          syncGunsmithDynamicParts(ws, wId);
+        });
+
+        const stage = ws.querySelector('#gs-center-stage');
+        if (stage) stage.addEventListener('click', (e) => {
+          if (fps.gunsmithZoomSlot && !e.target.closest('.gs-hotspot') && !e.target.closest('.gs-slot-drawer')) {
+            fps.gunsmithZoomSlot = null;
+            if (sfx) sfx.playAimSfx(false);
+            syncGunsmithDynamicParts(ws, wId);
+          }
+        });
+      }
+
+      syncGunsmithDynamicParts(ws, wId);
+    }
+
     function renderArmoryGrid(highlightKey = '') {
       const grid = document.getElementById('armory-grid');
       const tabs = document.getElementById('armory-tabs');
       const bench = document.getElementById('armory-bench-bar');
+      const attachWs = document.getElementById('armory-attach-workspace');
       const ptsBadge = document.getElementById('armory-points-val');
       const curPts = getPoints ? getPoints() : 0;
       if (ptsBadge) ptsBadge.textContent = `${curPts.toLocaleString()} P`;
       if (!grid) return;
 
       if (fps.shopTab === 'ammo' || fps.shopTab === 'utils') fps.shopTab = 'gear';
+      const totalOwnedParts = Object.values(fps.partCounts || {}).reduce((a, b) => a + b, 0);
+
       if (tabs) {
         tabs.style.display = 'flex';
         tabs.className = 'armory-mode-tabs';
         tabs.innerHTML = `
-          <button type="button" class="armory-mode-tab ${fps.shopTab === 'weapons' ? 'active' : ''}" data-tab="weapons">[1] 무기 (5)</button>
-          <button type="button" class="armory-mode-tab ${fps.shopTab === 'parts' ? 'active' : ''}" data-tab="parts">[2] 파츠 장착 (18)</button>
-          <button type="button" class="armory-mode-tab ${fps.shopTab === 'gear' ? 'active' : ''}" data-tab="gear">[3] 장비 · 유틸 (4)</button>
+          <button type="button" class="armory-mode-tab ${fps.shopTab === 'weapons' ? 'active' : ''}" data-tab="weapons">[1] 화기 구매 (5)</button>
+          <button type="button" class="armory-mode-tab ${fps.shopTab === 'parts' ? 'active' : ''}" data-tab="parts">[2] 파츠 구매 (18)</button>
+          <button type="button" class="armory-mode-tab attach-tab ${fps.shopTab === 'attach' ? 'active' : ''}" data-tab="attach">[3] 총기 부착${totalOwnedParts > 0 ? ` (${totalOwnedParts})` : ''}</button>
+          <button type="button" class="armory-mode-tab ${fps.shopTab === 'gear' ? 'active' : ''}" data-tab="gear">[4] 장비 · 유틸 (4)</button>
         `;
         tabs.querySelectorAll('button').forEach(b => {
-          b.addEventListener('click', () => { fps.shopTab = b.dataset.tab; renderArmoryGrid(); });
+          b.addEventListener('click', () => {
+            const nextTab = b.dataset.tab;
+            if (nextTab !== 'attach') { fps.gunsmithZoomSlot = null; gsBuiltWId = -1; cleanupGsDrag(); }
+            fps.shopTab = nextTab;
+            renderArmoryGrid();
+          });
         });
       }
+
+      if (bench) bench.style.display = 'none';
+      if (fps.shopTab === 'attach') {
+        grid.style.display = 'none';
+        if (attachWs) {
+          attachWs.style.display = 'flex';
+          renderAttachWorkbench(attachWs);
+        }
+        return;
+      }
+
+      if (attachWs) attachWs.style.display = 'none';
+      grid.style.display = 'grid';
       grid.innerHTML = '';
-      if (bench) bench.style.display = fps.shopTab === 'parts' ? 'flex' : 'none';
 
       const getImg = (k) => (weaponsHD.getShopPreview ? weaponsHD.getShopPreview(k) : '');
 
@@ -3571,71 +4081,20 @@
         return;
       }
 
-      // TAB: SHARED GUNSMITH WORKBENCH (5-SLOT LOADOUT + LIVE STATS + 18 PARTS!)
-      if (!fps.ownedWeapons.has(fps.gunsmithWeaponId)) fps.gunsmithWeaponId = fps.weaponIdx;
-      const wId = fps.gunsmithWeaponId;
-      const wmCur = weaponsHD.WEAPON_CATALOG[wId];
-      const eq = fps.equippedAttachments[wId];
-      const mods = getWeaponMods(wId);
-      const slotLabels = { muzzle: '총구', optic: '조준경', underbarrel: '하부', stock: '개머리판', mag: '탄창' };
-
-      if (bench) {
-        const recRed = Math.round((1 - mods.recoilMult) * 100);
-        const accBoost = Math.round((1 - mods.spreadMult) * 100);
-        const relRed = Math.round((1 - mods.reloadSec / wmCur.reloadSec) * 100);
-        const wBtnsHtml = Array.from(fps.ownedWeapons).sort((a, b) => a - b).map(oid => {
-          const wm = weaponsHD.WEAPON_CATALOG[oid];
-          const img = getImg(`w${oid}`);
-          return `<button type="button" class="gunsmith-wbtn${oid === wId ? ' active' : ''}" data-wid="${oid}">${img ? `<img src="${img}" alt="${wm.name}">` : ''}<span>${wm.name}</span></button>`;
-        }).join('');
-        const slotsHtml = (weaponsHD.ATTACHMENT_SLOTS || []).map(sl => {
-          const pid = eq[sl.key];
-          const pObj = pid ? (weaponsHD.ATTACHMENT_CATALOG || []).find(x => x.id === pid) : null;
-          return `<div class="bench-slot-pill${pObj ? ' filled' : ''}"><small>${sl.label}</small><strong>${pObj ? pObj.name : '비어 있음'}</strong></div>`;
-        }).join('');
-        bench.innerHTML = `
-          <div class="bench-top">
-            <div class="bench-weapons">${wBtnsHtml}</div>
-            <div class="bench-live-stats">
-              <span>탄창 <b class="${mods.magSize > wmCur.magSize ? 'boosted' : ''}">${mods.magSize}발</b></span>
-              <span>장전 <b class="${relRed > 0 ? 'boosted' : ''}">${mods.reloadSec.toFixed(2)}s</b></span>
-              <span>반동 제어 <b class="${recRed > 0 ? 'boosted' : ''}">${recRed > 0 ? '-' + recRed + '%' : '기본'}</b></span>
-              <span>집탄 보정 <b class="${accBoost > 0 ? 'boosted' : ''}">${accBoost > 0 ? '+' + accBoost + '%' : '기본'}</b></span>
-              ${mods.suppressed ? '<span><b class="boosted">소음기 활성</b></span>' : ''}
-            </div>
-          </div>
-          <div class="bench-slots-row">${slotsHtml}</div>
-        `;
-        bench.querySelectorAll('.gunsmith-wbtn').forEach(b => {
-          b.addEventListener('click', () => {
-            const oid = Number(b.dataset.wid);
-            fps.gunsmithWeaponId = oid;
-            equipWeapon(oid, true);
-            renderArmoryGrid();
-          });
-        });
-      }
-
+      // TAB [2]: PARTS PURCHASE SHOP (Buy +1 per click -> mount in [3] 총기 부착!)
       (weaponsHD.ATTACHMENT_CATALOG || []).forEach((part, idx) => {
-        const isOwned = fps.ownedParts.has(part.id);
-        const isEq = eq[part.slot] === part.id;
+        const cnt = getPartOwnedCount(part.id);
         grid.appendChild(makeTile({
           imgKey: `p_${part.id}`,
           serial: `MOD-${String(idx + 1).padStart(2, '0')}`,
           name: part.name,
-          subMeta: part.summary || slotLabels[part.slot],
-          badge: isEq ? `장착됨 · ${slotLabels[part.slot]}` : (isOwned ? `보유 · ${slotLabels[part.slot]}` : slotLabels[part.slot]),
-          priceTag: isEq ? '해제' : (isOwned ? '장착' : `${part.price} P`),
-          active: isEq,
-          locked: !isOwned,
-          dim: !isOwned && curPts < part.price,
-          onClick: () => {
-            const wasOwned = fps.ownedParts.has(part.id);
-            if (buyOrToggleAttachment(wId, part.id)) {
-              if (!wasOwned) flashArmorySpend(part.price);
-              renderArmoryGrid(`p_${part.id}`);
-            }
-          }
+          subMeta: part.summary || SLOT_LABELS[part.slot],
+          badge: cnt > 0 ? `보유 ${cnt}개 · ${SLOT_LABELS[part.slot]}` : SLOT_LABELS[part.slot],
+          priceTag: `${part.price} P`,
+          active: cnt > 0,
+          locked: cnt === 0,
+          dim: curPts < part.price,
+          onClick: () => buyPartUnit(part.id)
         }));
       });
     }
@@ -3643,6 +4102,7 @@
       if (!fps.active || fps.deathCineTimer > 0) return;
       closePauseMenu(true);
       fps.armoryOpen = true; fps.mouseDown = false; fps.ads = false;
+      fps.gunsmithZoomSlot = null; gsBuiltWId = -1; cleanupGsDrag();
       if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
       const el = document.getElementById('fps-armory'); if (el) el.classList.add('open');
       if (sfx && sfx.playArmoryToggle) sfx.playArmoryToggle(true);
@@ -3651,13 +4111,18 @@
     function closeArmory(silent = false) {
       const wasOpen = fps.armoryOpen;
       fps.armoryOpen = false;
+      fps.gunsmithZoomSlot = null; gsBuiltWId = -1; cleanupGsDrag();
       const el = document.getElementById('fps-armory'); if (el) el.classList.remove('open');
       if (wasOpen && !silent && sfx && sfx.playArmoryToggle) sfx.playArmoryToggle(false);
     }
     function toggleArmory() { if (fps.armoryOpen) { closeArmory(); requestLock(); } else openArmory(); }
     function setArmoryTab(tabKey) {
       if (!fps.armoryOpen) return;
-      if (['weapons', 'parts', 'gear'].includes(tabKey)) { fps.shopTab = tabKey; renderArmoryGrid(); }
+      if (['weapons', 'parts', 'attach', 'gear'].includes(tabKey)) {
+        if (tabKey !== 'attach') { fps.gunsmithZoomSlot = null; gsBuiltWId = -1; cleanupGsDrag(); }
+        fps.shopTab = tabKey;
+        renderArmoryGrid();
+      }
     }
 
     /* -----------------------------------------------------------------------
