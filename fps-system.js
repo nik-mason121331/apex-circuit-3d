@@ -5636,9 +5636,13 @@
       }
       const chEl = document.getElementById('fps-crosshair');
       if (chEl) {
-        if (isOpticOverlay || isDyingCam) chEl.style.opacity = '0';
-        else if (!fps.thirdPerson) chEl.style.opacity = String(Math.max(0, Math.min(1, 1 - (fps.adsBlend - 0.18) * 2.1)));
-        else chEl.style.opacity = '1';
+        if (isOpticOverlay || isDyingCam) {
+          chEl.style.opacity = '0';
+          chEl.classList.remove('ads-iron');
+        } else {
+          chEl.style.opacity = '1';
+          chEl.classList.toggle('ads-iron', !fps.thirdPerson && fps.adsBlend > 0.30);
+        }
       }
       vmPivot.visible = fps.active && !hideVMForScope && !fps.thirdPerson && !isDyingCam;
 

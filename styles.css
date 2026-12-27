@@ -3653,6 +3653,20 @@
     #fps-crosshair .ch-dot {
       position: absolute; left: 12.5px; top: 12.5px; width: 3px; height: 3px;
       border-radius: 50%; background: #ff3b30; box-shadow: 0 0 6px #ff3b30;
+      transition: transform 0.10s ease, box-shadow 0.10s ease, background 0.10s ease;
+    }
+    #fps-crosshair.ads-iron .ch-line {
+      opacity: 0.35;
+      transition: opacity 0.10s ease, transform 0.10s ease;
+    }
+    #fps-crosshair.ads-iron .ch-t { transform: translateY(3px) scaleY(0.65); }
+    #fps-crosshair.ads-iron .ch-b { transform: translateY(-3px) scaleY(0.65); }
+    #fps-crosshair.ads-iron .ch-l { transform: translateX(3px) scaleX(0.65); }
+    #fps-crosshair.ads-iron .ch-r { transform: translateX(-3px) scaleX(0.65); }
+    #fps-crosshair.ads-iron .ch-dot {
+      left: 11.5px; top: 11.5px; width: 5px; height: 5px;
+      background: #ff2436;
+      box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.92), 0 0 8px rgba(255, 36, 54, 0.95);
     }
 
     #fps-hitmarker {
