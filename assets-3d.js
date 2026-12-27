@@ -31,7 +31,7 @@
       url: 'assets/models/w_sniper.glb', rotY: 0, sideRotY: -Math.PI * 0.5,
       vmLen: 1.06, vmOff: [0, 0.036, -0.36], dropLen: 1.18,
       shopLen: 0.72, shopRot: [0.06, -Math.PI * 0.5 + 0.24, 0],
-      opticHideNodes: ['Scope']
+      alwaysHideNodes: ['Scope']
     },
     // Note: w4 (RPG-7) uses our crisp multi-part hard-surface machined PBR launcher in weapons-hd.js!
 
@@ -224,6 +224,10 @@
 
     wrapper.add(inner);
     wrapper.userData.assetKey = key;
+    if (spec.alwaysHideNodes && spec.alwaysHideNodes.length) {
+      const alwaysSet = new Set(spec.alwaysHideNodes);
+      clone.traverse(o => { if (o.name && alwaysSet.has(o.name)) o.visible = false; });
+    }
     if (spec.opticHideNodes && spec.opticHideNodes.length) {
       const hideSet = new Set(spec.opticHideNodes);
       const opticNodes = [];

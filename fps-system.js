@@ -2600,15 +2600,13 @@
         if (a.reloadMult) reloadMult *= a.reloadMult;
         if (a.magMult) magMult *= a.magMult;
         if (a.adsFovDelta) adsFov = Math.max(14, adsFov + a.adsFovDelta);
-        if (a.adsFovOverride) adsFov = Math.min(adsFov, meta.id === 3 ? 12 : a.adsFovOverride);
+        if (a.adsFovOverride) adsFov = Math.min(adsFov, a.adsFovOverride);
         if (a.adsSpeedMult) adsSpeedMult *= a.adsSpeedMult;
         if (a.suppressed) suppressed = true;
       });
-      // When reddot or holo is mounted on Barrett sniper, use crisp fast reflex zoom instead of forced 8× sniper FOV
-      if (meta.id === 3 && (eq.optic === 'reddot' || eq.optic === 'holo')) adsFov = 42;
       const opticCfg = weaponsHD.getOpticAdsConfig
         ? weaponsHD.getOpticAdsConfig(meta, eq)
-        : { adsOffset: meta.adsOffset, aimY: -meta.adsOffset.y, hasScopeOverlay: meta.id === 3 || eq.optic === 'acog4x' || eq.optic === 'scope8x' || eq.optic === 'scope16x', opticMode: 'iron', hideViewmodel: meta.id === 3, scopeLabel: '' };
+        : { adsOffset: meta.adsOffset, aimY: -meta.adsOffset.y, hasScopeOverlay: eq.optic === 'acog4x' || eq.optic === 'scope8x' || eq.optic === 'scope16x', opticMode: 'iron', hideViewmodel: false, scopeLabel: '' };
       return {
         recoilMult, spreadMult, reloadMult, adsFov, adsSpeedMult, suppressed,
         adsOffset: opticCfg.adsOffset,
@@ -3643,9 +3641,9 @@
       const eq = fps.equippedAttachments[wId] || {};
       const cat = weaponsHD.ATTACHMENT_CATALOG || [];
 
-      // 1) Update Weapon Side-Profile Image
+      // 1) Update Weapon Side-Profile Image IMMEDIATELY with All Currently Attached 3D Parts Rendered On-Gun!
       const sideImg = ws.querySelector('#gs-side-img');
-      const sideUrl = getImg(`side_w${wId}`) || getImg(`w${wId}`);
+      const sideUrl = (weaponsHD.renderWeaponSideProfile ? weaponsHD.renderWeaponSideProfile(wId, eq) : '') || getImg(`side_w${wId}`) || getImg(`w${wId}`);
       if (sideImg && sideUrl && sideImg.src !== sideUrl) sideImg.src = sideUrl;
 
       // 2) Update 5 Mount Hotspots (RED ONLY where player owns compatible part(s); minimal mounted name only if attached!)
@@ -3812,7 +3810,8 @@
         }).join('');
 
         const wmCur = weaponsHD.WEAPON_CATALOG[wId];
-        const sideUrl = getImg(`side_w${wId}`) || getImg(`w${wId}`);
+        const eqInit = fps.equippedAttachments[wId] || {};
+        const sideUrl = (weaponsHD.renderWeaponSideProfile ? weaponsHD.renderWeaponSideProfile(wId, eqInit) : '') || getImg(`side_w${wId}`) || getImg(`w${wId}`);
 
         ws.innerHTML = `
           ${wBtnsHtml ? `<div class="gs-topbar"><div class="bench-weapons">${wBtnsHtml}</div></div>` : ''}

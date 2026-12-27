@@ -325,11 +325,11 @@
       },
       {
         id: 3, num: '04', cat: 'sniper', catLabel: '저격총', name: '저격총 (BARRETT)',
-        desc: '8배율 초고화력', ammoType: 'heavy',
+        desc: '볼트액션 고화력', ammoType: 'heavy',
         fireMode: 'semi', reloadStyle: 'sniper_bolt', shellType: 'brass_heavy',
         rpm: 72, magSize: 10, startReserve: 8, maxReserve: 36, reloadSec: 2.75, damage: 195, pellets: 1,
         price: 520, ammoPrice: 70, ammoPack: 6,
-        spread: 0.012, adsSpread: 0.0, adsFov: 18, adsOffset: { x: 0.0, y: -0.148, z: -0.26 },
+        spread: 0.012, adsSpread: 0.0, adsFov: 46, adsOffset: { x: 0.0, y: -0.118, z: -0.28 },
         recoilKick: 0.18, recoilPitch: 0.068,
         muzzleColor: 0xff942e, tracerColor: 0xffe799, sfxType: 'barrett', explosionRadius: 0,
         rarityColor: 0xc084fc, dropWeight: 18,
@@ -341,7 +341,7 @@
         fireMode: 'projectile', reloadStyle: 'rpg_warhead', shellType: 'none',
         rpm: 38, magSize: 1, startReserve: 4, maxReserve: 36, reloadSec: 2.35, damage: 280, pellets: 1,
         price: 720, ammoPrice: 70, ammoPack: 6,
-        spread: 0.003, adsSpread: 0.0, adsFov: 36, adsOffset: { x: 0.0, y: -0.146, z: -0.32 },
+        spread: 0.003, adsSpread: 0.0, adsFov: 46, adsOffset: { x: 0.0, y: -0.146, z: -0.32 },
         recoilKick: 0.19, recoilPitch: 0.062,
         muzzleColor: 0xff6b22, tracerColor: 0xff8833, sfxType: 'launcher', explosionRadius: 16,
         rarityColor: 0xfacc15, dropWeight: 8,
@@ -543,7 +543,7 @@
     /* -----------------------------------------------------------------------
        4. AAA SCULPTED 3D BUILDERS FOR THE 5 SIGNATURE WEAPONS (WITH/WITHOUT HANDS)
        ----------------------------------------------------------------------- */
-    function buildWeaponModel(meta, includeHands = true) {
+    function buildWeaponModel(meta, includeHands = true, includeAttachments = includeHands) {
       const root = new THREE.Group();
       const defaultOptic = new THREE.Group();
       root.add(defaultOptic);
@@ -627,16 +627,10 @@
         root.add(slide);
         anim.slide = slide;
 
-        // Match-Grade Polished Stainless Threaded Barrel + Thread Protector Cap
+        // Match-Grade Polished Stainless Barrel (Bare stock pistol — ZERO built-in lights/lasers!)
         addCyl(root, 0.0105, 0.0105, 0.14, 16, MAT.chrome, 0, 0.047, -0.125);
         addCyl(root, 0.0118, 0.0118, 0.022, 14, MAT.steelDark, 0, 0.047, -0.186);
         addCyl(root, 0.0065, 0.0065, 0.006, 12, MAT.gripRub, 0, 0.047, -0.196); // Bore hole!
-
-        // Underbarrel SureFire X300 Weapon Light + Green Laser Emitter
-        addBox(root, 0.026, 0.016, 0.068, MAT.steelDark, 0, -0.004, -0.105);
-        addCyl(root, 0.012, 0.011, 0.034, 14, MAT.gunmetal, 0, -0.006, -0.146);
-        addCyl(root, 0.0095, 0.0095, 0.004, 12, MAT.lensBlue, 0, -0.006, -0.163);
-        addCyl(root, 0.0038, 0.0038, 0.012, 8, MAT.laserGrn, 0.012, 0.004, -0.138);
 
         if (includeHands) {
           addTacticalHand(root, 0, -0.074, 0.050, 1, 0.25);
@@ -684,18 +678,8 @@
           addBox(root, 0.056, 0.010, 0.034, MAT.steelDark, 0, 0.044, -0.26 - v * 0.054);
           addBox(root, 0.056, 0.008, 0.028, MAT.gunmetal, 0, 0.024, -0.26 - v * 0.054);
         }
-        // Angled Tactical Foregrip under handguard
-        addExtrudedProfile(root, [
-          [-0.42, 0.010], [-0.30, 0.010], [-0.315, -0.034], [-0.385, -0.026]
-        ], 0.032, MAT.tan, 0.0025);
-
-        // Full-Length Top Picatinny Rail + Low-Profile PEQ-15 Laser Module + SureFire Flashlight (Zero sightline obstruction!)
+        // Bare M-LOK Top Picatinny Rail (ZERO built-in laser/flashlight/foregrip/optic!)
         addPicatinnyRail(root, 0, 0.079, -0.51, 0.09);
-        addBox(root, 0.044, 0.016, 0.074, MAT.tan, 0.006, 0.088, -0.43);
-        addCyl(root, 0.0045, 0.0045, 0.014, 10, MAT.laserGrn, 0.018, 0.088, -0.472);
-        addCyl(root, 0.0045, 0.0045, 0.014, 10, MAT.steelDark, -0.008, 0.088, -0.472);
-        addCyl(root, 0.013, 0.012, 0.095, 12, MAT.steelDark, 0.036, 0.044, -0.45);
-        addCyl(root, 0.010, 0.010, 0.004, 12, MAT.lensBlue, 0.036, 0.044, -0.498);
 
         // Chrome Bolt Carrier Group inside Ejection Port
         anim.bolt = addBox(root, 0.014, 0.020, 0.074, MAT.chrome, 0.024, 0.048, -0.055);
@@ -719,13 +703,13 @@
         addCyl(root, 0.017, 0.016, 0.068, 14, MAT.gunmetal, 0, 0.045, -0.775);
         for (let g = 0; g < 3; g++) addBox(root, 0.038, 0.008, 0.009, MAT.gripRub, 0, 0.045, -0.755 - g * 0.016);
 
-        // EOTech EXPS3 Holographic Sight (auto-hidden if reddot or acog4x is mounted!)
-        addOptic(defaultOptic, 'holo', 0.083, -0.05);
+        // Bare Iron Sights Only (ZERO built-in holographic/optic!)
+        addOptic(defaultOptic, 'iron', 0.083, -0.05);
         if (includeHands) {
           addTacticalHand(root, 0, -0.078, 0.065, 1, 0.24);
           anim.leftHand = addTacticalHand(root, -0.032, -0.022, -0.35, -1, 0.12);
         }
-        muzzlePos.set(0, 0.045, -0.82);
+        muzzlePos.set(0, 0.045, -0.68);
         ejectPos.set(0.038, 0.050, -0.055);
 
       } else if (meta.id === 2) {
@@ -782,7 +766,7 @@
         addBox(root, 0.006, 0.016, 0.016, MAT.steelDark, 0, 0.086, -0.68);
         addBox(root, 0.0045, 0.0045, 0.0045, MAT.tritium, 0, 0.095, -0.675);
         if (includeHands) addTacticalHand(root, 0, -0.072, 0.062, 1, 0.24);
-        muzzlePos.set(0, 0.056, -0.77);
+        muzzlePos.set(0, 0.056, -0.74);
         ejectPos.set(0.038, 0.048, -0.065);
 
       } else if (meta.id === 3) {
@@ -842,14 +826,14 @@
         addBox(root, 0.092, 0.016, 0.024, MAT.steelBrsh, 0, 0.052, -0.98);
         addBox(root, 0.092, 0.016, 0.024, MAT.steelBrsh, 0, 0.052, -1.03);
 
-        // Full-Length Top Rail + Nightforce 8x Sniper Scope (auto-hidden if reddot or acog4x is mounted!)
+        // Bare Full-Length Top Rail + Iron Sights Only (ZERO built-in scope or bipod!)
         addPicatinnyRail(root, 0, 0.094, -0.32, 0.14);
-        addOptic(defaultOptic, 'sniper', 0.098, -0.06);
+        addOptic(defaultOptic, 'iron', 0.098, -0.06);
         if (includeHands) {
           addTacticalHand(root, 0, -0.080, 0.062, 1, 0.24);
           anim.leftHand = addTacticalHand(root, -0.036, -0.022, -0.34, -1, 0.10);
         }
-        muzzlePos.set(0, 0.052, -1.09);
+        muzzlePos.set(0, 0.052, -0.89);
         ejectPos.set(0.046, 0.056, -0.04);
 
       } else {
@@ -882,13 +866,9 @@
           [-0.14, 0.004], [-0.09, 0.004], [-0.07, -0.096], [-0.12, -0.100]
         ], 0.026, MAT.walnut, 0.003);
 
-        // Folding Ladder Iron Sight + Side-Mounted PGO-7 Optical Scope w/ Rubber Eyecup!
+        // Bare Folding Ladder Iron Sight Only (ZERO built-in PGO-7 optical scope!)
         addBox(defaultOptic, 0.014, 0.068, 0.014, MAT.steelDark, 0, 0.112, -0.50);
         addBox(defaultOptic, 0.024, 0.006, 0.008, MAT.tritium, 0, 0.128, -0.50);
-        addBox(root, 0.026, 0.036, 0.022, MAT.steelDark, -0.046, 0.082, -0.22);
-        addCyl(root, 0.018, 0.016, 0.15, 18, MAT.gunmetal, -0.056, 0.108, -0.22);
-        addCyl(root, 0.021, 0.017, 0.048, 16, MAT.gripRub, -0.056, 0.108, -0.125); // Rubber eyecup!
-        addCyl(root, 0.015, 0.015, 0.004, 14, MAT.opticGlass, -0.056, 0.108, -0.295);
 
         // Sculpted PG-7V Anti-Tank Warhead (Nose Piezo Fuse + Conical Olive Body + Yellow Stencil Band + Stabilizer Tail!)
         const warhead = new THREE.Group();
@@ -922,7 +902,7 @@
       // 3D ATTACHABLE GUNSMITH PART MOUNTS (Physically Appears on Gun in 3D!)
       // =====================================================================
       const attachments3D = {};
-      if (includeHands) {
+      if (includeAttachments) {
         const mz = muzzlePos;
         const railY = getOpticRailY(meta.id);
         const railZ = meta.id === 0 ? -0.02 : -0.06;
@@ -1042,27 +1022,38 @@
         addBox(hsGrp, 0.048, 0.132, 0.022, MAT.steelDark, 0, 0.012, stockZ + 0.165);
         hsGrp.visible = false; root.add(hsGrp); attachments3D.heavystock = hsGrp;
 
-        // 7) Extended Magazine, 8) Quick-Draw Coupled Mag & 9) 60-Round Drum Mag!
-        const magHost = anim.magPivot || root;
+        // 7) Extended Magazine, 8) Quick-Draw Coupled Mag & 9) 60-Round Drum Mag (Dedicated mount so visible on GLB too!)
+        const magAttachGrp = new THREE.Group();
+        const magPosMap = [
+          [0, -0.062,  0.006], // w0 pistol grip bottom
+          [0, -0.065, -0.155], // w1 AR magwell
+          [0, -0.035, -0.060], // w2 shotgun underside
+          [0, -0.068, -0.140], // w3 sniper magwell
+          [0, -0.055, -0.140]  // w4 rpg underside
+        ];
+        const mp = magPosMap[meta.id] || magPosMap[1];
+        magAttachGrp.position.set(mp[0], mp[1], mp[2]);
+        root.add(magAttachGrp);
+
         const extGrp = new THREE.Group();
-        addBox(extGrp, 0.032, 0.072, 0.052, MAT.steelDark, 0, -0.115, 0.012, 0.16, 0, 0);
-        addBox(extGrp, 0.036, 0.014, 0.058, MAT.brass, 0, -0.152, 0.018, 0.16, 0, 0);
-        extGrp.visible = false; magHost.add(extGrp); attachments3D.extmag = extGrp;
+        addBox(extGrp, 0.032, 0.095, 0.052, MAT.steelDark, 0, -0.055, 0.008, 0.16, 0, 0);
+        addBox(extGrp, 0.036, 0.014, 0.058, MAT.brass,     0, -0.105, 0.016, 0.16, 0, 0);
+        extGrp.visible = false; magAttachGrp.add(extGrp); attachments3D.extmag = extGrp;
 
         const qkGrp = new THREE.Group();
-        addBox(qkGrp, 0.036, 0.016, 0.058, MAT.tan, 0, -0.105, 0.012, 0.16, 0, 0);
-        const pullLoop = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0045, 6, 14), MAT.shellRed);
-        pullLoop.rotation.y = Math.PI / 2; pullLoop.position.set(0, -0.132, 0.016);
+        addBox(qkGrp, 0.038, 0.018, 0.058, MAT.tan, 0, -0.048, 0.008, 0.16, 0, 0);
+        const pullLoop = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0048, 6, 14), MAT.shellRed);
+        pullLoop.rotation.y = Math.PI / 2; pullLoop.position.set(0, -0.076, 0.012);
         qkGrp.add(pullLoop);
-        qkGrp.visible = false; magHost.add(qkGrp); attachments3D.quickmag = qkGrp;
+        qkGrp.visible = false; magAttachGrp.add(qkGrp); attachments3D.quickmag = qkGrp;
 
         const drGrp = new THREE.Group();
-        addCyl(drGrp, 0.074, 0.074, 0.052, 18, MAT.steelDark, 0, -0.095, 0.0);
-        addCyl(drGrp, 0.048, 0.048, 0.056, 14, MAT.gunmetal,  0, -0.095, 0.0);
-        drGrp.visible = false; magHost.add(drGrp); attachments3D.drum = drGrp;
+        addCyl(drGrp, 0.074, 0.074, 0.054, 18, MAT.steelDark, 0, -0.055, 0.0);
+        addCyl(drGrp, 0.048, 0.048, 0.058, 14, MAT.gunmetal,  0, -0.055, 0.0);
+        drGrp.visible = false; magAttachGrp.add(drGrp); attachments3D.drum = drGrp;
       }
 
-      if (!includeHands) return { group: root, meta, procMeshes, glbMount };
+      if (!includeHands) return { group: root, meta, procMeshes, glbMount, attachments3D, defaultOptic, anim };
 
       // Multi-Layered 3D Starburst Muzzle Flash (Bright White-Gold Core + Crossed Radial Petals!)
       const flashCoreMat = new THREE.MeshBasicMaterial({
@@ -1135,21 +1126,7 @@
         const axisY = railY + 0.042;
         return { adsOffset: { x: 0.0, y: -axisY, z: -0.20 }, aimY: axisY, hasScopeOverlay: true, opticMode: 'scope16x', hideViewmodel: true, scopeLabel: '16× HORUS' };
       }
-      // Default built-in sight: Sniper = 8× Tactical Scope, RPG-7 = PGO-7 Ballistic Optic, Pistol/AR/Shotgun = Lowered Zero-Obstruction Iron Sights!
-      if (meta.id === 3) {
-        return {
-          adsOffset: { x: meta.adsOffset.x, y: meta.adsOffset.y, z: meta.adsOffset.z },
-          aimY: -meta.adsOffset.y,
-          hasScopeOverlay: true, opticMode: 'scope8x', hideViewmodel: true, scopeLabel: '8× SNIPER'
-        };
-      }
-      if (meta.id === 4) {
-        return {
-          adsOffset: { x: meta.adsOffset.x, y: meta.adsOffset.y, z: meta.adsOffset.z },
-          aimY: -meta.adsOffset.y,
-          hasScopeOverlay: true, opticMode: 'rpg_pgo7', hideViewmodel: true, scopeLabel: '2.7× PGO-7'
-        };
-      }
+      // Bare weapon (NO optic attached): ALL 5 weapons use clean bare iron sights — ZERO default scopes!
       return {
         adsOffset: { x: meta.adsOffset.x, y: meta.adsOffset.y, z: meta.adsOffset.z },
         aimY: -meta.adsOffset.y,
@@ -1567,6 +1544,65 @@
       return previewCache;
     }
 
+    const dynamicSideCache = new Map();
+
+    // Live 3D Side-Profile Studio Renderer WITH All Currently Equipped 3D Attachments Physically Mounted!
+    function renderWeaponSideProfile(wId, attState) {
+      const safeId = ((Number(wId) % WEAPON_CATALOG.length) + WEAPON_CATALOG.length) % WEAPON_CATALOG.length;
+      const eq = attState || {};
+      const A3D = window.ApexAssets3D;
+      const glbReady = !!(A3D && A3D.has(`w${safeId}`));
+      const sig = `${safeId}|${glbReady ? 1 : 0}|${eq.muzzle || ''}|${eq.optic || ''}|${eq.underbarrel || ''}|${eq.stock || ''}|${eq.mag || ''}`;
+      if (dynamicSideCache.has(sig)) return dynamicSideCache.get(sig);
+
+      // If no attachments equipped yet and static bare side_w render exists, return it immediately!
+      const hasAnyAtt = !!(eq.muzzle || eq.optic || eq.underbarrel || eq.stock || eq.mag);
+      if (!hasAnyAtt && shopPreviewCache[`side_w${safeId}`]) {
+        dynamicSideCache.set(sig, shopPreviewCache[`side_w${safeId}`]);
+        return shopPreviewCache[`side_w${safeId}`];
+      }
+      if (!studioCtx) return shopPreviewCache[`side_w${safeId}`] || shopPreviewCache[`w${safeId}`] || '';
+
+      try {
+        const built = buildWeaponModel(WEAPON_CATALOG[safeId], false, true);
+        if (glbReady) tryMountWeaponGLB(built, false);
+        applyAttachmentsToModel(built, eq);
+        // Hide the 36m live laser beam inside the studio product photo (keep the 3D laser housing!)
+        if (built.attachments3D && built.attachments3D.laser) {
+          built.attachments3D.laser.children.forEach(ch => {
+            if (ch.isMesh && ch.material && ch.material.blending === THREE.AdditiveBlending) ch.visible = false;
+          });
+        }
+
+        // Rotate dead-flat side profile (Muzzle -Z -> +X RIGHT, Stock +Z -> -X LEFT) and auto-frame!
+        const holder = new THREE.Group();
+        built.group.rotation.y = -Math.PI * 0.5;
+        holder.add(built.group);
+        holder.updateMatrixWorld(true);
+
+        const box = new THREE.Box3().setFromObject(holder);
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+        built.group.position.sub(center);
+
+        // Compute exact studio camera distance so gun + any long suppressor / 16x scope / drum mag fills frame cleanly!
+        const fovRad = (studioCtx.pCam.fov * Math.PI) / 180;
+        const aspect = STUDIO_W / STUDIO_H;
+        const distH = (size.y * 0.62) / Math.tan(fovRad * 0.5);
+        const distW = (size.x * 0.58) / (Math.tan(fovRad * 0.5) * aspect);
+        const dist = Math.max(0.38, Math.max(distH, distW));
+
+        const url = captureStudioModel(studioCtx, holder, [0, 0.005, dist], [0, 0, 0]);
+        if (url) {
+          dynamicSideCache.set(sig, url);
+          return url;
+        }
+      } catch (e) {}
+      return shopPreviewCache[`side_w${safeId}`] || shopPreviewCache[`w${safeId}`] || '';
+    }
+
     let asyncBound = false;
     function bindAsyncAssets(mainRenderer) {
       if (asyncBound || !window.ApexAssets3D) return;
@@ -1577,6 +1613,7 @@
           const wId = Number(key.slice(1));
           if (modelCache.has(wId)) tryMountWeaponGLB(modelCache.get(wId), false);
           pickupRegistry.forEach(p => { if (p.meta && p.meta.id === wId) tryMountWeaponGLB(p, true); });
+          dynamicSideCache.clear();
         }
         // Re-render transparent heavy-metal studio preview for this shop item!
         if (mainRenderer && (key.startsWith('w') || key.startsWith('p_') || key.startsWith('u_') || key.startsWith('g_'))) {
@@ -1608,6 +1645,7 @@
       getOpticAdsConfig,
       createPickupMesh,
       renderWeaponPreviews,
+      renderWeaponSideProfile,
       bindAsyncAssets,
       onPreviewsUpdated,
       setEnvironmentScale,
