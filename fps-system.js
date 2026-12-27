@@ -33,6 +33,9 @@
     let combatDirector = null;
     function setDirector(dir) { combatDirector = dir; }
     const sfx = window.ApexSoundFX ? window.ApexSoundFX.createSoundEngine(getAudioCtx, isSoundOn) : null;
+    if (weaponsHD && weaponsHD.onPreviewsUpdated) {
+      weaponsHD.onPreviewsUpdated(() => { if (fps.armoryOpen) renderArmoryGrid(); });
+    }
 
     /* -----------------------------------------------------------------------
        0. EXACT WORLD-SPACE WET TARMAC PUDDLE DETECTOR (MIRRORS shaders-fx.js!)
@@ -1776,16 +1779,24 @@
 
       const colorMap = { frag: 0x3f6212, flash: 0xe2e8f0, smoke: 0x38bdf8 };
       const gGrp = new THREE.Group();
-      const body = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.06, 0.06, 0.16, 10),
-        new THREE.MeshStandardMaterial({ color: colorMap[type] || 0x475569, metalness: 0.4, roughness: 0.45 })
-      );
+      const glbFrag = (type === 'frag' && window.ApexAssets3D && window.ApexAssets3D.has('u_frag'))
+        ? window.ApexAssets3D.cloneNormalized('u_frag', { targetLen: 0.19 })
+        : null;
+      if (glbFrag) {
+        gGrp.add(glbFrag);
+      } else {
+        const body = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.06, 0.06, 0.16, 10),
+          new THREE.MeshStandardMaterial({ color: colorMap[type] || 0x475569, metalness: 0.4, roughness: 0.45 })
+        );
+        gGrp.add(body);
+      }
       const glow = new THREE.Mesh(
-        new THREE.SphereGeometry(0.055, 8, 6),
-        new THREE.MeshBasicMaterial({ color: type === 'frag' ? 0xff4d4d : (type === 'flash' ? 0xfef08a : 0x38bdf8) })
+        new THREE.SphereGeometry(0.045, 8, 6),
+        new THREE.MeshBasicMaterial({ color: type === 'frag' ? 0xdc2626 : (type === 'flash' ? 0xfef08a : 0xe0a100) })
       );
-      glow.position.y = 0.09;
-      gGrp.add(body, glow);
+      glow.position.y = 0.095;
+      gGrp.add(glow);
       gGrp.position.copy(origin);
       scene.add(gGrp);
 
@@ -2332,7 +2343,9 @@
     }
 
     function spawnFlyingHelmet(pos, hitDir, isGold = false) {
-      const m = new THREE.Mesh(helmetPopGeo, isGold ? helmetGoldMat : helmetPopMat);
+      const m = (!isGold && window.ApexAssets3D && window.ApexAssets3D.has('p_helmet'))
+        ? window.ApexAssets3D.cloneNormalized('p_helmet', { targetLen: 0.34 })
+        : new THREE.Mesh(helmetPopGeo, isGold ? helmetGoldMat : helmetPopMat);
       m.position.set(pos.x, pos.y + 1.72, pos.z);
       const d = hitDir ? hitDir.clone().normalize() : new THREE.Vector3(0, 0, 1);
       const vel = new THREE.Vector3(d.x * 5.5 + (Math.random() - 0.5) * 3.0, 6.8 + Math.random() * 2.5, d.z * 5.5 + (Math.random() - 0.5) * 3.0);

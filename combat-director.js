@@ -267,6 +267,24 @@
       laserBeam.visible = false;
 
       root.add(hull, dorsalSpine, nose, radome, cockpit, tailBoom, tailFin, hStab, wingL, wingR, podL, podR, gunTurret, gunL, gunR, weakL, weakR, exhL, exhR, mainRotor, tailRotor, searchCone, laserBeam);
+
+      // Upgrade ★5 Valkyrie Boss Fuselage with Real 19,600-Triangle PBR Attack Helicopter GLB
+      // (Procedural hitboxes stay raycast-active with invisible collider material -> zero hitbox drift!)
+      const procHullMeshes = [hull, dorsalSpine, nose, radome, cockpit, tailBoom, tailFin, hStab, wingL, wingR, podL, podR, gunTurret, gunL, gunR];
+      const mountBossHeliGLB = () => {
+        if (!window.ApexAssets3D || !window.ApexAssets3D.has('boss_heli') || root.userData.glbBossMounted) return;
+        const heliModel = window.ApexAssets3D.cloneNormalized('boss_heli', { targetLen: 24.5, rotY: Math.PI, offset: [0, 0.3, -1.5] });
+        if (!heliModel) return;
+        root.userData.glbBossMounted = true;
+        root.add(heliModel);
+        const hiddenHitMat = new THREE.MeshBasicMaterial({ visible: false });
+        procHullMeshes.forEach(m => { m.material = hiddenHitMat; });
+      };
+      mountBossHeliGLB();
+      if (!root.userData.glbBossMounted && window.ApexAssets3D && window.ApexAssets3D.onAssetReady) {
+        window.ApexAssets3D.onAssetReady((k) => { if (k === 'boss_heli') mountBossHeliGLB(); });
+      }
+
       directorGroup.add(root);
 
       boss = {

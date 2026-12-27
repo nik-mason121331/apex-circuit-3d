@@ -4417,8 +4417,7 @@
         const mrMenuBtn = document.getElementById('btn-mr-menu');
         if (mrMenuBtn) mrMenuBtn.addEventListener('click', () => {
           if (fpsSystem && fpsSystem.fps.active) fpsSystem.exitFPS();
-          if (weaponsHD && weaponsHD.renderWeaponPreviews) weaponsHD.renderWeaponPreviews(renderer);
-        setGameScreen('title');
+          setGameScreen('title');
         });
         const driveExitCarBtn = document.getElementById('btn-drive-exit-car');
         if (driveExitCarBtn) driveExitCarBtn.addEventListener('click', () => {
@@ -6918,7 +6917,6 @@
         setGameScreen('howto');
       });
       document.getElementById('btn-howto-back').addEventListener('click', () => {
-        if (weaponsHD && weaponsHD.renderWeaponPreviews) weaponsHD.renderWeaponPreviews(renderer);
         setGameScreen('title');
       });
 
@@ -7417,6 +7415,8 @@
           syncLoginUI();
         }
         if (weaponsHD && weaponsHD.renderWeaponPreviews) weaponsHD.renderWeaponPreviews(renderer);
+        if (weaponsHD && weaponsHD.bindAsyncAssets) weaponsHD.bindAsyncAssets(renderer);
+        if (window.ApexAssets3D && window.ApexAssets3D.preloadAll) window.ApexAssets3D.preloadAll();
         setGameScreen('title');
         setBoot(100, '전투 준비 완료!');
         requestAnimationFrame(animate);

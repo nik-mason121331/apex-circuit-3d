@@ -425,6 +425,7 @@
     // Sculpted Articulated Tactical Gloved Hand (Tapered Forearm, Velcro Wrist Cuff, Contoured Palm, Carbon Knuckles, Thumb & 4 Gripping Fingers!)
     function addTacticalHand(parent, x, y, z, side = 1, rotX = 0.2) {
       const h = new THREE.Group();
+      h.userData.isHand = true;
       h.position.set(x, y, z);
       h.rotation.set(rotX, side * 0.16, 0);
       // Tapered tactical jacket forearm sleeve
@@ -829,6 +830,12 @@
         muzzlePos.set(0, 0.046, -0.88);
       }
 
+      // Separate procedural weapon body from hands/attachments/flash for seamless real PBR GLB hot-swap!
+      const procMeshes = root.children.filter(c => !(c.userData && c.userData.isHand));
+      const glbMount = new THREE.Group();
+      glbMount.name = 'glbWeaponMount';
+      root.add(glbMount);
+
       // =====================================================================
       // 3D ATTACHABLE GUNSMITH PART MOUNTS (Physically Appears on Gun in 3D!)
       // =====================================================================
@@ -973,7 +980,7 @@
         drGrp.visible = false; magHost.add(drGrp); attachments3D.drum = drGrp;
       }
 
-      if (!includeHands) return { group: root, meta };
+      if (!includeHands) return { group: root, meta, procMeshes, glbMount };
 
       // Multi-Layered 3D Starburst Muzzle Flash (Bright White-Gold Core + Crossed Radial Petals!)
       const flashCoreMat = new THREE.MeshBasicMaterial({
@@ -1008,7 +1015,7 @@
         if (obj.isMesh) { obj.frustumCulled = false; obj.renderOrder = 10; }
       });
 
-      return { group: root, meta, muzzlePos, ejectPos, flashGrp, anim, attachments3D, defaultOptic };
+      return { group: root, meta, muzzlePos, ejectPos, flashGrp, anim, attachments3D, defaultOptic, procMeshes, glbMount };
     }
 
     // Single source of truth for rail height & exact zeroed optic ADS alignment!
@@ -1066,15 +1073,46 @@
     }
 
     const modelCache = new Map();
+    const pickupRegistry = []; // { id, procMeshes, glbMount, mounted }
+
+    function tryMountWeaponGLB(vm, isPickup = false) {
+      if (!vm || !vm.glbMount || vm.glbMounted) return false;
+      const A3D = window.ApexAssets3D;
+      const key = `w${vm.meta.id}`;
+      if (!A3D || !A3D.has(key)) return false;
+      const spec = A3D.MANIFEST[key];
+      const model = A3D.cloneNormalized(key, {
+        targetLen: isPickup ? (spec.dropLen || 0.9) : (spec.vmLen || 0.78),
+        rotY: spec.rotY,
+        offset: isPickup ? [0, 0, 0] : spec.vmOff
+      });
+      if (!model) return false;
+      if (!isPickup) {
+        model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.renderOrder = 10; } });
+      }
+      vm.glbMount.add(model);
+      (vm.procMeshes || []).forEach(m => { m.visible = false; });
+      vm.glbMounted = true;
+      return true;
+    }
+
     function getWeaponModel(id) {
       const safeId = ((id % WEAPON_CATALOG.length) + WEAPON_CATALOG.length) % WEAPON_CATALOG.length;
-      if (!modelCache.has(safeId)) modelCache.set(safeId, buildWeaponModel(WEAPON_CATALOG[safeId], true));
+      if (!modelCache.has(safeId)) {
+        const vm = buildWeaponModel(WEAPON_CATALOG[safeId], true);
+        tryMountWeaponGLB(vm, false);
+        modelCache.set(safeId, vm);
+      }
       return modelCache.get(safeId);
     }
 
     function createPickupMesh(id) {
       const safeId = ((id % WEAPON_CATALOG.length) + WEAPON_CATALOG.length) % WEAPON_CATALOG.length;
-      return buildWeaponModel(WEAPON_CATALOG[safeId], false).group;
+      const built = buildWeaponModel(WEAPON_CATALOG[safeId], false);
+      if (!tryMountWeaponGLB(built, true)) {
+        pickupRegistry.push(built);
+      }
+      return built.group;
     }
 
     const previewCache = {};
@@ -1212,9 +1250,9 @@
         const pin = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.005, 8, 16), MAT.chrome);
         pin.position.set(-0.045, 0.122, 0); g.add(pin);
       } else if (key === 'u_recon') {
-        addCyl(g, 0.072, 0.082, 0.14, 18, MAT.steelDark, 0, -0.01, 0, 0, 0, 0);
-        addCyl(g, 0.078, 0.078, 0.018, 18, new THREE.MeshBasicMaterial({ color: 0x00f5d4 }), 0, 0.015, 0, 0, 0, 0);
-        addCyl(g, 0.078, 0.078, 0.014, 18, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), 0, -0.032, 0, 0, 0, 0);
+        addCyl(g, 0.072, 0.082, 0.14, 18, MAT.olive, 0, -0.01, 0, 0, 0, 0);
+        addCyl(g, 0.078, 0.078, 0.018, 18, MAT.brass, 0, 0.015, 0, 0, 0, 0);
+        addCyl(g, 0.078, 0.078, 0.014, 18, MAT.steelDark, 0, -0.032, 0, 0, 0, 0);
         addCyl(g, 0.008, 0.010, 0.095, 8, MAT.steelBrsh, 0, 0.10, 0, 0, 0, 0);
       } else if (key === 'g_medkit') {
         addBox(g, 0.20, 0.15, 0.085, MAT.tan, 0, 0, 0);
@@ -1231,82 +1269,193 @@
       return g;
     }
 
+    // True RGBA Alpha-Transparent Heavy-Metal Industrial Studio Renderer (ZERO Neon, ZERO Main-Canvas Flicker!)
+    const STUDIO_W = 520, STUDIO_H = 300;
+    const ACES_LUT = new Uint8Array(256);
+    for (let i = 0; i < 256; i++) {
+      const x = (i / 255) * 1.22;
+      const mapped = Math.max(0, Math.min(1, (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)));
+      ACES_LUT[i] = Math.round(Math.pow(mapped, 1 / 2.2) * 255);
+    }
+
+    let studioCtx = null;
+    const previewListeners = new Set();
+    let previewNotifyTimer = null;
+
+    function notifyPreviewListeners() {
+      if (previewNotifyTimer) return;
+      previewNotifyTimer = setTimeout(() => {
+        previewNotifyTimer = null;
+        previewListeners.forEach(fn => { try { fn(); } catch (e) {} });
+      }, 60);
+    }
+
+    function ensureStudioRig(mainRenderer) {
+      if (studioCtx && studioCtx.renderer === mainRenderer) return studioCtx;
+      if (!mainRenderer || typeof document === 'undefined' || typeof THREE.WebGLRenderTarget !== 'function') return null;
+
+      const pScene = new THREE.Scene();
+      pScene.background = null; // 100% TRUE TRANSPARENT ALPHA so v28.0 steel pegboard shines through!
+      const pCam = new THREE.PerspectiveCamera(30, STUDIO_W / STUDIO_H, 0.02, 20);
+
+      // Neutral Military Bunker Lighting: Crisp Overhead Tungsten + Brushed Steel Rim + Warm Amber Fill (ZERO Neon!)
+      const keyL   = new THREE.DirectionalLight(0xfff4e2, 2.85); keyL.position.set(2.2, 3.2, 2.8);
+      const rimL   = new THREE.DirectionalLight(0xd8dde4, 2.15); rimL.position.set(-2.6, 2.0, -2.2);
+      const amberL = new THREE.DirectionalLight(0xe0a100, 0.95); amberL.position.set(1.4, -1.2, 2.2);
+      const ambL   = new THREE.HemisphereLight(0xebe8e0, 0x262a30, 1.55);
+      pScene.add(keyL, rimL, amberL, ambL);
+
+      const rt = new THREE.WebGLRenderTarget(STUDIO_W, STUDIO_H, {
+        minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+        format: THREE.RGBAFormat, type: THREE.UnsignedByteType, depthBuffer: true, stencilBuffer: false
+      });
+      const pixels = new Uint8Array(STUDIO_W * STUDIO_H * 4);
+      const c2d = document.createElement('canvas'); c2d.width = STUDIO_W; c2d.height = STUDIO_H;
+      const ctx2d = c2d.getContext('2d');
+      const imgData = ctx2d ? ctx2d.createImageData(STUDIO_W, STUDIO_H) : null;
+
+      studioCtx = { renderer: mainRenderer, pScene, pCam, rt, pixels, c2d, ctx2d, imgData };
+      return studioCtx;
+    }
+
+    function captureStudioModel(rig, obj, camPos, lookAt = [0, 0, 0]) {
+      const { renderer: r, pScene, pCam, rt, pixels, c2d, ctx2d, imgData } = rig;
+      if (!ctx2d || !imgData) return '';
+
+      const prevRT = r.getRenderTarget();
+      const prevAutoClear = r.autoClear;
+      const prevClearCol = new THREE.Color();
+      r.getClearColor(prevClearCol);
+      const prevClearAlpha = r.getClearAlpha();
+
+      pScene.add(obj);
+      pCam.position.set(camPos[0], camPos[1], camPos[2]);
+      pCam.lookAt(lookAt[0], lookAt[1], lookAt[2]);
+
+      r.setRenderTarget(rt);
+      r.autoClear = true;
+      r.setClearColor(0x000000, 0);
+      r.clear(true, true, true);
+      r.render(pScene, pCam);
+      r.readRenderTargetPixels(rt, 0, 0, STUDIO_W, STUDIO_H, pixels);
+      pScene.remove(obj);
+
+      r.setRenderTarget(prevRT);
+      r.setClearColor(prevClearCol, prevClearAlpha);
+      r.autoClear = prevAutoClear;
+
+      // Flip Y & apply ACES-Filmic sRGB LUT to RGB while keeping crystal-clear Alpha channel!
+      const dst = imgData.data;
+      const rowBytes = STUDIO_W * 4;
+      for (let y = 0; y < STUDIO_H; y++) {
+        const srcOff = (STUDIO_H - 1 - y) * rowBytes;
+        const dstOff = y * rowBytes;
+        for (let x = 0; x < rowBytes; x += 4) {
+          const a = pixels[srcOff + x + 3];
+          if (a === 0) {
+            dst[dstOff + x] = 0; dst[dstOff + x + 1] = 0; dst[dstOff + x + 2] = 0; dst[dstOff + x + 3] = 0;
+          } else {
+            dst[dstOff + x]     = ACES_LUT[pixels[srcOff + x]];
+            dst[dstOff + x + 1] = ACES_LUT[pixels[srcOff + x + 1]];
+            dst[dstOff + x + 2] = ACES_LUT[pixels[srcOff + x + 2]];
+            dst[dstOff + x + 3] = a;
+          }
+        }
+      }
+      ctx2d.putImageData(imgData, 0, 0);
+      return c2d.toDataURL('image/png');
+    }
+
+    function renderSingleShopKey(mainRenderer, key) {
+      const rig = ensureStudioRig(mainRenderer);
+      if (!rig) return '';
+      const A3D = window.ApexAssets3D;
+
+      // 1) If real high-detail PBR GLB asset is loaded, photograph THAT in the transparent steel studio!
+      if (A3D && A3D.has(key)) {
+        const spec = A3D.MANIFEST[key];
+        const glb = A3D.cloneNormalized(key, {
+          targetLen: spec.shopLen || 0.34,
+          rotY: 0
+        });
+        if (glb) {
+          const sr = spec.shopRot || [0.14, -0.44, 0];
+          glb.rotation.set(sr[0], sr[1], sr[2]);
+          const isWeapon = key.startsWith('w');
+          const dist = isWeapon ? (key === 'w0' ? 0.62 : 0.96) : 0.56;
+          const url = captureStudioModel(rig, glb, [0, 0.04, dist], [0, 0, 0]);
+          if (url) {
+            shopPreviewCache[key] = url;
+            if (isWeapon) previewCache[Number(key.slice(1))] = url;
+            return url;
+          }
+        }
+      }
+
+      // 2) Fallback: photograph procedural model in the same transparent heavy-metal studio!
+      if (key.startsWith('w')) {
+        const id = Number(key.slice(1));
+        const views = [
+          { cam: [0.42, 0.08, -0.02], look: [0, 0.01, -0.03] },
+          { cam: [1.05, 0.16, -0.14], look: [0, 0.01, -0.18] },
+          { cam: [1.08, 0.16, -0.13], look: [0, 0.01, -0.19] },
+          { cam: [1.46, 0.20, -0.22], look: [0, 0.02, -0.28] },
+          { cam: [1.26, 0.18, -0.18], look: [0, 0.03, -0.22] }
+        ];
+        const grp = buildWeaponModel(WEAPON_CATALOG[id], false).group;
+        grp.rotation.y = 0.24; grp.rotation.z = -0.04;
+        const v = views[id] || views[1];
+        const url = captureStudioModel(rig, grp, v.cam, v.look);
+        if (url) { previewCache[id] = url; shopPreviewCache[key] = url; }
+        return url;
+      } else {
+        const grp = buildShopItem3D(key);
+        grp.rotation.y = -0.44; grp.rotation.x = 0.18;
+        const dist = (key === 'p_scope16x' || key === 'p_suppressor' || key === 'p_scope8x') ? 0.68 : 0.52;
+        const url = captureStudioModel(rig, grp, [0.0, 0.07, dist], [0, 0, 0]);
+        if (url) shopPreviewCache[key] = url;
+        return url;
+      }
+    }
+
     function renderWeaponPreviews(mainRenderer) {
       if (!mainRenderer || typeof document === 'undefined') return previewCache;
       try {
-        const W = 520, H = 300;
-        const pScene = new THREE.Scene();
-        pScene.background = new THREE.Color(0x0c1322);
-        const pCam = new THREE.PerspectiveCamera(32, W / H, 0.02, 20);
-        // 3-Point AAA Tactical Studio Lighting + Subtle Floor Grid Reflection Plane!
-        const keyL = new THREE.DirectionalLight(0xfff6e8, 2.75); keyL.position.set(2.4, 3.0, 2.6);
-        const rimL = new THREE.DirectionalLight(0x38bdf8, 2.10); rimL.position.set(-2.6, 1.8, -2.2);
-        const goldL = new THREE.DirectionalLight(0xfacc15, 0.85); goldL.position.set(1.2, -1.6, 2.4);
-        const ambL = new THREE.HemisphereLight(0xe0f2fe, 0x162033, 1.35);
-        pScene.add(keyL, rimL, goldL, ambL);
-
-        const prevTarget = mainRenderer.getRenderTarget();
-        const prevSize = new THREE.Vector2();
-        mainRenderer.getSize(prevSize);
-        const prevPR = mainRenderer.getPixelRatio();
-        const prevTone = mainRenderer.toneMapping;
-        const prevEnc = mainRenderer.outputEncoding;
-
-        mainRenderer.setRenderTarget(null);
-        mainRenderer.setPixelRatio(1);
-        mainRenderer.setSize(W, H, false);
-        mainRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-        mainRenderer.outputEncoding = THREE.sRGBEncoding;
-
-        // Generous Studio Framing so Long Weapons (Barrett / RPG-7 / M870) NEVER clip edges!
-        const views = [
-          { cam: [0.42, 0.08, -0.02], look: [0, 0.01, -0.03] },   // Pistol M9A3
-          { cam: [1.05, 0.16, -0.14], look: [0, 0.01, -0.18] },   // M4A1
-          { cam: [1.08, 0.16, -0.13], look: [0, 0.01, -0.19] },   // M870
-          { cam: [1.46, 0.20, -0.22], look: [0, 0.02, -0.28] },   // Barrett M82
-          { cam: [1.26, 0.18, -0.18], look: [0, 0.03, -0.22] }    // RPG-7
-        ];
-
-        for (let id = 0; id < WEAPON_CATALOG.length; id++) {
-          const grp = buildWeaponModel(WEAPON_CATALOG[id], false).group;
-          grp.rotation.y = 0.24;
-          grp.rotation.z = -0.04;
-          pScene.add(grp);
-          const v = views[id] || views[1];
-          pCam.position.set(v.cam[0], v.cam[1], v.cam[2]);
-          pCam.lookAt(v.look[0], v.look[1], v.look[2]);
-          mainRenderer.render(pScene, pCam);
-          const url = mainRenderer.domElement.toDataURL('image/png');
-          previewCache[id] = url;
-          shopPreviewCache[`w${id}`] = url;
-          pScene.remove(grp);
-        }
-
-        // Render all 18 Gunsmith Parts + 2 Utilities + 2 Gear Items (NO dead ammo renders!)
-        const itemKeys = [
+        const allKeys = [
+          ...WEAPON_CATALOG.map(w => `w${w.id}`),
           ...ATTACHMENT_CATALOG.map(a => `p_${a.id}`),
           'u_frag', 'u_recon', 'g_medkit', 'g_armor'
         ];
-        itemKeys.forEach(k => {
-          const grp = buildShopItem3D(k);
-          grp.rotation.y = -0.44;
-          grp.rotation.x = 0.18;
-          pScene.add(grp);
-          const dist = (k === 'p_scope16x' || k === 'p_suppressor' || k === 'p_scope8x') ? 0.68 : 0.52;
-          pCam.position.set(0.0, 0.07, dist);
-          pCam.lookAt(0, 0, 0);
-          mainRenderer.render(pScene, pCam);
-          shopPreviewCache[k] = mainRenderer.domElement.toDataURL('image/png');
-          pScene.remove(grp);
-        });
-
-        mainRenderer.setPixelRatio(prevPR);
-        mainRenderer.setSize(prevSize.x, prevSize.y, false);
-        mainRenderer.toneMapping = prevTone;
-        mainRenderer.outputEncoding = prevEnc;
-        mainRenderer.setRenderTarget(prevTarget);
+        allKeys.forEach(k => renderSingleShopKey(mainRenderer, k));
       } catch (e) {}
       return previewCache;
+    }
+
+    let asyncBound = false;
+    function bindAsyncAssets(mainRenderer) {
+      if (asyncBound || !window.ApexAssets3D) return;
+      asyncBound = true;
+      window.ApexAssets3D.onAssetReady((key) => {
+        // Hot-swap into all cached 1st-person viewmodels & world pickup/3rd-person weapon meshes!
+        if (key.startsWith('w')) {
+          const wId = Number(key.slice(1));
+          if (modelCache.has(wId)) tryMountWeaponGLB(modelCache.get(wId), false);
+          pickupRegistry.forEach(p => { if (p.meta && p.meta.id === wId) tryMountWeaponGLB(p, true); });
+        }
+        // Re-render transparent heavy-metal studio preview for this shop item!
+        if (mainRenderer && (key.startsWith('w') || key.startsWith('p_') || key.startsWith('u_') || key.startsWith('g_'))) {
+          try {
+            if (key !== 'p_helmet') {
+              renderSingleShopKey(mainRenderer, key);
+              notifyPreviewListeners();
+            }
+          } catch (e) {}
+        }
+      });
+    }
+
+    function onPreviewsUpdated(fn) {
+      if (typeof fn === 'function') previewListeners.add(fn);
     }
 
     return {
@@ -1322,6 +1471,8 @@
       getOpticAdsConfig,
       createPickupMesh,
       renderWeaponPreviews,
+      bindAsyncAssets,
+      onPreviewsUpdated,
       setEnvironmentScale,
       getWeaponPreview: (id) => previewCache[id] || '',
       getShopPreview: (key) => shopPreviewCache[key] || ''
